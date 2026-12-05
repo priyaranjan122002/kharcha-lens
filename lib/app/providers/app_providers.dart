@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/recurring.dart';
+import '../data/db/db_bootstrap.dart';
+import '../data/repositories/transaction_repository.dart';
+import '../engine/unified_engine.dart';
+import '../services/ingestion_service.dart';
+
+/// Provides the opened native database instance (used in tests).
+///
+/// On app startup, [repositoryProvider] is overridden directly via
+/// `openDefaultRepository()`. In tests, override this with
+/// `KharchaLensDatabase.inMemory()`.
+final databaseProvider = Provider<Object>((ref) {
+  throw UnimplementedError(
+    'databaseProvider or repositoryProvider must be overridden.',
+  );
+});
+
+/// Provides the offline-first [TransactionRepository].
+final repositoryProvider = Provider<TransactionRepository>((ref) {
+  final db = ref.watch(databaseProvider);
+  final repo = repositoryFromDatabase(db);
+  ref.onDispose(repo.dispose);
+  return repo;
+});
+
+/// Provides the singleton [UnifiedTransactionEngine].
+final engineProvider = Provider<UnifiedTransactionEngine>((ref) {
+  return UnifiedTransactionEngine();
+});
+
+/// Provides the [IngestionService] coordinating parsing and persistence.
+final ingestionServiceProvider = Provider<IngestionService>((ref) {
+  return IngestionService(
+    ref.watch(engineProvider),
+    ref.watch(repositoryProvider),
+  );
+});
+
+/// Controls whether sensitive Rupee balances and amounts are masked in the UI.
+class PrivacyMaskNotifier extends Notifier<bool> {
+  static const String _settingKey = 'privacy_mask_default';
+
+  @override
+  bool build() {
+    try {
+      final raw = ref.read(repositoryProvider).getSetting(_settingKey);
+      return raw == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void toggle() => setMasked(!state);
+
+  void setMasked(bool masked) {
+    state = masked;
+    try {
+      ref.read(repositoryProvider).setSetting(_settingKey, masked.toString());
+    } catch (_) {}
+  }
+}
+
+final privacyMaskProvider = NotifierProvider<PrivacyMaskNotifier, bool>(
+  PrivacyMaskNotifier.new,
+);
+
+/// Controls whether the first-run onboarding flow has been completed.
+class OnboardingCompletedNotifier extends Notifier<bool> {
+  static const String _settingKey = 'onboarding_complete';
+
+  @override
+  bool build() {
+    try {
+      final raw = ref.read(repositoryProvider).getSetting(_settingKey);
+      return raw == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void complete() => setCompleted(true);
+
+  void reset() => setCompleted(false);
+
+  void setCompleted(bool completed) {
+    state = completed;
+    try {
+      ref
+          .read(repositoryProvider)
+          .setSetting(_settingKey, completed.toString());
+    } catch (_) {}
+  }
+}
+
+final onboardingCompletedProvider =
+    NotifierProvider<OnboardingCompletedNotifier, bool>(
+  OnboardingCompletedNotifier.new,
+);
+
+/// Controls the active `(year, month)` billing period for analytics & lists.
+class SelectedPeriodNotifier extends Notifier<({int year, int month})> {
+  @override
+  ({int year, int month}) build() {
+    final now = DateTime.now();
+    return (year: now.year, month: now.month);
+  }
+
+  void setPeriod(int year, int month) {
+    state = (year: year, month: month);
+  }
+
+  void previousMonth() {
+    if (state.month == 1) {
+      state = (year: state.year - 1, month: 12);
+    } else {
+      state = (year: state.year, month: state.month - 1);
+    }
+  }
+
+  void nextMonth() {
+    if (state.month == 12) {
+      state = (year: state.year + 1, month: 1);
+    } else {
+      state = (year: state.year, month: state.month + 1);
+    }
+  }
+}
+
+final selectedPeriodProvider =
+    NotifierProvider<SelectedPeriodNotifier, ({int year, int month})>(
+  SelectedPeriodNotifier.new,
+);
+
+/// Controls the active Material [ThemeMode].
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  static const String _settingKey = 'theme_mode';
+
+  @override
+  ThemeMode build() {
+    try {
+      final raw = ref.read(repositoryProvider).getSetting(_settingKey);
+      switch (raw) {
+        case 'light':
+          return ThemeMode.light;
+        case 'dark':
+          return ThemeMode.dark;
+        case 'system':
+          return ThemeMode.system;
+        default:
+          return ThemeMode.system;
+      }
+    } catch (_) {
+      return ThemeMode.system;
+    }
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    state = mode;
+    try {
+      ref.read(repositoryProvider).setSetting(_settingKey, mode.name);
+    } catch (_) {}
+  }
+
+  void toggle() {
+    setThemeMode(state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
+  }
+}
+
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
+
+/// Emits an incrementing tick whenever [TransactionRepository.onChanged] fires.
+final transactionsRefreshProvider = StreamProvider<int>((ref) async* {
+  final repo = ref.watch(repositoryProvider);
+  yield 0;
+  var tick = 1;
+  await for (final _ in repo.onChanged) {
+    yield tick++;
+  }
+});
+
+/// Monthly spend/income/net summary for [selectedPeriodProvider].
+final monthlySummaryProvider = Provider<MonthlySummary>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  return repo.getMonthlySummary(period.year, period.month);
+});
+
+/// Day-by-day spend and income series for [selectedPeriodProvider].
+final dailySpendSeriesProvider = Provider<List<DailySpendPoint>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  return repo.getDailySpendSeries(period.year, period.month);
+});
+
+/// Expense breakdown grouped by category for [selectedPeriodProvider].
+final categoryBreakdownProvider = Provider<List<CategoryBreakdownItem>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  return repo.getCategoryBreakdown(period.year, period.month);
+});
+
+/// Transactions in the currently selected `(year, month)` period.
+final transactionsListProvider = Provider<List<TransactionRecord>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  final startMs = DateTime(period.year, period.month, 1).millisecondsSinceEpoch;
+  final endMs =
+      DateTime(period.year, period.month + 1, 1).millisecondsSinceEpoch - 1;
+  return repo.listTransactions(startMs: startMs, endMs: endMs);
+});
+
+/// Active upcoming recurring mandates.
+final upcomingMandatesProvider = Provider<List<UpcomingMandateRecord>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  return repo.listUpcomingMandates();
+});
+
+/// User-defined smart rules ordered by highest priority first.
+final smartRulesProvider = Provider<List<SmartRuleRecord>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  return repo.listSmartRules();
+});
+
+/// Discovered bank accounts and wallets ordered by most recently updated.
+final accountsProvider = Provider<List<AccountRecord>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  return repo.listAccounts();
+});
+
+/// Category/overall budgets for [selectedPeriodProvider].
+final budgetsProvider = Provider<List<BudgetRecord>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  final periodMonth =
+      '${period.year.toString().padLeft(4, '0')}-${period.month.toString().padLeft(2, '0')}';
+  return repo.listBudgets(periodMonth: periodMonth);
+});
+
+/// Effective overall monthly budget for [selectedPeriodProvider], falling back
+/// to the most recent `'ALL'` budget if none is set for the selected month.
+final effectiveMonthlyBudgetProvider = Provider<BudgetRecord?>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  return repo.getEffectiveMonthlyBudget(period.year, period.month);
+});
+
+/// Top merchants by total spend for [selectedPeriodProvider].
+final topMerchantsProvider = Provider<List<TopMerchantItem>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  return repo.getTopMerchants(period.year, period.month);
+});
+
+/// Saved split bill groups ordered by most recently created first.
+final splitGroupsProvider = Provider<List<SplitGroupRecord>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  return repo.listSplitGroups();
+});
+
+/// Recurring subscriptions detected across all recorded expense & credit transactions.
+final recurringSubscriptionsProvider =
+    Provider<List<RecurringSubscription>>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final expenses = [
+    ...repo.listTransactions(ledgerType: 'expense'),
+    ...repo.listTransactions(ledgerType: 'credit'),
+  ];
+  final inputs = expenses
+      .map(
+        (t) => RecurringInput(
+          merchant: t.merchant,
+          amountPaise: t.amountPaise,
+          timestampMs: t.timestampMs,
+        ),
+      )
+      .toList();
+  return detectRecurring(inputs);
+});

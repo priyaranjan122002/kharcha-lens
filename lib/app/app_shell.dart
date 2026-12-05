@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'screens/home_screen.dart';
+import 'screens/insights_screen.dart';
+import 'screens/ledger_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/split_settle_screen.dart';
+import 'theme/kharchalens_theme.dart';
+
+/// Pre-applied filter payload when jumping directly to the Ledger tab
+/// (e.g. from Pulse's `needsReview` banner or Insights' category tap).
+@immutable
+class LedgerJumpFilter {
+  final String? category;
+  final bool needsReviewOnly;
+  final String? searchQuery;
+  final int requestId;
+
+  const LedgerJumpFilter({
+    this.category,
+    this.needsReviewOnly = false,
+    this.searchQuery,
+    required this.requestId,
+  });
+
+  @override
+  bool operator ==(Object other) {
+    return other is LedgerJumpFilter &&
+        other.category == category &&
+        other.needsReviewOnly == needsReviewOnly &&
+        other.searchQuery == searchQuery &&
+        other.requestId == requestId;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(category, needsReviewOnly, searchQuery, requestId);
+}
+
+/// Active bottom-navigation tab index (`0=Pulse, 1=Ledger, 2=Insights, 3=Split`).
+class AppTabIndexNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void setTab(int index) {
+    final clamped = index.clamp(0, 3);
+    if (state != clamped) {
+      state = clamped;
+    }
+  }
+}
+
+final appTabIndexProvider = NotifierProvider<AppTabIndexNotifier, int>(
+  AppTabIndexNotifier.new,
+);
+
+/// Holds the latest cross-tab jump filter for the Ledger tab.
+class LedgerJumpFilterNotifier extends Notifier<LedgerJumpFilter?> {
+  int _nextRequestId = 1;
+
+  @override
+  LedgerJumpFilter? build() => null;
+
+  void apply({
+    String? category,
+    bool needsReviewOnly = false,
+    String? searchQuery,
+  }) {
+    state = LedgerJumpFilter(
+      category: category,
+      needsReviewOnly: needsReviewOnly,
+      searchQuery: searchQuery,
+      requestId: _nextRequestId++,
+    );
+  }
+
+  void clear() {
+    state = null;
+  }
+}
+
+final ledgerJumpFilterProvider =
+    NotifierProvider<LedgerJumpFilterNotifier, LedgerJumpFilter?>(
+  LedgerJumpFilterNotifier.new,
+);
+
+typedef PulseTabBuilder = Widget Function(
+  BuildContext context, {
+  required VoidCallback onNeedsReviewTap,
+  required VoidCallback onOpenSettings,
+});
+
+typedef LedgerTabBuilder = Widget Function(
+  BuildContext context, {
+  LedgerJumpFilter? jumpFilter,
+});
+
+typedef InsightsTabBuilder = Widget Function(
+  BuildContext context, {
+  required ValueChanged<String> onCategoryTap,
+});
+
+/// KharchaLens 4-tab Apple-clean root shell (`Pulse`, `Ledger`, `Insights`, `Split`).
+class AppShell extends ConsumerWidget {
+  final PulseTabBuilder? pulseBuilder;
+  final LedgerTabBuilder? ledgerBuilder;
+  final InsightsTabBuilder? insightsBuilder;
+  final WidgetBuilder? splitBuilder;
+
+  const AppShell({
+    super.key,
+    this.pulseBuilder,
+    this.ledgerBuilder,
+    this.insightsBuilder,
+    this.splitBuilder,
+  });
+
+  /// Tab indices for KharchaLens v1.
+  static const int tabPulse = 0;
+  static const int tabLedger = 1;
+  static const int tabInsights = 2;
+  static const int tabSplit = 3;
+
+  /// Jumps directly to the Ledger tab with an optional pre-applied filter.
+  static void jumpToLedger(
+    WidgetRef ref, {
+    String? category,
+    bool needsReviewOnly = false,
+    String? searchQuery,
+  }) {
+    HapticFeedback.selectionClick();
+    ref.read(ledgerJumpFilterProvider.notifier).apply(
+          category: category,
+          needsReviewOnly: needsReviewOnly,
+          searchQuery: searchQuery,
+        );
+    ref.read(appTabIndexProvider.notifier).setTab(tabLedger);
+  }
+
+  static void _openSettings(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SettingsScreen(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activeIndex = ref.watch(appTabIndexProvider);
+    final jumpFilter = ref.watch(ledgerJumpFilterProvider);
+    final colors = KharchaColors.of(context);
+
+    final tabs = <Widget>[
+      pulseBuilder?.call(
+            context,
+            onNeedsReviewTap: () =>
+                jumpToLedger(ref, needsReviewOnly: true),
+            onOpenSettings: () => _openSettings(context),
+          ) ??
+          HomeScreen(
+            onNavigateToNeedsReview: () =>
+                jumpToLedger(ref, needsReviewOnly: true),
+          ),
+      ledgerBuilder?.call(context, jumpFilter: jumpFilter) ??
+          LedgerScreen(
+            key: ValueKey<int>(jumpFilter?.requestId ?? 0),
+            initialNeedsReviewOnly: jumpFilter?.needsReviewOnly ?? false,
+            initialCategory: jumpFilter?.category,
+          ),
+      insightsBuilder?.call(
+            context,
+            onCategoryTap: (category) =>
+                jumpToLedger(ref, category: category),
+          ) ??
+          InsightsScreen(
+            onCategoryTap: (category) =>
+                jumpToLedger(ref, category: category),
+          ),
+      splitBuilder?.call(context) ?? const SplitSettleScreen(),
+    ];
+
+    return Scaffold(
+      backgroundColor: colors.bgCanvas,
+      body: IndexedStack(
+        index: activeIndex,
+        children: tabs,
+      ),
+      bottomNavigationBar: _KharchaBottomNavBar(
+        currentIndex: activeIndex,
+        onTap: (index) {
+          if (index == activeIndex) return;
+          HapticFeedback.selectionClick();
+          ref.read(appTabIndexProvider.notifier).setTab(index);
+        },
+      ),
+    );
+  }
+}
+
+class _KharchaBottomNavBar extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  const _KharchaBottomNavBar({
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  static const _items = [
+    (label: 'Pulse', icon: Icons.bolt_outlined, activeIcon: Icons.bolt_rounded),
+    (
+      label: 'Ledger',
+      icon: Icons.receipt_long_outlined,
+      activeIcon: Icons.receipt_long_rounded,
+    ),
+    (
+      label: 'Insights',
+      icon: Icons.insights_outlined,
+      activeIcon: Icons.insights_rounded,
+    ),
+    (
+      label: 'Split',
+      icon: Icons.call_split_outlined,
+      activeIcon: Icons.call_split_rounded,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        border: Border(
+          top: BorderSide(color: colors.borderHairline, width: 1),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            children: [
+              for (var i = 0; i < _items.length; i++)
+                Expanded(
+                  child: _NavTabButton(
+                    label: _items[i].label,
+                    icon: currentIndex == i
+                        ? _items[i].activeIcon
+                        : _items[i].icon,
+                    selected: currentIndex == i,
+                    onTap: () => onTap(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavTabButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavTabButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final color = selected ? colors.brandPrimary : colors.textTertiary;
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        highlightColor: colors.textPrimary.withValues(alpha: 0.04),
+        splashColor: Colors.transparent,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 22, color: color),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: color,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                letterSpacing: 0.1,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
