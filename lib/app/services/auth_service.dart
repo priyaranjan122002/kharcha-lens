@@ -142,6 +142,11 @@ abstract class AuthService {
 
   Future<AuthUser> updateProfile(AuthUser updated);
 
+  Future<void> resetLocalPassword({
+    required String email,
+    required String newPassword,
+  });
+
   Future<void> signOut();
 }
 
@@ -346,6 +351,27 @@ class LocalAuthService implements AuthService {
 
     _persistCurrentUser(effectiveUpdated);
     return effectiveUpdated;
+  }
+
+  @override
+  Future<void> resetLocalPassword({
+    required String email,
+    required String newPassword,
+  }) async {
+    final normalizedEmail = _validateAndNormalizeEmail(email);
+    _validatePassword(newPassword);
+
+    final registered = _readRegisteredUsers();
+    final entry = registered[normalizedEmail];
+    if (entry == null) {
+      throw const AuthException('No account found for this email.');
+    }
+
+    final updatedEntry = Map<String, dynamic>.from(entry)
+      ..['passwordHash'] = hashSecretWithSalt(newPassword)
+      ..remove('password');
+    registered[normalizedEmail] = updatedEntry;
+    _writeRegisteredUsers(registered);
   }
 
   @override

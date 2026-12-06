@@ -299,6 +299,61 @@ void main() {
       expect(signedIn.uid, equals(initial.uid));
       expect(signedIn.email, equals('meera.new@example.com'));
     });
+
+    test('resetLocalPassword updates salted password hash and validates inputs',
+        () async {
+      await authService.signUpWithEmail(
+        displayName: 'Vikram',
+        email: 'vikram@example.com',
+        password: 'oldPassword1',
+        gender: UserGender.male,
+      );
+      await authService.signOut();
+
+      await authService.resetLocalPassword(
+        email: '  Vikram@Example.com ',
+        newPassword: 'newPassword2',
+      );
+
+      // Old password must fail.
+      await expectLater(
+        authService.signInWithEmail(
+          email: 'vikram@example.com',
+          password: 'oldPassword1',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+
+      // New password must succeed.
+      final signedIn = await authService.signInWithEmail(
+        email: 'vikram@example.com',
+        password: 'newPassword2',
+      );
+      expect(signedIn.displayName, equals('Vikram'));
+
+      // Validation checks: unknown email, invalid email, short password.
+      await expectLater(
+        authService.resetLocalPassword(
+          email: 'missing@example.com',
+          newPassword: 'newPassword2',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      await expectLater(
+        authService.resetLocalPassword(
+          email: 'bad-email',
+          newPassword: 'newPassword2',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      await expectLater(
+        authService.resetLocalPassword(
+          email: 'vikram@example.com',
+          newPassword: '123',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+    });
   });
 
   group('authUserProvider', () {

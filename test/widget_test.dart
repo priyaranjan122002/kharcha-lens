@@ -87,7 +87,7 @@ void main() {
         final db = await pumpApp(tester);
 
         expect(find.byType(LoginScreen), findsOneWidget);
-        expect(find.text('KharchaLens'), findsOneWidget);
+        expect(find.text('Kharcha App'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
         expect(find.text('Continue without an account'), findsOneWidget);
 

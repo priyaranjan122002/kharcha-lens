@@ -304,6 +304,16 @@ class AuthUserNotifier extends Notifier<AuthUser?> {
     return saved;
   }
 
+  Future<void> resetLocalPassword({
+    required String email,
+    required String newPassword,
+  }) async {
+    await ref.read(authServiceProvider).resetLocalPassword(
+          email: email,
+          newPassword: newPassword,
+        );
+  }
+
   Future<void> signOut() async {
     await ref.read(authServiceProvider).signOut();
     state = null;

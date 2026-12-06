@@ -12,7 +12,8 @@ import 'settings_screen.dart';
 /// Unified Profile & Settings tab for KharchaLens.
 ///
 /// Displays the active user's avatar, display name, email, auth provider pill,
-/// edit profile & sign-out actions, followed by all local settings sections.
+/// edit profile action, all local settings sections, and a bottom sign-out
+/// action.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -27,11 +28,11 @@ class ProfileScreen extends ConsumerWidget {
         title: const Text('Profile'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           KharchaSpacing.s16,
           KharchaSpacing.s8,
           KharchaSpacing.s16,
-          KharchaSpacing.s48,
+          KharchaSpacing.s32 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
           _ProfileHeaderCard(
@@ -42,15 +43,35 @@ class ProfileScreen extends ConsumerWidget {
                     HapticFeedback.selectionClick();
                     ProfileDetailsSheet.show(context);
                   },
-            onSignOut: authUser == null
-                ? null
-                : () async {
-                    HapticFeedback.mediumImpact();
-                    await ref.read(authUserProvider.notifier).signOut();
-                  },
           ),
           const SizedBox(height: KharchaSpacing.s24),
           const SettingsSectionsContent(),
+          if (authUser != null) ...[
+            const SizedBox(height: KharchaSpacing.s24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  HapticFeedback.mediumImpact();
+                  await ref.read(authUserProvider.notifier).signOut();
+                },
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('Sign Out'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.semanticDebitAlert,
+                  backgroundColor:
+                      colors.semanticDebitAlert.withValues(alpha: 0.08),
+                  side: BorderSide(
+                    color: colors.semanticDebitAlert.withValues(alpha: 0.35),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(KharchaRadius.button),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -60,12 +81,10 @@ class ProfileScreen extends ConsumerWidget {
 class _ProfileHeaderCard extends StatelessWidget {
   final AuthUser? user;
   final VoidCallback? onEditProfile;
-  final VoidCallback? onSignOut;
 
   const _ProfileHeaderCard({
     required this.user,
     required this.onEditProfile,
-    required this.onSignOut,
   });
 
   String _providerLabel(AuthProviderType? type) {
@@ -166,7 +185,7 @@ class _ProfileHeaderCard extends StatelessWidget {
               ),
             ],
           ),
-          if (onEditProfile != null || onSignOut != null) ...[
+          if (onEditProfile != null) ...[
             const SizedBox(height: KharchaSpacing.s16),
             Divider(
               height: 1,
@@ -174,43 +193,20 @@ class _ProfileHeaderCard extends StatelessWidget {
               color: colors.borderHairline,
             ),
             const SizedBox(height: KharchaSpacing.s12),
-            Row(
-              children: [
-                if (onEditProfile != null)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: onEditProfile,
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Edit Profile'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colors.textPrimary,
-                        side: BorderSide(color: colors.borderHairline),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(KharchaRadius.button),
-                        ),
-                      ),
-                    ),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onEditProfile,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit Profile'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.textPrimary,
+                  side: BorderSide(color: colors.borderHairline),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(KharchaRadius.button),
                   ),
-                if (onEditProfile != null && onSignOut != null)
-                  const SizedBox(width: KharchaSpacing.s12),
-                if (onSignOut != null)
-                  OutlinedButton.icon(
-                    onPressed: onSignOut,
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: const Text('Sign Out'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.semanticDebitAlert,
-                      side: BorderSide(
-                        color: colors.semanticDebitAlert.withValues(alpha: 0.35),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(KharchaRadius.button),
-                      ),
-                    ),
-                  ),
-              ],
+                ),
+              ),
             ),
           ],
         ],
