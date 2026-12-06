@@ -6,6 +6,7 @@ import '../data/db/db_bootstrap.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../engine/unified_engine.dart';
 import '../services/app_lock_service.dart';
+import '../services/auth_service.dart';
 import '../services/ingestion_service.dart';
 import '../services/native_capture_bridge.dart';
 import '../services/p2p_contact_resolver.dart';
@@ -248,6 +249,96 @@ class AppPinNotifier extends Notifier<String?> {
 
 final appPinProvider = NotifierProvider<AppPinNotifier, String?>(
   AppPinNotifier.new,
+);
+
+/// Provides the [AuthService] for KharchaLens user authentication & profile state.
+final authServiceProvider = Provider<AuthService>((ref) {
+  return LocalAuthService(ref.watch(repositoryProvider));
+});
+
+/// Controls the active [AuthUser] session (`null` when signed out).
+class AuthUserNotifier extends Notifier<AuthUser?> {
+  @override
+  AuthUser? build() {
+    try {
+      final service = ref.read(authServiceProvider);
+      if (service is LocalAuthService) {
+        return service.currentUserSync();
+      }
+      Future.microtask(loadCurrentUser);
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> loadCurrentUser() async {
+    try {
+      state = await ref.read(authServiceProvider).currentUser();
+    } catch (_) {}
+  }
+
+  Future<AuthUser> signInWithGoogle({
+    UserGender gender = UserGender.other,
+  }) async {
+    final user = await ref
+        .read(authServiceProvider)
+        .signInWithGoogle(gender: gender);
+    state = user;
+    return user;
+  }
+
+  Future<AuthUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final user = await ref
+        .read(authServiceProvider)
+        .signInWithEmail(email: email, password: password);
+    state = user;
+    return user;
+  }
+
+  Future<AuthUser> signUpWithEmail({
+    required String displayName,
+    required String email,
+    required String password,
+    required UserGender gender,
+  }) async {
+    final user = await ref.read(authServiceProvider).signUpWithEmail(
+          displayName: displayName,
+          email: email,
+          password: password,
+          gender: gender,
+        );
+    state = user;
+    return user;
+  }
+
+  Future<AuthUser> continueAsGuest({
+    UserGender gender = UserGender.other,
+  }) async {
+    final user = await ref
+        .read(authServiceProvider)
+        .continueAsGuest(gender: gender);
+    state = user;
+    return user;
+  }
+
+  Future<AuthUser> updateProfile(AuthUser updated) async {
+    final saved = await ref.read(authServiceProvider).updateProfile(updated);
+    state = saved;
+    return saved;
+  }
+
+  Future<void> signOut() async {
+    await ref.read(authServiceProvider).signOut();
+    state = null;
+  }
+}
+
+final authUserProvider = NotifierProvider<AuthUserNotifier, AuthUser?>(
+  AuthUserNotifier.new,
 );
 
 /// Emits an incrementing tick whenever [TransactionRepository.onChanged] fires.

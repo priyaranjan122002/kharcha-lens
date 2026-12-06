@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/app_shell.dart';
 import 'app/data/db/db_bootstrap.dart';
 import 'app/providers/app_providers.dart';
+import 'app/screens/login_screen.dart';
 import 'app/screens/onboarding_screen.dart';
 import 'app/theme/kharchalens_theme.dart';
 import 'app/widgets/app_lock_gate.dart';
@@ -37,6 +38,7 @@ class KharchaLensApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final onboardingCompleted = ref.watch(onboardingCompletedProvider);
+    final authUser = ref.watch(authUserProvider);
 
     return MaterialApp(
       title: 'KharchaLens',
@@ -44,11 +46,13 @@ class KharchaLensApp extends ConsumerWidget {
       themeMode: themeMode,
       theme: KharchaTheme.light(),
       darkTheme: KharchaTheme.dark(),
-      home: onboardingCompleted
-          ? AppLockGate(
-              child: homeBuilder?.call(context) ?? const AppShell(),
-            )
-          : (onboardingBuilder?.call(context) ?? const OnboardingScreen()),
+      home: !onboardingCompleted
+          ? (onboardingBuilder?.call(context) ?? const OnboardingScreen())
+          : authUser == null
+              ? const LoginScreen()
+              : AppLockGate(
+                  child: homeBuilder?.call(context) ?? const AppShell(),
+                ),
     );
   }
 }

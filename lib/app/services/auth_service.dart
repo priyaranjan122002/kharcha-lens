@@ -1,0 +1,346 @@
+import 'dart:convert';
+
+import '../data/repositories/transaction_repository.dart';
+
+/// User gender selection for KharchaLens profile & avatar personalization.
+enum UserGender { male, female, other }
+
+/// Authentication provider used for the active KharchaLens session.
+enum AuthProviderType { google, email, guest }
+
+/// Exception thrown when an authentication or validation operation fails.
+class AuthException implements Exception {
+  final String message;
+
+  const AuthException(this.message);
+
+  @override
+  String toString() => 'AuthException: $message';
+}
+
+/// Authenticated (or guest) KharchaLens user profile.
+class AuthUser {
+  final String uid;
+  final String displayName;
+  final String? email;
+  final UserGender gender;
+  final String? photoBase64;
+  final AuthProviderType providerType;
+  final int createdAtMs;
+
+  const AuthUser({
+    required this.uid,
+    required this.displayName,
+    this.email,
+    this.gender = UserGender.other,
+    this.photoBase64,
+    required this.providerType,
+    required this.createdAtMs,
+  });
+
+  AuthUser copyWith({
+    String? uid,
+    String? displayName,
+    String? email,
+    bool clearEmail = false,
+    UserGender? gender,
+    String? photoBase64,
+    bool clearPhotoBase64 = false,
+    AuthProviderType? providerType,
+    int? createdAtMs,
+  }) {
+    return AuthUser(
+      uid: uid ?? this.uid,
+      displayName: displayName ?? this.displayName,
+      email: clearEmail ? null : (email ?? this.email),
+      gender: gender ?? this.gender,
+      photoBase64: clearPhotoBase64 ? null : (photoBase64 ?? this.photoBase64),
+      providerType: providerType ?? this.providerType,
+      createdAtMs: createdAtMs ?? this.createdAtMs,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'uid': uid,
+        'displayName': displayName,
+        'email': email,
+        'gender': gender.name,
+        'photoBase64': photoBase64,
+        'providerType': providerType.name,
+        'createdAtMs': createdAtMs,
+      };
+
+  factory AuthUser.fromJson(Map<String, dynamic> json) {
+    final genderRaw = json['gender'] as String?;
+    final providerRaw = json['providerType'] as String?;
+
+    return AuthUser(
+      uid: json['uid'] as String? ?? '',
+      displayName: json['displayName'] as String? ?? 'KharchaLens User',
+      email: json['email'] as String?,
+      gender: UserGender.values.firstWhere(
+        (g) => g.name == genderRaw,
+        orElse: () => UserGender.other,
+      ),
+      photoBase64: json['photoBase64'] as String?,
+      providerType: AuthProviderType.values.firstWhere(
+        (p) => p.name == providerRaw,
+        orElse: () => AuthProviderType.guest,
+      ),
+      createdAtMs: (json['createdAtMs'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AuthUser &&
+        other.uid == uid &&
+        other.displayName == displayName &&
+        other.email == email &&
+        other.gender == gender &&
+        other.photoBase64 == photoBase64 &&
+        other.providerType == providerType &&
+        other.createdAtMs == createdAtMs;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uid,
+        displayName,
+        email,
+        gender,
+        photoBase64,
+        providerType,
+        createdAtMs,
+      );
+}
+
+/// Abstract authentication contract for KharchaLens.
+///
+/// Designed so a future `FirebaseAuthService` can drop-in replace
+/// [LocalAuthService] without changing providers or UI screens.
+abstract class AuthService {
+  Future<AuthUser?> currentUser();
+
+  Future<AuthUser> signInWithGoogle({UserGender gender = UserGender.other});
+
+  Future<AuthUser> signInWithEmail({
+    required String email,
+    required String password,
+  });
+
+  Future<AuthUser> signUpWithEmail({
+    required String displayName,
+    required String email,
+    required String password,
+    required UserGender gender,
+  });
+
+  Future<AuthUser> continueAsGuest({UserGender gender = UserGender.other});
+
+  Future<AuthUser> updateProfile(AuthUser updated);
+
+  Future<void> signOut();
+}
+
+/// Offline-first [AuthService] implementation backed by [TransactionRepository]
+/// `app_settings` (`'auth_user_json'` and `'auth_registered_users_json'`).
+class LocalAuthService implements AuthService {
+  static const String currentUserSettingKey = 'auth_user_json';
+  static const String registeredUsersSettingKey = 'auth_registered_users_json';
+
+  static final RegExp _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  final TransactionRepository _repository;
+
+  LocalAuthService(this._repository);
+
+  /// Synchronous helper used by [AuthUserNotifier] to hydrate initial state
+  /// immediately from local SQLite `app_settings`.
+  AuthUser? currentUserSync() {
+    try {
+      final raw = _repository.getSetting(currentUserSettingKey);
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      final user = AuthUser.fromJson(decoded);
+      if (user.uid.isEmpty) return null;
+      return user;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<AuthUser?> currentUser() async => currentUserSync();
+
+  @override
+  Future<AuthUser> signInWithGoogle({
+    UserGender gender = UserGender.other,
+  }) async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final user = AuthUser(
+      uid: 'google_${DateTime.now().microsecondsSinceEpoch}',
+      displayName: 'KharchaLens User',
+      email: 'user@kharchalens.app',
+      gender: gender,
+      providerType: AuthProviderType.google,
+      createdAtMs: nowMs,
+    );
+    _persistCurrentUser(user);
+    return user;
+  }
+
+  @override
+  Future<AuthUser> signUpWithEmail({
+    required String displayName,
+    required String email,
+    required String password,
+    required UserGender gender,
+  }) async {
+    final trimmedName = displayName.trim();
+    if (trimmedName.isEmpty) {
+      throw const AuthException('Display name cannot be empty.');
+    }
+
+    final normalizedEmail = _validateAndNormalizeEmail(email);
+    _validatePassword(password);
+
+    final registered = _readRegisteredUsers();
+    if (registered.containsKey(normalizedEmail)) {
+      throw const AuthException(
+        'An account with this email already exists.',
+      );
+    }
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final user = AuthUser(
+      uid: 'email_${DateTime.now().microsecondsSinceEpoch}',
+      displayName: trimmedName,
+      email: normalizedEmail,
+      gender: gender,
+      providerType: AuthProviderType.email,
+      createdAtMs: nowMs,
+    );
+
+    registered[normalizedEmail] = {
+      'password': password,
+      'user': user.toJson(),
+    };
+    _writeRegisteredUsers(registered);
+    _persistCurrentUser(user);
+    return user;
+  }
+
+  @override
+  Future<AuthUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = _validateAndNormalizeEmail(email);
+    _validatePassword(password);
+
+    final registered = _readRegisteredUsers();
+    final entry = registered[normalizedEmail];
+    if (entry == null) {
+      throw const AuthException('No account found for this email.');
+    }
+
+    final storedPassword = entry['password'] as String?;
+    if (storedPassword != password) {
+      throw const AuthException('Incorrect password. Please try again.');
+    }
+
+    final userMap = entry['user'];
+    if (userMap is! Map<String, dynamic>) {
+      throw const AuthException('Stored account data is corrupted.');
+    }
+
+    final user = AuthUser.fromJson(userMap);
+    _persistCurrentUser(user);
+    return user;
+  }
+
+  @override
+  Future<AuthUser> continueAsGuest({
+    UserGender gender = UserGender.other,
+  }) async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final user = AuthUser(
+      uid: 'guest_${DateTime.now().microsecondsSinceEpoch}',
+      displayName: 'Guest User',
+      email: null,
+      gender: gender,
+      providerType: AuthProviderType.guest,
+      createdAtMs: nowMs,
+    );
+    _persistCurrentUser(user);
+    return user;
+  }
+
+  @override
+  Future<AuthUser> updateProfile(AuthUser updated) async {
+    _persistCurrentUser(updated);
+
+    if (updated.providerType == AuthProviderType.email &&
+        updated.email != null) {
+      final normalizedEmail = updated.email!.trim().toLowerCase();
+      final registered = _readRegisteredUsers();
+      final existing = registered[normalizedEmail];
+      if (existing != null) {
+        registered[normalizedEmail] = {
+          'password': existing['password'],
+          'user': updated.toJson(),
+        };
+        _writeRegisteredUsers(registered);
+      }
+    }
+
+    return updated;
+  }
+
+  @override
+  Future<void> signOut() async {
+    _repository.setSetting(currentUserSettingKey, '');
+  }
+
+  String _validateAndNormalizeEmail(String email) {
+    final normalized = email.trim().toLowerCase();
+    if (!_emailRegex.hasMatch(normalized)) {
+      throw const AuthException('Please enter a valid email address.');
+    }
+    return normalized;
+  }
+
+  void _validatePassword(String password) {
+    if (password.length < 6) {
+      throw const AuthException('Password must be at least 6 characters long.');
+    }
+  }
+
+  void _persistCurrentUser(AuthUser user) {
+    _repository.setSetting(currentUserSettingKey, jsonEncode(user.toJson()));
+  }
+
+  Map<String, Map<String, dynamic>> _readRegisteredUsers() {
+    try {
+      final raw = _repository.getSetting(registeredUsersSettingKey);
+      if (raw == null || raw.trim().isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      return decoded.map(
+        (key, value) => MapEntry(
+          key.toString(),
+          Map<String, dynamic>.from(value as Map),
+        ),
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void _writeRegisteredUsers(Map<String, Map<String, dynamic>> users) {
+    _repository.setSetting(registeredUsersSettingKey, jsonEncode(users));
+  }
+}

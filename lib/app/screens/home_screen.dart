@@ -6,10 +6,12 @@ import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/screens/settings_screen.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/utils/currency_formatter.dart';
+import 'package:kharcha_lens/app/widgets/profile_details_sheet.dart';
 import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
 import 'package:kharcha_lens/app/widgets/spend_sparkline_card.dart';
 import 'package:kharcha_lens/app/widgets/transaction_detail_sheet.dart';
 import 'package:kharcha_lens/app/widgets/transaction_row.dart';
+import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 
 /// Home / Pulse screen displaying the hero spend sparkline, Safe-to-Spend
 /// monthly budget progress, needs-review triage banner, quick actions, and
@@ -58,6 +60,7 @@ class HomeScreen extends ConsumerWidget {
     final dailySeries = ref.watch(dailySpendSeriesProvider);
     final budget = ref.watch(effectiveMonthlyBudgetProvider);
     final transactions = ref.watch(transactionsListProvider);
+    final authUser = ref.watch(authUserProvider);
 
     final now = DateTime.now();
     final isCurrentMonth = period.year == now.year && period.month == now.month;
@@ -117,6 +120,12 @@ class HomeScreen extends ConsumerWidget {
                         color: colors.textSecondary,
                         size: 22,
                       ),
+                    ),
+                    const SizedBox(width: KharchaSpacing.s4),
+                    UserAvatarBadge(
+                      user: authUser,
+                      size: 34,
+                      onTap: () => ProfileDetailsSheet.show(context),
                     ),
                   ],
                 ),

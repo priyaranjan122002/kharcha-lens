@@ -8,11 +8,14 @@ import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/screens/home_screen.dart';
 import 'package:kharcha_lens/app/screens/insights_screen.dart';
 import 'package:kharcha_lens/app/screens/ledger_screen.dart';
+import 'package:kharcha_lens/app/screens/login_screen.dart';
 import 'package:kharcha_lens/app/screens/onboarding_screen.dart';
 import 'package:kharcha_lens/app/screens/settings_screen.dart';
 import 'package:kharcha_lens/app/screens/split_settle_screen.dart';
+import 'package:kharcha_lens/app/widgets/profile_details_sheet.dart';
 import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
 import 'package:kharcha_lens/app/widgets/spend_sparkline_card.dart';
+import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 import 'package:kharcha_lens/main.dart';
 
 void main() {
@@ -38,10 +41,14 @@ void main() {
     return db;
   }
 
-  /// Helper to complete onboarding with sample data from [OnboardingScreen].
+  /// Helper to complete onboarding with sample data from [OnboardingScreen]
+  /// and pass through [LoginScreen] via 1-tap Google sign-in.
   Future<void> completeOnboardingWithSampleData(WidgetTester tester) async {
     expect(find.byType(OnboardingScreen), findsOneWidget);
     await tester.tap(find.text('Explore with Sample Data'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
     expect(find.byType(AppShell), findsOneWidget);
   }
@@ -58,8 +65,11 @@ void main() {
         expect(find.text('Explore with Sample Data'), findsOneWidget);
         expect(find.text('Start Fresh'), findsOneWidget);
 
-        // Tap "Explore with Sample Data" and settle into AppShell (Pulse tab).
+        // Tap "Explore with Sample Data" -> LoginScreen -> Continue with Google.
         await tester.tap(find.text('Explore with Sample Data'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+        await tester.tap(find.text('Continue with Google'));
         await tester.pumpAndSettle();
 
         expect(find.byType(AppShell), findsOneWidget);
@@ -326,6 +336,60 @@ void main() {
 
         expect(find.text('CSV Export'), findsOneWidget);
         expect(find.textContaining('amount_inr'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '7. Login Sign-Up with Gender avatar -> Home avatar badge -> ProfileDetailsSheet & Sign Out',
+      (WidgetTester tester) async {
+        await pumpApp(tester);
+
+        // Complete onboarding with Start Fresh -> lands on LoginScreen.
+        await tester.tap(find.text('Start Fresh'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+
+        // Switch to Create Account, pick Female gender, and sign up.
+        await tester.tap(find.text('Create Account'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Full Name'),
+          'Ananya Sharma',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Email'),
+          'ananya@kharchalens.in',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Password'),
+          'secret123',
+        );
+        await tester.tap(find.text('Female'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
+        await tester.pumpAndSettle();
+
+        // Lands on HomeScreen with small UserAvatarBadge in header.
+        expect(find.byType(AppShell), findsOneWidget);
+        final avatarBadge = find.descendant(
+          of: find.byType(HomeScreen),
+          matching: find.byType(UserAvatarBadge),
+        );
+        expect(avatarBadge, findsOneWidget);
+
+        // Tap avatar badge -> opens ProfileDetailsSheet with user details.
+        await tester.tap(avatarBadge);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileDetailsSheet), findsOneWidget);
+        expect(find.text('Ananya Sharma'), findsWidgets);
+        expect(find.text('ananya@kharchalens.in'), findsOneWidget);
+
+        // Tap Sign Out -> returns to LoginScreen.
+        await tester.tap(find.text('Sign Out'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
       },
     );
   });
