@@ -37,51 +37,61 @@ class SqliteTransactionRepository extends TransactionRepository {
 
   @override
   void insertTransaction(TransactionRecord txn) {
-    _raw.execute(
-      '''
-      INSERT INTO transactions (
-        id, amount_paise, is_income, ledger_type, merchant, raw_merchant,
-        category, upi_ref, account_last4, bank_name, balance_paise,
-        payment_method, note, raw_body, sender, timestamp_ms, content_hash,
-        parse_source, needs_review, is_refund, is_deleted, created_at_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-      ''',
-      [
-        txn.id,
-        txn.amountPaise,
-        txn.isIncome ? 1 : 0,
-        txn.ledgerType,
-        txn.merchant,
-        txn.rawMerchant,
-        txn.category,
-        txn.upiRef,
-        txn.accountLast4,
-        txn.bankName,
-        txn.balancePaise,
-        txn.paymentMethod,
-        txn.note,
-        txn.rawBody,
-        txn.sender,
-        txn.timestampMs,
-        txn.contentHash,
-        txn.parseSource,
-        txn.needsReview ? 1 : 0,
-        txn.isRefund ? 1 : 0,
-        txn.isDeleted ? 1 : 0,
-        txn.createdAtMs,
-      ],
-    );
-
-    if (txn.bankName != null &&
-        txn.bankName!.trim().isNotEmpty &&
-        txn.accountLast4 != null &&
-        txn.accountLast4!.trim().isNotEmpty) {
-      _upsertAccountFromTransaction(
-        bankName: txn.bankName!.trim(),
-        accountLast4: txn.accountLast4!.trim(),
-        balancePaise: txn.balancePaise,
-        updatedAtMs: txn.timestampMs,
+    _raw.execute('BEGIN IMMEDIATE;');
+    try {
+      _raw.execute(
+        '''
+        INSERT INTO transactions (
+          id, amount_paise, is_income, ledger_type, merchant, raw_merchant,
+          category, upi_ref, account_last4, bank_name, balance_paise,
+          payment_method, note, raw_body, sender, timestamp_ms, content_hash,
+          parse_source, needs_review, is_refund, is_deleted, created_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        ''',
+        [
+          txn.id,
+          txn.amountPaise,
+          txn.isIncome ? 1 : 0,
+          txn.ledgerType,
+          txn.merchant,
+          txn.rawMerchant,
+          txn.category,
+          txn.upiRef,
+          txn.accountLast4,
+          txn.bankName,
+          txn.balancePaise,
+          txn.paymentMethod,
+          txn.note,
+          txn.rawBody,
+          txn.sender,
+          txn.timestampMs,
+          txn.contentHash,
+          txn.parseSource,
+          txn.needsReview ? 1 : 0,
+          txn.isRefund ? 1 : 0,
+          txn.isDeleted ? 1 : 0,
+          txn.createdAtMs,
+        ],
       );
+
+      if (txn.bankName != null &&
+          txn.bankName!.trim().isNotEmpty &&
+          txn.accountLast4 != null &&
+          txn.accountLast4!.trim().isNotEmpty) {
+        _upsertAccountFromTransaction(
+          bankName: txn.bankName!.trim(),
+          accountLast4: txn.accountLast4!.trim(),
+          balancePaise: txn.balancePaise,
+          updatedAtMs: txn.timestampMs,
+        );
+      }
+
+      _raw.execute('COMMIT;');
+    } catch (_) {
+      try {
+        _raw.execute('ROLLBACK;');
+      } catch (_) {}
+      rethrow;
     }
 
     _notifyChanged();
@@ -340,8 +350,15 @@ class SqliteTransactionRepository extends TransactionRepository {
     }
 
     final whereClause = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
-    final limitClause = limit != null ? 'LIMIT $limit' : '';
-    final offsetClause = offset != null ? 'OFFSET $offset' : '';
+    final effectiveLimit = limit ?? (offset != null ? -1 : null);
+    final limitClause = effectiveLimit != null ? 'LIMIT ?' : '';
+    if (effectiveLimit != null) {
+      args.add(effectiveLimit);
+    }
+    final offsetClause = offset != null ? 'OFFSET ?' : '';
+    if (offset != null) {
+      args.add(offset);
+    }
 
     final rows = _raw.select(
       '''

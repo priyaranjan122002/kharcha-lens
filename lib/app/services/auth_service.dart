@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../parsers/hashing.dart';
 import '../data/repositories/transaction_repository.dart';
 
 /// User gender selection for KharchaLens profile & avatar personalization.
@@ -225,7 +226,7 @@ class LocalAuthService implements AuthService {
     );
 
     registered[normalizedEmail] = {
-      'password': password,
+      'passwordHash': hashSecretWithSalt(password),
       'user': user.toJson(),
     };
     _writeRegisteredUsers(registered);
@@ -247,8 +248,25 @@ class LocalAuthService implements AuthService {
       throw const AuthException('No account found for this email.');
     }
 
-    final storedPassword = entry['password'] as String?;
-    if (storedPassword != password) {
+    final storedHash = entry['passwordHash'] as String?;
+    final legacyPassword = entry['password'] as String?;
+    bool passwordValid = false;
+    if (storedHash != null && storedHash.isNotEmpty) {
+      passwordValid = verifySaltedSecret(password, storedHash);
+    } else if (legacyPassword != null) {
+      passwordValid = legacyPassword.contains(':')
+          ? verifySaltedSecret(password, legacyPassword)
+          : constantTimeEquals(legacyPassword, password);
+      if (passwordValid) {
+        // Migrate legacy plaintext entry to salted SHA-256 hash.
+        entry['passwordHash'] = hashSecretWithSalt(password);
+        entry.remove('password');
+        registered[normalizedEmail] = entry;
+        _writeRegisteredUsers(registered);
+      }
+    }
+
+    if (!passwordValid) {
       throw const AuthException('Incorrect password. Please try again.');
     }
 
@@ -281,23 +299,53 @@ class LocalAuthService implements AuthService {
 
   @override
   Future<AuthUser> updateProfile(AuthUser updated) async {
-    _persistCurrentUser(updated);
+    final previous = currentUserSync();
+    var effectiveUpdated = updated;
 
     if (updated.providerType == AuthProviderType.email &&
         updated.email != null) {
-      final normalizedEmail = updated.email!.trim().toLowerCase();
+      final normalizedEmail = _validateAndNormalizeEmail(updated.email!);
+      effectiveUpdated = updated.copyWith(email: normalizedEmail);
+
       final registered = _readRegisteredUsers();
-      final existing = registered[normalizedEmail];
+
+      // Locate existing entry by previous email or matching uid.
+      String? oldKey;
+      Map<String, dynamic>? existing;
+      final prevEmail = previous?.email?.trim().toLowerCase();
+      if (prevEmail != null && registered.containsKey(prevEmail)) {
+        oldKey = prevEmail;
+        existing = registered[prevEmail];
+      } else {
+        for (final entry in registered.entries) {
+          final userMap = entry.value['user'];
+          if (userMap is Map && userMap['uid'] == updated.uid) {
+            oldKey = entry.key;
+            existing = entry.value;
+            break;
+          }
+        }
+      }
+
+      if (oldKey != null && oldKey != normalizedEmail) {
+        if (registered.containsKey(normalizedEmail)) {
+          throw const AuthException(
+            'An account with this email already exists.',
+          );
+        }
+        registered.remove(oldKey);
+      }
+
       if (existing != null) {
-        registered[normalizedEmail] = {
-          'password': existing['password'],
-          'user': updated.toJson(),
-        };
+        final updatedEntry = Map<String, dynamic>.from(existing)
+          ..['user'] = effectiveUpdated.toJson();
+        registered[normalizedEmail] = updatedEntry;
         _writeRegisteredUsers(registered);
       }
     }
 
-    return updated;
+    _persistCurrentUser(effectiveUpdated);
+    return effectiveUpdated;
   }
 
   @override

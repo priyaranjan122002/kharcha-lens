@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:uuid/uuid.dart';
 
 import '../../core/categorize.dart' as kc_cat;
@@ -92,6 +94,7 @@ class IngestionService {
   final TransactionRepository _repo;
   final Uuid _uuid;
   final P2pContactResolver? _contactResolver;
+  Future<void> _ingestQueue = Future<void>.value();
 
   IngestionService(
     this._engine,
@@ -124,8 +127,33 @@ class IngestionService {
     );
   }
 
+  Future<T> _synchronized<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _ingestQueue = _ingestQueue.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
+
   /// Parses and ingests a single SMS or push notification into local storage.
   Future<IngestionOutcome> ingestMessage({
+    required String body,
+    required String sender,
+    required int timestampMs,
+  }) =>
+      _synchronized(
+        () => _ingestMessageUnlocked(
+          body: body,
+          sender: sender,
+          timestampMs: timestampMs,
+        ),
+      );
+
+  Future<IngestionOutcome> _ingestMessageUnlocked({
     required String body,
     required String sender,
     required int timestampMs,
@@ -191,7 +219,7 @@ class IngestionService {
                 isIncome: candidate.isIncome,
                 ledgerType: candidate.ledgerType.name,
                 merchant: candidate.merchant,
-                rawMerchant: candidate.merchant,
+                rawMerchant: candidate.rawMerchant ?? candidate.merchant,
                 category: candidate.category,
                 upiRef: candidate.upiRef,
                 accountLast4: candidate.accountLast4,
@@ -205,6 +233,7 @@ class IngestionService {
                 contentHash: candidate.contentHash,
                 parseSource: candidate.parseSource.name,
                 needsReview: candidate.needsReview,
+                isRefund: candidate.isRefund,
                 createdAtMs: nowMs,
               ),
             );

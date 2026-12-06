@@ -350,7 +350,7 @@ class SettingsSectionsContent extends ConsumerWidget {
                     ref.read(appLockEnabledProvider.notifier).setEnabled(false);
                     return;
                   }
-                  if (appPin == null || !AppLockService.isValidPin(appPin)) {
+                  if (appPin == null || appPin.isEmpty) {
                     final configured = await _showPinSetupDialog(context, ref);
                     if (!configured) return;
                   }

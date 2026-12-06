@@ -6,6 +6,7 @@ import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/services/ingestion_service.dart';
 import 'package:kharcha_lens/app/theme/category_palette.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
+import 'package:kharcha_lens/app/widgets/kharcha_glass_container.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 
 /// Bottom sheet (`24dp` top radius) for quick manual expense/income entry or
@@ -210,15 +211,10 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     final colors = KharchaColors.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfacePrimary,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(KharchaRadius.bottomSheet),
-        ),
-        border: Border(
-          top: BorderSide(color: colors.borderHairline, width: 1),
-        ),
+    return KharchaGlassContainer(
+      isElevated: true,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(KharchaRadius.bottomSheet),
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SingleChildScrollView(
@@ -234,7 +230,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           children: [
             // Sheet Header: Centered Drag Handle + Top-Right Close Button
             SizedBox(
-              height: 32,
+              height: 44,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -258,8 +254,8 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                           customBorder: const CircleBorder(),
                           onTap: () => Navigator.of(context).pop(),
                           child: SizedBox(
-                            width: 32,
-                            height: 32,
+                            width: 44,
+                            height: 44,
                             child: Icon(
                               Icons.close_rounded,
                               size: 18,
@@ -335,6 +331,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
         // Amount Field
         TextField(
           controller: _amountController,
+          autofocus: widget.initialTab == 0,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: KharchaTypography.displayHero.copyWith(
             color: colors.textPrimary,

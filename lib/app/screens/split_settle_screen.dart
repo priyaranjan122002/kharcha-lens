@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -85,6 +86,7 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
       _showSnackBar('"$name" is already in the split.');
       return;
     }
+    HapticFeedback.lightImpact();
     setState(() {
       _participants.add(name);
       _participantCtrl.clear();
@@ -129,6 +131,7 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
       createdAtMs: DateTime.now().millisecondsSinceEpoch,
     );
 
+    HapticFeedback.mediumImpact();
     ref.read(repositoryProvider).insertSplitGroup(record);
 
     setState(() {
@@ -155,6 +158,7 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
       return;
     }
 
+    HapticFeedback.lightImpact();
     setState(() {
       _paidItems.add(
         _PaidItem(
@@ -257,6 +261,7 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
       createdAtMs: DateTime.now().millisecondsSinceEpoch,
     );
 
+    HapticFeedback.mediumImpact();
     ref.read(repositoryProvider).insertSplitGroup(record);
 
     setState(() {
@@ -307,7 +312,10 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
           children: [
             _ModeSwitcher(
               mode: _mode,
-              onChanged: (next) => setState(() => _mode = next),
+              onChanged: (next) {
+                HapticFeedback.selectionClick();
+                setState(() => _mode = next);
+              },
             ),
             const SizedBox(height: KharchaSpacing.s16),
             if (_mode == _SplitMode.quickSplit)
@@ -318,8 +326,10 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
             _SavedSplitsHistorySection(
               groups: splitGroups,
               masked: masked,
-              onDelete: (id) =>
-                  ref.read(repositoryProvider).deleteSplitGroup(id),
+              onDelete: (id) {
+                HapticFeedback.mediumImpact();
+                ref.read(repositoryProvider).deleteSplitGroup(id);
+              },
             ),
           ],
         ),

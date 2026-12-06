@@ -10,6 +10,7 @@ import 'screens/profile_screen.dart';
 import 'screens/split_settle_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/kharchalens_theme.dart';
+import 'widgets/kharcha_glass_container.dart';
 import 'widgets/user_avatar_badge.dart';
 
 /// Pre-applied filter payload when jumping directly to the Ledger tab
@@ -237,13 +238,8 @@ class _KharchaBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfacePrimary,
-        border: Border(
-          top: BorderSide(color: colors.borderHairline, width: 1),
-        ),
-      ),
+    return KharchaGlassContainer(
+      borderRadius: BorderRadius.zero,
       child: SafeArea(
         top: false,
         child: SizedBox(

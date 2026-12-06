@@ -201,7 +201,7 @@ class AppPinNotifier extends Notifier<String?> {
 
   void setPin(String pin) {
     ref.read(appLockServiceProvider).setPin(pin);
-    state = pin;
+    state = '••••';
   }
 
   void clearPin() {
@@ -211,7 +211,13 @@ class AppPinNotifier extends Notifier<String?> {
     state = null;
   }
 
-  bool verify(String input) => state != null && state == input;
+  bool verify(String input) {
+    try {
+      return ref.read(appLockServiceProvider).verifyPin(input);
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 final appPinProvider = NotifierProvider<AppPinNotifier, String?>(
@@ -324,6 +330,16 @@ final monthlySummaryProvider = Provider<MonthlySummary>((ref) {
   final repo = ref.watch(repositoryProvider);
   final period = ref.watch(selectedPeriodProvider);
   return repo.getMonthlySummary(period.year, period.month);
+});
+
+/// Monthly spend/income/net summary for the month preceding [selectedPeriodProvider].
+final previousMonthSummaryProvider = Provider<MonthlySummary>((ref) {
+  ref.watch(transactionsRefreshProvider);
+  final repo = ref.watch(repositoryProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  final prevYear = period.month == 1 ? period.year - 1 : period.year;
+  final prevMonth = period.month == 1 ? 12 : period.month - 1;
+  return repo.getMonthlySummary(prevYear, prevMonth);
 });
 
 /// Day-by-day spend and income series for [selectedPeriodProvider].

@@ -313,7 +313,6 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun isBiometricOrDeviceSecureAvailable(): Boolean {
-        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val biometricManager = getSystemService(BiometricManager::class.java)
             if (biometricManager != null) {
@@ -331,7 +330,11 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-        return keyguardManager?.isDeviceSecure == true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            return keyguardManager?.isDeviceSecure == true
+        }
+        return false
     }
 
     private fun authenticateWithBiometrics(reason: String, result: MethodChannel.Result) {
@@ -374,11 +377,10 @@ class MainActivity : FlutterActivity() {
                 )
                 return
             } catch (_: Exception) {
-                // Fall back to KeyguardManager check below
+                // Fall back to Dart App PIN gate instead of bypassing authentication.
             }
         }
 
-        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        result.success(keyguardManager?.isDeviceSecure == true)
+        result.success(false)
     }
 }

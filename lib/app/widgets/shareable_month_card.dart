@@ -55,7 +55,8 @@ class ShareableMonthCard extends StatelessWidget {
   static Future<Uint8List?> capturePng(GlobalKey boundaryKey) async {
     try {
       final renderObject = boundaryKey.currentContext?.findRenderObject();
-      if (renderObject is! RenderRepaintBoundary) {
+      if (renderObject is! RenderRepaintBoundary ||
+          renderObject.debugNeedsPaint) {
         return null;
       }
       final image = await renderObject.toImage(pixelRatio: 3.0);
@@ -84,7 +85,7 @@ class ShareableMonthCard extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: colors.surfacePrimary,
+      backgroundColor: colors.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(KharchaRadius.bottomSheet),
@@ -145,13 +146,15 @@ class ShareableMonthCard extends StatelessWidget {
                       onPressed: isExporting
                           ? null
                           : () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              final navigator = Navigator.of(context);
                               setState(() => isExporting = true);
                               final bytes = await capturePng(cardKey);
                               if (!context.mounted) return;
                               setState(() => isExporting = false);
 
                               if (bytes == null || bytes.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                messenger.showSnackBar(
                                   const SnackBar(
                                     content: Text(
                                       'Could not render PNG. Please try again.',
@@ -174,8 +177,8 @@ class ShareableMonthCard extends StatelessWidget {
                               }
 
                               if (!context.mounted) return;
-                              Navigator.of(context).pop();
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              navigator.pop();
+                              messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     kIsWeb

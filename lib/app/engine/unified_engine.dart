@@ -522,6 +522,7 @@ class UnifiedTransactionEngine {
 
     return candidate.copyWith(
       merchant: merchant,
+      rawMerchant: candidate.rawMerchant ?? candidate.merchant,
       category: category ?? 'Uncategorized',
       categoryId: categoryId,
       matchedRuleId: matchedRuleId,

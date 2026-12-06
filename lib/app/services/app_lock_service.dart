@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../parsers/hashing.dart';
 import '../data/repositories/transaction_repository.dart';
 
 /// Offline-first Biometric & 4-digit PIN app lock service for KharchaLens.
@@ -41,29 +42,37 @@ class AppLockService {
     _repository.setSetting(enabledSettingKey, enabled.toString());
   }
 
-  /// Returns the stored 4-digit PIN, or `null` if none is configured.
+  static bool _isSaltedHash(String value) {
+    final parts = value.split(':');
+    return parts.length == 2 &&
+        parts[0].isNotEmpty &&
+        parts[1].length == 64;
+  }
+
+  /// Returns a masked indicator (`'••••'`) when a PIN is configured, or `null`
+  /// if none is configured. Never exposes the plaintext PIN.
   String? getPin() {
+    return hasPin() ? '••••' : null;
+  }
+
+  /// Returns `true` when a valid hashed (or legacy 4-digit) PIN is stored.
+  bool hasPin() {
     try {
       final raw = _repository.getSetting(pinSettingKey);
-      if (raw == null || raw.isEmpty) return null;
-      return raw;
+      if (raw == null || raw.isEmpty) return false;
+      return _isSaltedHash(raw) || isValidPin(raw);
     } catch (_) {
-      return null;
+      return false;
     }
   }
 
-  /// Returns `true` when a valid 4-digit PIN is stored.
-  bool hasPin() {
-    final pin = getPin();
-    return pin != null && isValidPin(pin);
-  }
-
-  /// Validates and persists a 4-digit numeric [pin] in `app_settings`.
+  /// Validates and persists a salted SHA-256 hash of the 4-digit [pin] in
+  /// `app_settings`.
   void setPin(String pin) {
     if (!isValidPin(pin)) {
       throw ArgumentError.value(pin, 'pin', 'PIN must be exactly 4 digits.');
     }
-    _repository.setSetting(pinSettingKey, pin);
+    _repository.setSetting(pinSettingKey, hashSecretWithSalt(pin));
   }
 
   /// Clears any stored PIN from `app_settings`.
@@ -71,11 +80,25 @@ class AppLockService {
     _repository.setSetting(pinSettingKey, '');
   }
 
-  /// Verifies [input] against the stored 4-digit PIN.
+  /// Verifies [input] against the stored salted PIN hash (or migrates a legacy
+  /// plaintext PIN on successful match).
   bool verifyPin(String input) {
-    final stored = getPin();
-    if (stored == null || !isValidPin(stored)) return false;
-    return input == stored;
+    if (!isValidPin(input)) return false;
+    try {
+      final stored = _repository.getSetting(pinSettingKey);
+      if (stored == null || stored.isEmpty) return false;
+      if (_isSaltedHash(stored)) {
+        return verifySaltedSecret(input, stored);
+      }
+      if (isValidPin(stored) && constantTimeEquals(input, stored)) {
+        // Migrate legacy plaintext PIN to salted hash.
+        setPin(input);
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   bool get _supportsBiometricsPlatform {

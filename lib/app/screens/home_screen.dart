@@ -54,6 +54,7 @@ class HomeScreen extends ConsumerWidget {
     final isMasked = ref.watch(privacyMaskProvider);
     final period = ref.watch(selectedPeriodProvider);
     final summary = ref.watch(monthlySummaryProvider);
+    final prevSummary = ref.watch(previousMonthSummaryProvider);
     final dailySeries = ref.watch(dailySpendSeriesProvider);
     final budget = ref.watch(effectiveMonthlyBudgetProvider);
     final transactions = ref.watch(transactionsListProvider);
@@ -66,6 +67,12 @@ class HomeScreen extends ConsumerWidget {
 
     final shortMonth = _shortMonths[period.month - 1];
     final fullMonth = _fullMonths[period.month - 1];
+    final prevMonthIndex = period.month == 1 ? 11 : period.month - 2;
+    final double? deltaPercent = prevSummary.totalSpendPaise > 0
+        ? ((summary.totalSpendPaise - prevSummary.totalSpendPaise) /
+                prevSummary.totalSpendPaise) *
+            100.0
+        : null;
     final sparklinePoints = visibleSeries
         .map(
           (p) => SparklinePoint(
@@ -105,7 +112,6 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: KharchaSpacing.s8),
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -155,6 +161,9 @@ class HomeScreen extends ConsumerWidget {
                   periodChipLabel: '$shortMonth ${period.year}',
                   totalPaise: summary.totalSpendPaise,
                   points: sparklinePoints,
+                  deltaPercent: deltaPercent,
+                  deltaComparisonLabel:
+                      deltaPercent != null ? 'vs ${_shortMonths[prevMonthIndex]}' : null,
                   isMasked: isMasked,
                   onTogglePrivacy: () =>
                       ref.read(privacyMaskProvider.notifier).toggle(),
@@ -306,33 +315,66 @@ class HomeScreen extends ConsumerWidget {
                         textColor: colors.textTertiary,
                       ),
                     ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          KharchaSpacing.s16,
-                          0,
-                          KharchaSpacing.s16,
-                          KharchaSpacing.s12,
-                        ),
-                        child: Container(
-                          decoration: KharchaTheme.cardDecoration(
-                            context,
-                            radius: KharchaRadius.groupedList,
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (var i = 0; i < group.items.length; i++)
-                                _buildTransactionRow(
-                                  context,
-                                  group.items[i],
-                                  isMasked: isMasked,
-                                  showDivider: i < group.items.length - 1,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        KharchaSpacing.s16,
+                        0,
+                        KharchaSpacing.s16,
+                        KharchaSpacing.s12,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: group.items.length,
+                        itemBuilder: (context, index) {
+                          final isFirst = index == 0;
+                          final isLast = index == group.items.length - 1;
+                          final radius = BorderRadius.vertical(
+                            top: isFirst
+                                ? const Radius.circular(
+                                    KharchaRadius.groupedList,
+                                  )
+                                : Radius.zero,
+                            bottom: isLast
+                                ? const Radius.circular(
+                                    KharchaRadius.groupedList,
+                                  )
+                                : Radius.zero,
+                          );
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: colors.surfacePrimary,
+                              borderRadius: radius,
+                              border: Border(
+                                left: BorderSide(
+                                  color: colors.borderHairline,
+                                  width: 1,
                                 ),
-                            ],
-                          ),
-                        ),
+                                right: BorderSide(
+                                  color: colors.borderHairline,
+                                  width: 1,
+                                ),
+                                top: isFirst
+                                    ? BorderSide(
+                                        color: colors.borderHairline,
+                                        width: 1,
+                                      )
+                                    : BorderSide.none,
+                                bottom: isLast
+                                    ? BorderSide(
+                                        color: colors.borderHairline,
+                                        width: 1,
+                                      )
+                                    : BorderSide.none,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: _buildTransactionRow(
+                              context,
+                              group.items[index],
+                              isMasked: isMasked,
+                              showDivider: !isLast,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -419,7 +461,7 @@ class HomeScreen extends ConsumerWidget {
 
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: colors.surfacePrimary,
+      backgroundColor: colors.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(KharchaRadius.bottomSheet),
@@ -702,6 +744,7 @@ class _SafeToSpendCard extends StatelessWidget {
               '${formatRupees(spentPaise, masked: isMasked)} spent of ${formatRupees(limitPaise, masked: isMasked)}',
               style: KharchaTypography.labelMeta.copyWith(
                 color: colors.textTertiary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],

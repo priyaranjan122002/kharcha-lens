@@ -26,7 +26,7 @@ class CategoryMeta {
 abstract final class CategoryPalette {
   static const CategoryMeta foodAndDining = CategoryMeta(
     name: 'Food & Dining',
-    lightColor: Color(0xFFD97742),
+    lightColor: Color(0xFFB85928),
     darkColor: Color(0xFFE89262),
     icon: Icons.restaurant_rounded,
   );
@@ -75,7 +75,7 @@ abstract final class CategoryPalette {
 
   static const CategoryMeta income = CategoryMeta(
     name: 'Income',
-    lightColor: Color(0xFF0E8A5D),
+    lightColor: Color(0xFF0B7D54),
     darkColor: Color(0xFF34D399),
     icon: Icons.south_west_rounded,
   );

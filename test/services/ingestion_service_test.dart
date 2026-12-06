@@ -474,4 +474,85 @@ void main() {
       expect(recurring.first.amountPaise, 64900);
     });
   });
+
+  group('IngestionService concurrency & data integrity', () {
+    late KharchaLensDatabase db;
+    late TransactionRepository repo;
+    late UnifiedTransactionEngine engine;
+    late IngestionService service;
+
+    setUp(() {
+      db = KharchaLensDatabase.inMemory();
+      repo = SqliteTransactionRepository(db);
+      engine = UnifiedTransactionEngine();
+      service = IngestionService(engine, repo);
+    });
+
+    tearDown(() {
+      repo.dispose();
+      db.close();
+    });
+
+    test('concurrent ingestMessage calls are serialized and deduplicated',
+        () async {
+      final ts = DateTime(2026, 12, 5, 11, 30).millisecondsSinceEpoch;
+
+      final outcomes = await Future.wait([
+        service.ingestMessage(
+          body:
+              'Sent Rs.500.00 From HDFC Bank A/C *1234 To SWIGGY On 05/12/26 Ref 555566667777',
+          sender: 'AD-HDFCBK-S',
+          timestampMs: ts,
+        ),
+        service.ingestMessage(
+          body: 'Paid Rs.500 to Swiggy via UPI Ref 555566667777',
+          sender: 'com.google.android.apps.nbu.paisa.user',
+          timestampMs: ts + 1000,
+        ),
+      ]);
+
+      expect(outcomes.whereType<IngestionInserted>(), hasLength(1));
+      expect(outcomes.whereType<IngestionDuplicate>(), hasLength(1));
+      expect(repo.listTransactions(), hasLength(1));
+    });
+
+    test('preserves isRefund and rawMerchant when smart rule normalizes merchant',
+        () async {
+      final ts = DateTime(2026, 12, 5, 12, 0).millisecondsSinceEpoch;
+      repo.upsertSmartRule(
+        SmartRuleRecord(
+          id: 'rule_blue_tokai',
+          conditionType: 'contains',
+          pattern: 'BLUE TOKAI COFFEE',
+          normalizedMerchant: 'Blue Tokai',
+          category: 'Food & Dining',
+          createdAtMs: ts,
+        ),
+      );
+
+      final spendOutcome = await service.ingestMessage(
+        body:
+            'Sent Rs.320.00 From HDFC Bank A/C *1234 To BLUE TOKAI COFFEE On 05/12/26 Ref 111122223333',
+        sender: 'AD-HDFCBK-S',
+        timestampMs: ts,
+      ) as IngestionInserted;
+
+      final spendTxn = repo.getTransactionById(spendOutcome.txId)!;
+      expect(spendTxn.merchant, 'Blue Tokai');
+      expect(spendTxn.rawMerchant, 'BLUE TOKAI COFFEE');
+      expect(spendTxn.isRefund, isFalse);
+
+      final refundOutcome = await service.ingestMessage(
+        body:
+            'Refund of Rs.320.00 credited to HDFC Bank A/C *1234 from BLUE TOKAI COFFEE Ref 111122224444',
+        sender: 'AD-HDFCBK-S',
+        timestampMs: ts + 60000,
+      ) as IngestionInserted;
+
+      final refundTxn = repo.getTransactionById(refundOutcome.txId)!;
+      expect(refundTxn.isIncome, isTrue);
+      expect(refundTxn.isRefund, isTrue);
+      expect(refundTxn.rawMerchant, isNotNull);
+    });
+  });
 }

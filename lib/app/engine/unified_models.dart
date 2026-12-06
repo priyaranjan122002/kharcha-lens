@@ -27,6 +27,7 @@ class UnifiedCandidate {
   final LedgerType ledgerType;
   final bool isIncome;
   final String merchant;
+  final String? rawMerchant;
   final String category;
   final int? categoryId;
   final String? upiRef;
@@ -53,6 +54,7 @@ class UnifiedCandidate {
     required this.ledgerType,
     required this.isIncome,
     required this.merchant,
+    this.rawMerchant,
     this.category = 'Uncategorized',
     this.categoryId,
     this.upiRef,
@@ -80,6 +82,7 @@ class UnifiedCandidate {
     LedgerType? ledgerType,
     bool? isIncome,
     String? merchant,
+    String? rawMerchant,
     String? category,
     int? categoryId,
     String? upiRef,
@@ -106,6 +109,7 @@ class UnifiedCandidate {
       ledgerType: ledgerType ?? this.ledgerType,
       isIncome: isIncome ?? this.isIncome,
       merchant: merchant ?? this.merchant,
+      rawMerchant: rawMerchant ?? this.rawMerchant,
       category: category ?? this.category,
       categoryId: categoryId ?? this.categoryId,
       upiRef: upiRef ?? this.upiRef,

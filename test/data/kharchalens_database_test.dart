@@ -572,5 +572,27 @@ void main() {
       expect(decoded['budgets'], isList);
       expect(decoded['splitGroups'], isList);
     });
+
+    test('listTransactions supports offset without limit (LIMIT -1 OFFSET ?)', () {
+      final base = DateTime.utc(2026, 12, 5, 10, 0).millisecondsSinceEpoch;
+      repo.insertTransaction(makeTxn(id: 'o1', timestampMs: base + 1000));
+      repo.insertTransaction(makeTxn(id: 'o2', timestampMs: base + 2000));
+      repo.insertTransaction(makeTxn(id: 'o3', timestampMs: base + 3000));
+
+      final offsetOnly = repo.listTransactions(offset: 1);
+      expect(offsetOnly.map((t) => t.id).toList(), equals(['o2', 'o1']));
+    });
+
+    test('insertTransaction rolls back cleanly on failure', () {
+      repo.insertTransaction(makeTxn(id: 'dup_id', bankName: 'HDFC', accountLast4: '1234', balancePaise: 100000));
+
+      expect(
+        () => repo.insertTransaction(makeTxn(id: 'dup_id', bankName: 'HDFC', accountLast4: '1234', balancePaise: 999999)),
+        throwsException,
+      );
+
+      final accounts = repo.listAccounts();
+      expect(accounts.single.balancePaise, 100000);
+    });
   });
 }

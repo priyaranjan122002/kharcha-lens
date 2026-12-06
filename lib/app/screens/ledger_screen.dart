@@ -400,6 +400,25 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 ),
               ),
             ),
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              tooltip: masked ? 'Show amounts' : 'Hide amounts',
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                ref.read(privacyMaskProvider.notifier).toggle();
+              },
+              icon: Icon(
+                masked
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+                color: colors.textSecondary,
+              ),
+            ),
+          ),
         ],
       ),
       body: Column(
@@ -594,7 +613,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                             : BorderSide.none,
                                       ),
                                     ),
-                                    clipBehavior: Clip.antiAlias,
+                                    clipBehavior: (isFirst || isLast)
+                                        ? Clip.antiAlias
+                                        : Clip.none,
                                     child: Dismissible(
                                       key: ValueKey(tx.id),
                                       direction: DismissDirection.endToStart,
@@ -654,7 +675,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           : tx.bankName!.trim();
       parts.add(mask);
     }
-    return parts.join(' · ');
+    return parts.join(' • ');
   }
 }
 
@@ -709,6 +730,7 @@ class _StickyDateHeaderDelegate extends SliverPersistentHeaderDelegate {
               '$label • $formattedSpend',
               style: KharchaTypography.labelCaps.copyWith(
                 color: colors.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

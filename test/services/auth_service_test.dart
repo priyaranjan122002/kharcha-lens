@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kharcha_lens/app/data/db/kharchalens_database.dart';
@@ -231,6 +233,71 @@ void main() {
 
       await authService.signOut();
       expect(await authService.currentUser(), isNull);
+    });
+
+    test('stores salted SHA-256 password hash instead of plaintext', () async {
+      await authService.signUpWithEmail(
+        displayName: 'User One',
+        email: 'one@example.com',
+        password: 'samePassword123',
+        gender: UserGender.other,
+      );
+      await authService.signOut();
+      await authService.signUpWithEmail(
+        displayName: 'User Two',
+        email: 'two@example.com',
+        password: 'samePassword123',
+        gender: UserGender.other,
+      );
+
+      final raw = repo.getSetting(LocalAuthService.registeredUsersSettingKey)!;
+      expect(raw, isNot(contains('samePassword123')));
+
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final entry1 = decoded['one@example.com'] as Map<String, dynamic>;
+      final entry2 = decoded['two@example.com'] as Map<String, dynamic>;
+
+      expect(entry1.containsKey('password'), isFalse);
+      final hash1 = entry1['passwordHash'] as String;
+      final hash2 = entry2['passwordHash'] as String;
+      expect(hash1, contains(':'));
+      expect(hash2, contains(':'));
+      expect(hash1, isNot(equals(hash2)));
+      expect(hash1.split(':')[1].length, equals(64));
+    });
+
+    test('updateProfile migrates registered email key when email changes',
+        () async {
+      final initial = await authService.signUpWithEmail(
+        displayName: 'Meera',
+        email: 'meera.old@example.com',
+        password: 'password123',
+        gender: UserGender.female,
+      );
+
+      final updated = await authService.updateProfile(
+        initial.copyWith(email: 'Meera.New@Example.com'),
+      );
+      expect(updated.email, equals('meera.new@example.com'));
+
+      await authService.signOut();
+
+      // Old email should no longer work.
+      await expectLater(
+        authService.signInWithEmail(
+          email: 'meera.old@example.com',
+          password: 'password123',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+
+      // New email should sign in with the same password.
+      final signedIn = await authService.signInWithEmail(
+        email: 'meera.new@example.com',
+        password: 'password123',
+      );
+      expect(signedIn.uid, equals(initial.uid));
+      expect(signedIn.email, equals('meera.new@example.com'));
     });
   });
 

@@ -198,15 +198,17 @@ class _SpendSparklineCardState extends State<SpendSparklineCard> {
                       _updateScrub(d.localPosition.dx, width),
                   onHorizontalDragEnd: (_) => _clearScrub(),
                   onHorizontalDragCancel: _clearScrub,
-                  child: CustomPaint(
-                    size: Size(width, 72),
-                    painter: _SparklinePainter(
-                      points: widget.points,
-                      scrubIndex: _scrubIndex,
-                      strokeColor: colors.brandPrimary,
-                      crosshairColor:
-                          colors.textTertiary.withValues(alpha: 0.45),
-                      surfaceColor: colors.surfacePrimary,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: Size(width, 72),
+                      painter: _SparklinePainter(
+                        points: widget.points,
+                        scrubIndex: _scrubIndex,
+                        strokeColor: colors.brandPrimary,
+                        crosshairColor:
+                            colors.textTertiary.withValues(alpha: 0.45),
+                        surfaceColor: colors.surfacePrimary,
+                      ),
                     ),
                   ),
                 );
@@ -229,37 +231,44 @@ class _PeriodSwitcherPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     return Material(
-      color: colors.surfaceSubtle,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(KharchaRadius.pill),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(KharchaRadius.pill),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 32),
-          padding: const EdgeInsets.symmetric(
-            horizontal: KharchaSpacing.s12,
-            vertical: KharchaSpacing.s4,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KharchaRadius.pill),
-            border: Border.all(color: colors.borderHairline, width: 1),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: colors.textPrimary,
-                ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            widthFactor: 1.0,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 32),
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s12,
+                vertical: KharchaSpacing.s4,
               ),
-              const SizedBox(width: 2),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 16,
-                color: colors.textSecondary,
+              decoration: BoxDecoration(
+                color: colors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                border: Border.all(color: colors.borderHairline, width: 1),
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: colors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -283,10 +292,9 @@ class _PrivacyToggleButton extends StatelessWidget {
         label: masked ? 'Show amounts' : 'Hide amounts',
         child: InkResponse(
           onTap: onTap,
-          radius: 20,
-          child: SizedBox(
-            width: 36,
-            height: 36,
+          radius: 22,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             child: Icon(
               masked ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               size: 18,

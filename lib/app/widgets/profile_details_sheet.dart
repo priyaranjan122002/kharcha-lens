@@ -18,17 +18,11 @@ class ProfileDetailsSheet extends ConsumerStatefulWidget {
   /// Opens [ProfileDetailsSheet] as a `24dp` top-radius `surfaceElevated`
   /// modal bottom sheet.
   static Future<void> show(BuildContext context) {
-    final colors = KharchaColors.of(context);
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: colors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KharchaRadius.bottomSheet),
-        ),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => const ProfileDetailsSheet(),
     );
   }
@@ -340,6 +334,19 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
     }
   }
 
+  Widget _buildSheetContainer(KharchaColors colors, Widget child) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceElevated,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KharchaRadius.bottomSheet),
+        ),
+        border: Border.all(color: colors.borderHairline, width: 1),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
@@ -353,23 +360,26 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
     }
 
     if (user == null) {
-      return Padding(
-        padding: const EdgeInsets.all(KharchaSpacing.s24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'No active profile',
-              style: KharchaTypography.titleSection.copyWith(
-                color: colors.textPrimary,
+      return _buildSheetContainer(
+        colors,
+        Padding(
+          padding: const EdgeInsets.all(KharchaSpacing.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'No active profile',
+                style: KharchaTypography.titleSection.copyWith(
+                  color: colors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: KharchaSpacing.s12),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
-            ),
-          ],
+              const SizedBox(height: KharchaSpacing.s12),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -385,14 +395,16 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
 
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        KharchaSpacing.s24,
-        KharchaSpacing.s12,
-        KharchaSpacing.s24,
-        KharchaSpacing.s24 + bottomInset,
-      ),
-      child: SingleChildScrollView(
+    return _buildSheetContainer(
+      colors,
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          KharchaSpacing.s24,
+          KharchaSpacing.s12,
+          KharchaSpacing.s24,
+          KharchaSpacing.s24 + bottomInset,
+        ),
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -680,6 +692,7 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

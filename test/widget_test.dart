@@ -53,7 +53,10 @@ void main() {
     if (seedTransactions) {
       final repo = SqliteTransactionRepository(db);
       final ingestion = IngestionService(UnifiedTransactionEngine(), repo);
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final dt = DateTime.now();
+      final now = dt.millisecondsSinceEpoch;
+      final reviewTimestamp =
+          DateTime(dt.year, dt.month, dt.day, 9, 0).millisecondsSinceEpoch;
       await ingestion.ingestMessage(
         body:
             'Spent Rs.450.00 On HDFC Bank Card 1234 At ZOMATO On 05/12/26 Ref 412345678901 Avl Bal Rs.25,000.00',
@@ -65,7 +68,7 @@ void main() {
         isIncome: false,
         merchant: 'UPI-9820144210@okaxis',
         category: 'Uncategorized',
-        timestampMs: now - 60000,
+        timestampMs: reviewTimestamp,
         note: 'Pending review',
       );
       final inserted = repo.listTransactions(search: 'UPI-9820144210@okaxis').first;

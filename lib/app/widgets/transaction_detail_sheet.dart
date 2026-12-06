@@ -19,17 +19,11 @@ class TransactionDetailSheet extends ConsumerStatefulWidget {
 
   /// Opens [TransactionDetailSheet] as a modal bottom sheet.
   static Future<void> show(BuildContext context, TransactionRecord tx) {
-    final colors = KharchaColors.of(context);
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: colors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KharchaRadius.bottomSheet),
-        ),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => TransactionDetailSheet(transaction: tx),
     );
   }
@@ -202,6 +196,7 @@ class _TransactionDetailSheetState
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(KharchaRadius.bottomSheet),
         ),
+        border: Border.all(color: colors.borderHairline, width: 1),
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SingleChildScrollView(

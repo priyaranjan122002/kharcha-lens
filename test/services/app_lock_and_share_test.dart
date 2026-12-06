@@ -35,7 +35,7 @@ void main() {
       db.close();
     });
 
-    test('persists enabled state and 4-digit PIN in app_settings', () {
+    test('persists enabled state and salted hashed 4-digit PIN in app_settings', () {
       expect(service.isAppLockEnabled(), isFalse);
       expect(service.hasPin(), isFalse);
       expect(service.getPin(), isNull);
@@ -45,13 +45,31 @@ void main() {
 
       expect(service.isAppLockEnabled(), isTrue);
       expect(service.hasPin(), isTrue);
-      expect(service.getPin(), equals('4821'));
+      final rawStored = repo.getSetting(AppLockService.pinSettingKey);
+      expect(rawStored, isNotNull);
+      expect(rawStored, isNot(equals('4821')));
+      expect(rawStored, contains(':'));
+      expect(rawStored!.split(':')[1].length, equals(64));
+      expect(service.getPin(), equals('••••'));
       expect(service.verifyPin('4821'), isTrue);
       expect(service.verifyPin('0000'), isFalse);
 
       service.clearPin();
       expect(service.hasPin(), isFalse);
       expect(service.verifyPin('4821'), isFalse);
+    });
+
+    test('migrates legacy plaintext PIN to salted hash on verifyPin', () {
+      repo.setSetting(AppLockService.pinSettingKey, '1357');
+      expect(service.hasPin(), isTrue);
+      expect(service.verifyPin('0000'), isFalse);
+      expect(service.verifyPin('1357'), isTrue);
+
+      final migrated = repo.getSetting(AppLockService.pinSettingKey);
+      expect(migrated, isNotNull);
+      expect(migrated, isNot(equals('1357')));
+      expect(migrated, contains(':'));
+      expect(service.verifyPin('1357'), isTrue);
     });
 
     test('rejects invalid PIN formats', () {
@@ -106,8 +124,9 @@ void main() {
       container1.read(appLockEnabledProvider.notifier).setEnabled(true);
 
       expect(container1.read(appLockEnabledProvider), isTrue);
-      expect(container1.read(appPinProvider), equals('2580'));
+      expect(container1.read(appPinProvider), equals('••••'));
       expect(container1.read(appPinProvider.notifier).verify('2580'), isTrue);
+      expect(container1.read(appPinProvider.notifier).verify('0000'), isFalse);
 
       final container2 = ProviderContainer(
         overrides: [databaseProvider.overrideWithValue(db)],
@@ -115,7 +134,8 @@ void main() {
       addTearDown(container2.dispose);
 
       expect(container2.read(appLockEnabledProvider), isTrue);
-      expect(container2.read(appPinProvider), equals('2580'));
+      expect(container2.read(appPinProvider), equals('••••'));
+      expect(container2.read(appPinProvider.notifier).verify('2580'), isTrue);
     });
   });
 
@@ -245,6 +265,68 @@ void main() {
 
       // Enter correct PIN 1357
       for (final d in ['1', '3', '5', '7']) {
+        await tester.tap(find.text(d));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Unlocked Home'), findsOneWidget);
+      expect(find.text('KharchaLens Locked'), findsNothing);
+    });
+
+    testWidgets(
+        'locks on AppLifecycleState.paused -> resumed when enabled and unlocks with salted PIN',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = KharchaLensDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = SqliteTransactionRepository(db);
+      addTearDown(repo.dispose);
+      final service = AppLockService(repo);
+
+      // Persist salted hashed PIN and enable app lock.
+      service.setPin('7391');
+      service.setAppLockEnabled(true);
+      final storedPin = repo.getSetting(AppLockService.pinSettingKey);
+      expect(storedPin, isNotNull);
+      expect(storedPin, contains(':'));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: KharchaTheme.dark(),
+            home: const AppLockGate(
+              child: Scaffold(body: Text('Unlocked Home')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('KharchaLens Locked'), findsOneWidget);
+
+      // Unlock initially with salted PIN.
+      for (final d in ['7', '3', '9', '1']) {
+        await tester.tap(find.text(d));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Unlocked Home'), findsOneWidget);
+      expect(find.text('KharchaLens Locked'), findsNothing);
+
+      // Simulate app backgrounding (paused) -> foregrounding (resumed).
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('KharchaLens Locked'), findsOneWidget);
+      expect(find.text('Unlocked Home'), findsNothing);
+
+      // Re-unlock with salted PIN.
+      for (final d in ['7', '3', '9', '1']) {
         await tester.tap(find.text(d));
         await tester.pump();
       }
