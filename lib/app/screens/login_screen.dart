@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/services/auth_service.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
+import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 
-/// Customer-friendly, low-friction sign-in and account creation screen for
-/// KharchaLens.
+/// Production-grade, local-first authentication screen for KharchaLens.
 ///
-/// Prioritizes 1-tap Google sign-in at the top, supports email + password
-/// authentication with inline validation, and offers a zero-lock-in offline
-/// guest option at the bottom.
+/// Supports 1-tap Google sign-in, email + password sign-in or account creation
+/// with a live gender-aware [UserAvatarBadge] preview, and zero-lock-in guest
+/// access.
 class LoginScreen extends ConsumerStatefulWidget {
   final VoidCallback? onAuthenticated;
 
@@ -192,11 +192,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
       filled: true,
       fillColor: colors.surfaceSubtle,
-      prefixIcon: Icon(prefixIcon, size: 20, color: colors.textSecondary),
+      prefixIcon: Icon(prefixIcon, size: 18, color: colors.textSecondary),
       suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: KharchaSpacing.s16,
-        vertical: KharchaSpacing.s12,
+        vertical: KharchaSpacing.s16,
       ),
       border: border,
       enabledBorder: border,
@@ -206,6 +206,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
   }
+
+  AuthUser get _previewUser => AuthUser(
+        uid: 'preview',
+        displayName: _nameController.text.trim().isEmpty
+            ? 'KharchaLens User'
+            : _nameController.text.trim(),
+        gender: _selectedGender,
+        providerType: AuthProviderType.email,
+        createdAtMs: 0,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -220,301 +230,363 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               horizontal: KharchaSpacing.s24,
               vertical: KharchaSpacing.s20,
             ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - KharchaSpacing.s20 * 2,
-              ),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: KharchaSpacing.s12),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 440,
+                  minHeight: constraints.maxHeight - KharchaSpacing.s20 * 2,
+                ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: KharchaSpacing.s12),
 
-                    // Brand header
-                    Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: colors.brandTint,
-                            borderRadius:
-                                BorderRadius.circular(KharchaRadius.button),
-                            border: Border.all(
-                              color: colors.brandPrimary.withValues(alpha: 0.2),
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.account_balance_wallet_rounded,
-                            color: colors.brandPrimary,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: KharchaSpacing.s12),
-                        Text(
-                          'KharchaLens',
-                          style: KharchaTypography.titleSection.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: KharchaSpacing.s24),
-
-                    Text(
-                      _isCreateAccount
-                          ? 'Create your profile'
-                          : 'Welcome back',
-                      style: KharchaTypography.displayHero.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: KharchaSpacing.s8),
-                    Text(
-                      _isCreateAccount
-                          ? 'Personalize your KharchaLens ledger in seconds.'
-                          : 'Sign in to access your KharchaLens profile and preferences.',
-                      style: KharchaTypography.bodyDefault.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: KharchaSpacing.s24),
-
-                    // Primary 1-tap Google CTA
-                    _GoogleContinueButton(
-                      isLoading: _isLoading,
-                      onPressed: _handleGoogleSignIn,
-                    ),
-                    const SizedBox(height: KharchaSpacing.s20),
-
-                    // "or" hairline divider
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Divider(
-                            color: colors.borderHairline,
-                            thickness: 1,
-                            height: 1,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KharchaSpacing.s12,
-                          ),
-                          child: Text(
-                            'or',
-                            style: KharchaTypography.labelMeta.copyWith(
-                              color: colors.textTertiary,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Divider(
-                            color: colors.borderHairline,
-                            thickness: 1,
-                            height: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: KharchaSpacing.s20),
-
-                    // Sign In / Create Account segmented toggle
-                    Container(
-                      padding: const EdgeInsets.all(KharchaSpacing.s4),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceSubtle,
-                        borderRadius:
-                            BorderRadius.circular(KharchaRadius.button),
-                        border: Border.all(color: colors.borderHairline),
-                      ),
-                      child: Row(
+                      // 1. Top brand mark & calm headline
+                      Row(
                         children: [
-                          Expanded(
-                            child: _ModeTab(
-                              label: 'Sign In',
-                              selected: !_isCreateAccount,
-                              onTap: () => _setMode(false),
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: colors.brandTint,
+                              borderRadius: BorderRadius.circular(
+                                KharchaRadius.squircle,
+                              ),
+                              border: Border.all(
+                                color: colors.brandPrimary
+                                    .withValues(alpha: 0.18),
+                                width: 1,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.account_balance_wallet_rounded,
+                              color: colors.brandPrimary,
+                              size: 20,
                             ),
                           ),
-                          Expanded(
-                            child: _ModeTab(
-                              label: 'Create Account',
-                              selected: _isCreateAccount,
-                              onTap: () => _setMode(true),
+                          const SizedBox(width: KharchaSpacing.s12),
+                          Text(
+                            'KharchaLens',
+                            style: KharchaTypography.titleSection.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.4,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: KharchaSpacing.s16),
+                      const SizedBox(height: KharchaSpacing.s24),
 
-                    // Auth form card
-                    Container(
-                      padding: const EdgeInsets.all(KharchaSpacing.s16),
-                      decoration: BoxDecoration(
-                        color: colors.surfacePrimary,
-                        borderRadius:
-                            BorderRadius.circular(KharchaRadius.groupedList),
-                        border: Border.all(color: colors.borderHairline),
+                      Text(
+                        _isCreateAccount
+                            ? 'Create your account'
+                            : 'Your money, strictly on-device.',
+                        style: KharchaTypography.displayHero.copyWith(
+                          color: colors.textPrimary,
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      const SizedBox(height: KharchaSpacing.s8),
+                      Text(
+                        _isCreateAccount
+                            ? 'Personalize your local profile in seconds.'
+                            : 'Sign in to access your KharchaLens ledger.',
+                        style: KharchaTypography.bodyDefault.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: KharchaSpacing.s24),
+
+                      // 2. Primary 1-tap Google CTA
+                      _GoogleContinueButton(
+                        isLoading: _isLoading,
+                        onPressed: _handleGoogleSignIn,
+                      ),
+                      const SizedBox(height: KharchaSpacing.s20),
+
+                      // 3. Clean "or" hairline divider
+                      Row(
                         children: [
-                          if (_errorMessage != null) ...[
-                            _InlineErrorBanner(message: _errorMessage!),
-                            const SizedBox(height: KharchaSpacing.s12),
+                          Expanded(
+                            child: Divider(
+                              color: colors.borderHairline,
+                              thickness: 1,
+                              height: 1,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KharchaSpacing.s12,
+                            ),
+                            child: Text(
+                              'or',
+                              style: KharchaTypography.labelMeta.copyWith(
+                                color: colors.textTertiary,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Divider(
+                              color: colors.borderHairline,
+                              thickness: 1,
+                              height: 1,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: KharchaSpacing.s20),
+
+                      // 4. Segmented Sign In / Create Account control
+                      Container(
+                        padding: const EdgeInsets.all(KharchaSpacing.s4),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceSubtle,
+                          borderRadius:
+                              BorderRadius.circular(KharchaRadius.button),
+                          border: Border.all(
+                            color: colors.borderHairline,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _ModeTab(
+                                label: 'Sign In',
+                                selected: !_isCreateAccount,
+                                onTap: () => _setMode(false),
+                              ),
+                            ),
+                            Expanded(
+                              child: _ModeTab(
+                                label: 'Create Account',
+                                selected: _isCreateAccount,
+                                onTap: () => _setMode(true),
+                              ),
+                            ),
                           ],
-                          if (_isCreateAccount) ...[
+                        ),
+                      ),
+                      const SizedBox(height: KharchaSpacing.s16),
+
+                      // 5. Single clean form container
+                      Container(
+                        padding: const EdgeInsets.all(KharchaSpacing.s20),
+                        decoration: BoxDecoration(
+                          color: colors.surfacePrimary,
+                          borderRadius:
+                              BorderRadius.circular(KharchaRadius.groupedList),
+                          border: Border.all(
+                            color: colors.borderHairline,
+                            width: 1,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_errorMessage != null) ...[
+                              _InlineErrorBanner(message: _errorMessage!),
+                              const SizedBox(height: KharchaSpacing.s16),
+                            ],
+                            if (_isCreateAccount) ...[
+                              Row(
+                                children: [
+                                  UserAvatarBadge(
+                                    user: _previewUser,
+                                    size: 48,
+                                  ),
+                                  const SizedBox(width: KharchaSpacing.s12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Profile Avatar',
+                                          style: KharchaTypography.titleCard
+                                              .copyWith(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Select an avatar style below',
+                                          style: KharchaTypography.labelMeta
+                                              .copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: KharchaSpacing.s12),
+                              _GenderPillSelector(
+                                selected: _selectedGender,
+                                enabled: !_isLoading,
+                                onChanged: (gender) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _selectedGender = gender);
+                                },
+                              ),
+                              const SizedBox(height: KharchaSpacing.s16),
+                              TextField(
+                                controller: _nameController,
+                                enabled: !_isLoading,
+                                textCapitalization: TextCapitalization.words,
+                                textInputAction: TextInputAction.next,
+                                onChanged: (_) => setState(() {}),
+                                style: KharchaTypography.bodyDefault.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                                decoration: _inputDecoration(
+                                  colors,
+                                  label: 'Full Name',
+                                  hint: 'Aarav Sharma',
+                                  prefixIcon: Icons.person_outline_rounded,
+                                ),
+                              ),
+                              const SizedBox(height: KharchaSpacing.s12),
+                            ],
                             TextField(
-                              controller: _nameController,
+                              controller: _emailController,
                               enabled: !_isLoading,
-                              textCapitalization: TextCapitalization.words,
+                              keyboardType: TextInputType.emailAddress,
+                              autocorrect: false,
                               textInputAction: TextInputAction.next,
                               style: KharchaTypography.bodyDefault.copyWith(
                                 color: colors.textPrimary,
                               ),
                               decoration: _inputDecoration(
                                 colors,
-                                label: 'Full Name',
-                                hint: 'e.g. Aarav Sharma',
-                                prefixIcon: Icons.person_outline_rounded,
+                                label: 'Email',
+                                hint: 'you@example.com',
+                                prefixIcon: Icons.mail_outline_rounded,
                               ),
                             ),
                             const SizedBox(height: KharchaSpacing.s12),
-                          ],
-                          TextField(
-                            controller: _emailController,
-                            enabled: !_isLoading,
-                            keyboardType: TextInputType.emailAddress,
-                            autocorrect: false,
-                            textInputAction: TextInputAction.next,
-                            style: KharchaTypography.bodyDefault.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                            decoration: _inputDecoration(
-                              colors,
-                              label: 'Email',
-                              hint: 'you@example.com',
-                              prefixIcon: Icons.mail_outline_rounded,
-                            ),
-                          ),
-                          const SizedBox(height: KharchaSpacing.s12),
-                          TextField(
-                            controller: _passwordController,
-                            enabled: !_isLoading,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => _handleEmailSubmit(),
-                            style: KharchaTypography.bodyDefault.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                            decoration: _inputDecoration(
-                              colors,
-                              label: 'Password',
-                              hint: 'At least 6 characters',
-                              prefixIcon: Icons.lock_outline_rounded,
-                              suffixIcon: IconButton(
-                                onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                ),
-                                tooltip: _obscurePassword
-                                    ? 'Show password'
-                                    : 'Hide password',
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 20,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (_isCreateAccount) ...[
-                            const SizedBox(height: KharchaSpacing.s16),
-                            Text(
-                              'AVATAR STYLE',
-                              style: KharchaTypography.labelCaps.copyWith(
-                                color: colors.textTertiary,
-                              ),
-                            ),
-                            const SizedBox(height: KharchaSpacing.s8),
-                            _GenderPillSelector(
-                              selected: _selectedGender,
+                            TextField(
+                              controller: _passwordController,
                               enabled: !_isLoading,
-                              onChanged: (gender) {
-                                HapticFeedback.selectionClick();
-                                setState(() => _selectedGender = gender);
-                              },
-                            ),
-                          ],
-                          const SizedBox(height: KharchaSpacing.s16),
-                          SizedBox(
-                            height: 48,
-                            child: FilledButton(
-                              onPressed:
-                                  _isLoading ? null : _handleEmailSubmit,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: colors.brandPrimary,
-                                foregroundColor: colors.brandOnPrimary,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    KharchaRadius.button,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _handleEmailSubmit(),
+                              style: KharchaTypography.bodyDefault.copyWith(
+                                color: colors.textPrimary,
+                              ),
+                              decoration: _inputDecoration(
+                                colors,
+                                label: 'Password',
+                                hint: 'At least 6 characters',
+                                prefixIcon: Icons.lock_outline_rounded,
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  tooltip: _obscurePassword
+                                      ? 'Show password'
+                                      : 'Hide password',
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    size: 18,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
-                                textStyle: KharchaTypography.titleCard,
                               ),
-                              child: _isLoading
-                                  ? SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: colors.brandOnPrimary,
-                                      ),
-                                    )
-                                  : Text(
-                                      _isCreateAccount
-                                          ? 'Create Account'
-                                          : 'Sign In',
+                            ),
+                            const SizedBox(height: KharchaSpacing.s20),
+                            SizedBox(
+                              height: 52,
+                              child: FilledButton(
+                                onPressed:
+                                    _isLoading ? null : _handleEmailSubmit,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: colors.brandPrimary,
+                                  foregroundColor: colors.brandOnPrimary,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      KharchaRadius.button,
                                     ),
+                                  ),
+                                  textStyle: KharchaTypography.titleCard,
+                                ),
+                                child: _isLoading
+                                    ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          color: colors.brandOnPrimary,
+                                        ),
+                                      )
+                                    : Text(
+                                        _isCreateAccount
+                                            ? 'Create Account'
+                                            : 'Sign In',
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const Spacer(),
+                      const SizedBox(height: KharchaSpacing.s20),
+
+                      // 6. Footer: Guest CTA + local-first trust caption
+                      Center(
+                        child: TextButton(
+                          onPressed:
+                              _isLoading ? null : _handleContinueAsGuest,
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.textSecondary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KharchaSpacing.s16,
+                              vertical: KharchaSpacing.s8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(KharchaRadius.button),
+                            ),
+                          ),
+                          child: Text(
+                            'Continue without an account',
+                            style: KharchaTypography.labelMeta.copyWith(
+                              color: colors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: KharchaSpacing.s4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 12,
+                            color: colors.textTertiary,
+                          ),
+                          const SizedBox(width: KharchaSpacing.s4),
+                          Flexible(
+                            child: Text(
+                              '100% offline • Zero cloud telemetry',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: KharchaTypography.labelMeta.copyWith(
+                                color: colors.textTertiary,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-
-                    const Spacer(),
-                    const SizedBox(height: KharchaSpacing.s16),
-
-                    // Subtle zero-lock-in Offline Guest CTA
-                    Center(
-                      child: TextButton(
-                        onPressed: _isLoading ? null : _handleContinueAsGuest,
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.textSecondary,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KharchaSpacing.s16,
-                            vertical: KharchaSpacing.s12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(KharchaRadius.button),
-                          ),
-                        ),
-                        child: Text(
-                          'Continue as Offline Guest',
-                          style: KharchaTypography.labelMeta.copyWith(
-                            color: colors.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                      const SizedBox(height: KharchaSpacing.s8),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -558,7 +630,7 @@ class _GoogleContinueButton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: colors.surfaceSubtle,
                 shape: BoxShape.circle,
-                border: Border.all(color: colors.borderHairline),
+                border: Border.all(color: colors.borderHairline, width: 1),
               ),
               alignment: Alignment.center,
               child: Text(
@@ -603,6 +675,7 @@ class _ModeTab extends StatelessWidget {
     final colors = KharchaColors.of(context);
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
@@ -616,6 +689,8 @@ class _ModeTab extends StatelessWidget {
         alignment: Alignment.center,
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: KharchaTypography.labelMeta.copyWith(
             color: selected ? colors.textPrimary : colors.textSecondary,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
@@ -644,6 +719,7 @@ class _InlineErrorBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(KharchaRadius.squircle),
         border: Border.all(
           color: colors.semanticDebitAlert.withValues(alpha: 0.3),
+          width: 1,
         ),
       ),
       child: Row(
@@ -682,6 +758,7 @@ class _GenderPillSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
     return Row(
       children: [
         Expanded(
@@ -710,7 +787,7 @@ class _GenderPillSelector extends StatelessWidget {
           child: _GenderPill(
             label: 'Other',
             icon: Icons.person_rounded,
-            accentColor: KharchaColors.of(context).brandPrimary,
+            accentColor: colors.brandPrimary,
             selected: selected == UserGender.other,
             enabled: enabled,
             onTap: () => onChanged(UserGender.other),
@@ -754,12 +831,12 @@ class _GenderPill extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: selected
-                ? accentColor.withValues(alpha: 0.14)
+                ? accentColor.withValues(alpha: 0.12)
                 : colors.surfaceSubtle,
             borderRadius: BorderRadius.circular(KharchaRadius.pill),
             border: Border.all(
               color: selected ? accentColor : colors.borderHairline,
-              width: selected ? 1.2 : 1,
+              width: 1,
             ),
           ),
           child: Row(
@@ -774,6 +851,7 @@ class _GenderPill extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: KharchaTypography.labelMeta.copyWith(
                     color: selected ? accentColor : colors.textSecondary,

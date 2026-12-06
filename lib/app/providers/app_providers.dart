@@ -84,39 +84,6 @@ final privacyMaskProvider = NotifierProvider<PrivacyMaskNotifier, bool>(
   PrivacyMaskNotifier.new,
 );
 
-/// Controls whether the first-run onboarding flow has been completed.
-class OnboardingCompletedNotifier extends Notifier<bool> {
-  static const String _settingKey = 'onboarding_complete';
-
-  @override
-  bool build() {
-    try {
-      final raw = ref.read(repositoryProvider).getSetting(_settingKey);
-      return raw == 'true';
-    } catch (_) {
-      return false;
-    }
-  }
-
-  void complete() => setCompleted(true);
-
-  void reset() => setCompleted(false);
-
-  void setCompleted(bool completed) {
-    state = completed;
-    try {
-      ref
-          .read(repositoryProvider)
-          .setSetting(_settingKey, completed.toString());
-    } catch (_) {}
-  }
-}
-
-final onboardingCompletedProvider =
-    NotifierProvider<OnboardingCompletedNotifier, bool>(
-  OnboardingCompletedNotifier.new,
-);
-
 /// Controls the active `(year, month)` billing period for analytics & lists.
 class SelectedPeriodNotifier extends Notifier<({int year, int month})> {
   @override

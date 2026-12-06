@@ -11,135 +11,38 @@ import '../theme/kharchalens_theme.dart';
 import '../widgets/category_budget_dialog.dart';
 import '../widgets/rupee_amount_text.dart';
 
-/// Seeds sample offline Indian UPI & bank demo data into [repo].
-Future<void> seedDemoData(TransactionRepository repo) async {
-  final now = DateTime.now();
-  final baseMs = now.millisecondsSinceEpoch;
-  const uuid = Uuid();
-
-  final samples = <TransactionRecord>[
-    TransactionRecord(
-      id: 'demo_tx_${uuid.v4()}',
-      amountPaise: 8500000,
-      isIncome: true,
-      ledgerType: 'income',
-      merchant: 'Acme Tech Payroll',
-      rawMerchant: 'NEFT/ACME TECH/SAL',
-      category: CategoryPalette.income.name,
-      accountLast4: '4821',
-      bankName: 'HDFC Bank',
-      balancePaise: 14258050,
-      paymentMethod: 'NEFT',
-      timestampMs: now.subtract(const Duration(days: 6)).millisecondsSinceEpoch,
-      parseSource: 'demo',
-      createdAtMs: baseMs,
-    ),
-    TransactionRecord(
-      id: 'demo_tx_${uuid.v4()}',
-      amountPaise: 48900,
-      isIncome: false,
-      ledgerType: 'expense',
-      merchant: 'Swiggy',
-      rawMerchant: 'SWIGGY*ORDER',
-      category: CategoryPalette.foodAndDining.name,
-      upiRef: '434510293847',
-      accountLast4: '4821',
-      bankName: 'HDFC Bank',
-      balancePaise: 14209150,
-      paymentMethod: 'UPI',
-      timestampMs: now.subtract(const Duration(days: 4)).millisecondsSinceEpoch,
-      parseSource: 'demo',
-      createdAtMs: baseMs,
-    ),
-    TransactionRecord(
-      id: 'demo_tx_${uuid.v4()}',
-      amountPaise: 124500,
-      isIncome: false,
-      ledgerType: 'expense',
-      merchant: 'Blinkit',
-      rawMerchant: 'BLINKIT GROCERIES',
-      category: CategoryPalette.groceriesAndEssentials.name,
-      upiRef: '434519827364',
-      accountLast4: '4821',
-      bankName: 'HDFC Bank',
-      balancePaise: 14084650,
-      paymentMethod: 'UPI',
-      timestampMs: now.subtract(const Duration(days: 3)).millisecondsSinceEpoch,
-      parseSource: 'demo',
-      createdAtMs: baseMs,
-    ),
-    TransactionRecord(
-      id: 'demo_tx_${uuid.v4()}',
-      amountPaise: 64900,
-      isIncome: false,
-      ledgerType: 'expense',
-      merchant: 'Netflix India',
-      rawMerchant: 'NETFLIX.COM',
-      category: CategoryPalette.subscriptions.name,
-      accountLast4: '9012',
-      bankName: 'ICICI Bank',
-      balancePaise: 3842000,
-      paymentMethod: 'Card',
-      timestampMs: now.subtract(const Duration(days: 2)).millisecondsSinceEpoch,
-      parseSource: 'demo',
-      createdAtMs: baseMs,
-    ),
-    TransactionRecord(
-      id: 'demo_tx_${uuid.v4()}',
-      amountPaise: 32000,
-      isIncome: false,
-      ledgerType: 'expense',
-      merchant: 'Uber India',
-      rawMerchant: 'UBER*TRIP',
-      category: CategoryPalette.transportAndFuel.name,
-      upiRef: '434598123456',
-      accountLast4: '4821',
-      bankName: 'HDFC Bank',
-      balancePaise: 14052650,
-      paymentMethod: 'UPI',
-      timestampMs: now.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
-      parseSource: 'demo',
-      needsReview: true,
-      createdAtMs: baseMs,
-    ),
-  ];
-
-  for (final txn in samples) {
-    repo.insertTransaction(txn);
-  }
-
-  repo.upsertSmartRule(
-    SmartRuleRecord(
-      id: 'demo_rule_swiggy',
-      conditionType: 'Contains',
-      pattern: 'SWIGGY',
-      normalizedMerchant: 'Swiggy',
-      category: CategoryPalette.foodAndDining.name,
-      priority: 100,
-      createdAtMs: baseMs,
-    ),
-  );
-
-  final periodMonth =
-      '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
-  repo.upsertBudget(
-    BudgetRecord(
-      id: 'budget_all_$periodMonth',
-      category: 'ALL',
-      limitPaise: 3500000, // ₹35,000
-      periodMonth: periodMonth,
-    ),
-  );
-}
-
 /// Settings, Rules, Appearance, Privacy & Offline Backup screen for KharchaLens.
 class SettingsScreen extends ConsumerWidget {
-  final Future<void> Function()? onLoadDemoData;
+  const SettingsScreen({super.key});
 
-  const SettingsScreen({
-    super.key,
-    this.onLoadDemoData,
-  });
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = KharchaColors.of(context);
+
+    return Scaffold(
+      backgroundColor: colors.bgCanvas,
+      appBar: AppBar(
+        title: const Text('Settings & Rules'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          KharchaSpacing.s16,
+          KharchaSpacing.s8,
+          KharchaSpacing.s16,
+          KharchaSpacing.s48,
+        ),
+        children: const [
+          SettingsSectionsContent(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reusable column of all KharchaLens settings sections (Accounts, Budgets,
+/// Smart Rules, Auto-Capture, Security, Appearance & Privacy, Data Export).
+class SettingsSectionsContent extends ConsumerWidget {
+  const SettingsSectionsContent({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -159,19 +62,9 @@ class SettingsScreen extends ConsumerWidget {
         .where((b) => b.category != 'ALL' && b.limitPaise > 0)
         .toList();
 
-    return Scaffold(
-      backgroundColor: colors.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Settings & Rules'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          KharchaSpacing.s16,
-          KharchaSpacing.s8,
-          KharchaSpacing.s16,
-          KharchaSpacing.s48,
-        ),
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           // 1. Accounts & Balances
           _SectionHeader(
             title: 'Accounts & Balances',
@@ -193,7 +86,7 @@ class SettingsScreen extends ConsumerWidget {
                           const SizedBox(width: KharchaSpacing.s12),
                           Expanded(
                             child: Text(
-                              'No bank accounts discovered yet. Paste an SMS or load sample data.',
+                              'No bank accounts discovered yet. Bank & UPI SMS will appear here automatically.',
                               style: KharchaTypography.bodyDefault.copyWith(
                                 color: colors.textSecondary,
                               ),
@@ -221,11 +114,26 @@ class SettingsScreen extends ConsumerWidget {
 
           const SizedBox(height: KharchaSpacing.s24),
 
-          // 2. Monthly Budget
+          // 2. Monthly & Category Budgets
           _SectionHeader(
-            title: 'Monthly Budget',
+            title: 'Monthly & Category Budgets',
             subtitle:
-                'Overall spending cap for ${_formatPeriodMonth('${period.year.toString().padLeft(4, '0')}-${period.month.toString().padLeft(2, '0')}')}',
+                'Overall & per-category caps for ${_formatPeriodMonth(periodMonth)}',
+            trailing: TextButton.icon(
+              onPressed: () => showCategoryBudgetDialog(
+                context,
+                repo: ref.read(repositoryProvider),
+                period: period,
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add Cap'),
+              style: TextButton.styleFrom(
+                foregroundColor: colors.brandPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s8,
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: KharchaSpacing.s8),
           _GroupedCard(
@@ -308,84 +216,31 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-            ],
-          ),
-
-          const SizedBox(height: KharchaSpacing.s24),
-
-          // 2b. Category Budgets
-          _SectionHeader(
-            title: 'Category Budgets',
-            subtitle:
-                'Per-category monthly caps for ${_formatPeriodMonth(periodMonth)}',
-            trailing: TextButton.icon(
-              onPressed: () => showCategoryBudgetDialog(
-                context,
-                repo: ref.read(repositoryProvider),
-                period: period,
-              ),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add Cap'),
-              style: TextButton.styleFrom(
-                foregroundColor: colors.brandPrimary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s8,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: KharchaSpacing.s8),
-          _GroupedCard(
-            children: categoryBudgets.isEmpty
-                ? [
-                    Padding(
-                      padding: const EdgeInsets.all(KharchaSpacing.s16),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.category_outlined,
-                            size: 20,
-                            color: colors.textTertiary,
-                          ),
-                          const SizedBox(width: KharchaSpacing.s12),
-                          Expanded(
-                            child: Text(
-                              'No category caps set for this month. Tap "Add Cap" to set one.',
-                              style: KharchaTypography.bodyDefault.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+              if (categoryBudgets.isNotEmpty)
+                for (var i = 0; i < categoryBudgets.length; i++) ...[
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: colors.borderHairline,
+                  ),
+                  _CategoryBudgetRow(
+                    budget: categoryBudgets[i],
+                    masked: isMasked,
+                    onEdit: () => showCategoryBudgetDialog(
+                      context,
+                      repo: ref.read(repositoryProvider),
+                      period: period,
+                      existing: categoryBudgets[i],
                     ),
-                  ]
-                : [
-                    for (var i = 0; i < categoryBudgets.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: colors.borderHairline,
-                        ),
-                      _CategoryBudgetRow(
-                        budget: categoryBudgets[i],
-                        masked: isMasked,
-                        onEdit: () => showCategoryBudgetDialog(
-                          context,
-                          repo: ref.read(repositoryProvider),
-                          period: period,
-                          existing: categoryBudgets[i],
-                        ),
-                        onDelete: () {
-                          HapticFeedback.selectionClick();
-                          ref
-                              .read(repositoryProvider)
-                              .deleteBudget(categoryBudgets[i].id);
-                        },
-                      ),
-                    ],
-                  ],
+                    onDelete: () {
+                      HapticFeedback.selectionClick();
+                      ref
+                          .read(repositoryProvider)
+                          .deleteBudget(categoryBudgets[i].id);
+                    },
+                  ),
+                ],
+            ],
           ),
 
           const SizedBox(height: KharchaSpacing.s24),
@@ -455,7 +310,72 @@ class SettingsScreen extends ConsumerWidget {
 
           const SizedBox(height: KharchaSpacing.s24),
 
-          // 4. Appearance & Privacy
+          // 4. Auto-Capture & Reparse
+          const _AutoCaptureSection(),
+
+          const SizedBox(height: KharchaSpacing.s24),
+
+          // 5. Security & App Lock
+          const _SectionHeader(
+            title: 'Security & App Lock',
+            subtitle: 'Biometric & 4-digit offline PIN protection',
+          ),
+          const SizedBox(height: KharchaSpacing.s8),
+          _GroupedCard(
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s16,
+                  vertical: KharchaSpacing.s4,
+                ),
+                title: Text(
+                  'App Lock (Biometric / PIN)',
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  appLockEnabled
+                      ? 'Biometrics with 4-digit offline PIN fallback'
+                      : 'Require biometrics or 4-digit PIN on launch',
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                value: appLockEnabled,
+                activeTrackColor: colors.brandPrimary,
+                onChanged: (value) async {
+                  HapticFeedback.selectionClick();
+                  if (!value) {
+                    ref.read(appLockEnabledProvider.notifier).setEnabled(false);
+                    return;
+                  }
+                  if (appPin == null || !AppLockService.isValidPin(appPin)) {
+                    final configured = await _showPinSetupDialog(context, ref);
+                    if (!configured) return;
+                  }
+                  ref.read(appLockEnabledProvider.notifier).setEnabled(true);
+                },
+              ),
+              if (appLockEnabled || (appPin != null && appPin.isNotEmpty)) ...[
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: colors.borderHairline,
+                ),
+                _ActionRow(
+                  icon: Icons.pin_outlined,
+                  title: 'Change 4-digit PIN',
+                  subtitle: 'Update your offline fallback PIN',
+                  onTap: () => _showPinSetupDialog(context, ref),
+                ),
+              ],
+            ],
+          ),
+
+          const SizedBox(height: KharchaSpacing.s24),
+
+          // 6. Appearance & Privacy
           const _SectionHeader(
             title: 'Appearance & Privacy',
             subtitle: 'Display mode & on-screen Rupee masking',
@@ -535,71 +455,14 @@ class SettingsScreen extends ConsumerWidget {
                   ref.read(privacyMaskProvider.notifier).setMasked(value);
                 },
               ),
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: colors.borderHairline,
-              ),
-              SwitchListTile.adaptive(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s16,
-                  vertical: KharchaSpacing.s4,
-                ),
-                title: Text(
-                  'App Lock (Biometric / PIN)',
-                  style: KharchaTypography.titleCard.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-                subtitle: Text(
-                  appLockEnabled
-                      ? 'Biometrics with 4-digit offline PIN fallback'
-                      : 'Require biometrics or 4-digit PIN on launch',
-                  style: KharchaTypography.labelMeta.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-                value: appLockEnabled,
-                activeTrackColor: colors.brandPrimary,
-                onChanged: (value) async {
-                  HapticFeedback.selectionClick();
-                  if (!value) {
-                    ref.read(appLockEnabledProvider.notifier).setEnabled(false);
-                    return;
-                  }
-                  if (appPin == null || !AppLockService.isValidPin(appPin)) {
-                    final configured = await _showPinSetupDialog(context, ref);
-                    if (!configured) return;
-                  }
-                  ref.read(appLockEnabledProvider.notifier).setEnabled(true);
-                },
-              ),
-              if (appLockEnabled || (appPin != null && appPin.isNotEmpty)) ...[
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: colors.borderHairline,
-                ),
-                _ActionRow(
-                  icon: Icons.pin_outlined,
-                  title: 'Change 4-digit PIN',
-                  subtitle: 'Update your offline fallback PIN',
-                  onTap: () => _showPinSetupDialog(context, ref),
-                ),
-              ],
             ],
           ),
 
           const SizedBox(height: KharchaSpacing.s24),
 
-          // 5. Auto-Capture & Reparse
-          const _AutoCaptureSection(),
-
-          const SizedBox(height: KharchaSpacing.s24),
-
-          // 6. Data & Backup (100% Offline)
+          // 7. Data & Portability
           const _SectionHeader(
-            title: 'Data & Backup (100% Offline)',
+            title: 'Data & Portability',
             subtitle: 'Your ledger never leaves this device',
           ),
           const SizedBox(height: KharchaSpacing.s8),
@@ -634,45 +497,10 @@ class SettingsScreen extends ConsumerWidget {
                   );
                 },
               ),
-              Divider(height: 1, thickness: 1, color: colors.borderHairline),
-              _ActionRow(
-                icon: Icons.auto_awesome_outlined,
-                title: 'Load Sample Demo Data',
-                subtitle: 'Populate sample UPI & card transactions',
-                onTap: () async {
-                  HapticFeedback.selectionClick();
-                  if (onLoadDemoData != null) {
-                    await onLoadDemoData!();
-                  } else {
-                    await seedDemoData(ref.read(repositoryProvider));
-                  }
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Sample demo data loaded into KharchaLens'),
-                      ),
-                    );
-                  }
-                },
-              ),
-              Divider(height: 1, thickness: 1, color: colors.borderHairline),
-              _ActionRow(
-                icon: Icons.restart_alt_rounded,
-                title: 'Reset Onboarding',
-                subtitle: 'Show the welcome setup flow again',
-                isDestructive: true,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  ref
-                      .read(onboardingCompletedProvider.notifier)
-                      .setCompleted(false);
-                },
-              ),
             ],
           ),
         ],
-      ),
-    );
+      );
   }
 
   Future<void> _showEditBudgetDialog(
@@ -1435,20 +1263,17 @@ class _ActionRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final bool isDestructive;
 
   const _ActionRow({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.isDestructive = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final accent = isDestructive ? colors.semanticDebitAlert : colors.textPrimary;
 
     return Material(
       color: Colors.transparent,
@@ -1464,9 +1289,7 @@ class _ActionRow extends StatelessWidget {
               Icon(
                 icon,
                 size: 20,
-                color: isDestructive
-                    ? colors.semanticDebitAlert
-                    : colors.textSecondary,
+                color: colors.textSecondary,
               ),
               const SizedBox(width: KharchaSpacing.s12),
               Expanded(
@@ -1476,7 +1299,7 @@ class _ActionRow extends StatelessWidget {
                     Text(
                       title,
                       style: KharchaTypography.titleCard.copyWith(
-                        color: accent,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),

@@ -3,15 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
-import 'package:kharcha_lens/app/screens/settings_screen.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/utils/currency_formatter.dart';
-import 'package:kharcha_lens/app/widgets/profile_details_sheet.dart';
 import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
 import 'package:kharcha_lens/app/widgets/spend_sparkline_card.dart';
 import 'package:kharcha_lens/app/widgets/transaction_detail_sheet.dart';
 import 'package:kharcha_lens/app/widgets/transaction_row.dart';
-import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 
 /// Home / Pulse screen displaying the hero spend sparkline, Safe-to-Spend
 /// monthly budget progress, needs-review triage banner, quick actions, and
@@ -60,7 +57,6 @@ class HomeScreen extends ConsumerWidget {
     final dailySeries = ref.watch(dailySpendSeriesProvider);
     final budget = ref.watch(effectiveMonthlyBudgetProvider);
     final transactions = ref.watch(transactionsListProvider);
-    final authUser = ref.watch(authUserProvider);
 
     final now = DateTime.now();
     final isCurrentMonth = period.year == now.year && period.month == now.month;
@@ -86,46 +82,62 @@ class HomeScreen extends ConsumerWidget {
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
-            // Header: KharchaLens + Settings Icon
+            // Header: KharchaLens + On-Device Privacy Pill
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   KharchaSpacing.s16,
                   KharchaSpacing.s12,
-                  KharchaSpacing.s12,
+                  KharchaSpacing.s16,
                   KharchaSpacing.s12,
                 ),
                 child: Row(
                   children: [
-                    Text(
-                      'KharchaLens',
-                      style: KharchaTypography.titleSection.copyWith(
-                        color: colors.textPrimary,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        'KharchaLens',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KharchaTypography.titleSection.copyWith(
+                          color: colors.textPrimary,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: KharchaSpacing.s8),
                     const Spacer(),
-                    IconButton(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SettingsScreen(),
-                          ),
-                        );
-                      },
-                      tooltip: 'Settings',
-                      icon: Icon(
-                        Icons.settings_outlined,
-                        color: colors.textSecondary,
-                        size: 22,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KharchaSpacing.s12,
+                        vertical: KharchaSpacing.s4,
                       ),
-                    ),
-                    const SizedBox(width: KharchaSpacing.s4),
-                    UserAvatarBadge(
-                      user: authUser,
-                      size: 34,
-                      onTap: () => ProfileDetailsSheet.show(context),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                        border: Border.all(
+                          color: colors.borderHairline,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.shield_outlined,
+                            size: 13,
+                            color: colors.textSecondary,
+                          ),
+                          const SizedBox(width: KharchaSpacing.s4),
+                          Text(
+                            'On-Device',
+                            style: KharchaTypography.labelMeta.copyWith(
+                              color: colors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

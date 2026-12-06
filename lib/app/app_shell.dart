@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'providers/app_providers.dart';
 import 'screens/home_screen.dart';
 import 'screens/insights_screen.dart';
 import 'screens/ledger_screen.dart';
-import 'screens/settings_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/split_settle_screen.dart';
+import 'services/auth_service.dart';
 import 'theme/kharchalens_theme.dart';
+import 'widgets/user_avatar_badge.dart';
 
 /// Pre-applied filter payload when jumping directly to the Ledger tab
 /// (e.g. from Pulse's `needsReview` banner or Insights' category tap).
@@ -39,13 +42,13 @@ class LedgerJumpFilter {
       Object.hash(category, needsReviewOnly, searchQuery, requestId);
 }
 
-/// Active bottom-navigation tab index (`0=Pulse, 1=Ledger, 2=Insights, 3=Split`).
+/// Active bottom-navigation tab index (`0=Pulse, 1=Ledger, 2=Insights, 3=Split, 4=Profile`).
 class AppTabIndexNotifier extends Notifier<int> {
   @override
   int build() => 0;
 
   void setTab(int index) {
-    final clamped = index.clamp(0, 3);
+    final clamped = index.clamp(0, 4);
     if (state != clamped) {
       state = clamped;
     }
@@ -89,7 +92,6 @@ final ledgerJumpFilterProvider =
 typedef PulseTabBuilder = Widget Function(
   BuildContext context, {
   required VoidCallback onNeedsReviewTap,
-  required VoidCallback onOpenSettings,
 });
 
 typedef LedgerTabBuilder = Widget Function(
@@ -102,12 +104,13 @@ typedef InsightsTabBuilder = Widget Function(
   required ValueChanged<String> onCategoryTap,
 });
 
-/// KharchaLens 4-tab Apple-clean root shell (`Pulse`, `Ledger`, `Insights`, `Split`).
+/// KharchaLens 5-tab Apple-clean root shell (`Pulse`, `Ledger`, `Insights`, `Split`, `Profile`).
 class AppShell extends ConsumerWidget {
   final PulseTabBuilder? pulseBuilder;
   final LedgerTabBuilder? ledgerBuilder;
   final InsightsTabBuilder? insightsBuilder;
   final WidgetBuilder? splitBuilder;
+  final WidgetBuilder? profileBuilder;
 
   const AppShell({
     super.key,
@@ -115,6 +118,7 @@ class AppShell extends ConsumerWidget {
     this.ledgerBuilder,
     this.insightsBuilder,
     this.splitBuilder,
+    this.profileBuilder,
   });
 
   /// Tab indices for KharchaLens v1.
@@ -122,6 +126,7 @@ class AppShell extends ConsumerWidget {
   static const int tabLedger = 1;
   static const int tabInsights = 2;
   static const int tabSplit = 3;
+  static const int tabProfile = 4;
 
   /// Jumps directly to the Ledger tab with an optional pre-applied filter.
   static void jumpToLedger(
@@ -139,18 +144,11 @@ class AppShell extends ConsumerWidget {
     ref.read(appTabIndexProvider.notifier).setTab(tabLedger);
   }
 
-  static void _openSettings(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const SettingsScreen(),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeIndex = ref.watch(appTabIndexProvider);
     final jumpFilter = ref.watch(ledgerJumpFilterProvider);
+    final authUser = ref.watch(authUserProvider);
     final colors = KharchaColors.of(context);
 
     final tabs = <Widget>[
@@ -158,7 +156,6 @@ class AppShell extends ConsumerWidget {
             context,
             onNeedsReviewTap: () =>
                 jumpToLedger(ref, needsReviewOnly: true),
-            onOpenSettings: () => _openSettings(context),
           ) ??
           HomeScreen(
             onNavigateToNeedsReview: () =>
@@ -180,6 +177,7 @@ class AppShell extends ConsumerWidget {
                 jumpToLedger(ref, category: category),
           ),
       splitBuilder?.call(context) ?? const SplitSettleScreen(),
+      profileBuilder?.call(context) ?? const ProfileScreen(),
     ];
 
     return Scaffold(
@@ -190,6 +188,7 @@ class AppShell extends ConsumerWidget {
       ),
       bottomNavigationBar: _KharchaBottomNavBar(
         currentIndex: activeIndex,
+        authUser: authUser,
         onTap: (index) {
           if (index == activeIndex) return;
           HapticFeedback.selectionClick();
@@ -202,10 +201,12 @@ class AppShell extends ConsumerWidget {
 
 class _KharchaBottomNavBar extends StatelessWidget {
   final int currentIndex;
+  final AuthUser? authUser;
   final ValueChanged<int> onTap;
 
   const _KharchaBottomNavBar({
     required this.currentIndex,
+    required this.authUser,
     required this.onTap,
   });
 
@@ -225,6 +226,11 @@ class _KharchaBottomNavBar extends StatelessWidget {
       label: 'Split',
       icon: Icons.call_split_outlined,
       activeIcon: Icons.call_split_rounded,
+    ),
+    (
+      label: 'Profile',
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
     ),
   ];
 
@@ -248,9 +254,12 @@ class _KharchaBottomNavBar extends StatelessWidget {
                 Expanded(
                   child: _NavTabButton(
                     label: _items[i].label,
-                    icon: currentIndex == i
-                        ? _items[i].activeIcon
-                        : _items[i].icon,
+                    icon: _buildTabIcon(
+                      context,
+                      index: i,
+                      selected: currentIndex == i,
+                      colors: colors,
+                    ),
                     selected: currentIndex == i,
                     onTap: () => onTap(i),
                   ),
@@ -261,11 +270,40 @@ class _KharchaBottomNavBar extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildTabIcon(
+    BuildContext context, {
+    required int index,
+    required bool selected,
+    required KharchaColors colors,
+  }) {
+    final color = selected ? colors.brandPrimary : colors.textTertiary;
+    if (index == AppShell.tabProfile && authUser != null) {
+      return Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: selected
+              ? Border.all(color: colors.brandPrimary, width: 1.5)
+              : null,
+        ),
+        child: UserAvatarBadge(
+          user: authUser,
+          size: 22,
+        ),
+      );
+    }
+
+    return Icon(
+      selected ? _items[index].activeIcon : _items[index].icon,
+      size: 22,
+      color: color,
+    );
+  }
 }
 
 class _NavTabButton extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final Widget icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -292,7 +330,7 @@ class _NavTabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 22, color: color),
+            icon,
             const SizedBox(height: 3),
             Text(
               label,

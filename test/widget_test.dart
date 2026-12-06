@@ -4,14 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kharcha_lens/app/app_shell.dart';
 import 'package:kharcha_lens/app/data/db/kharchalens_database.dart';
 import 'package:kharcha_lens/app/data/repositories/sqlite_transaction_repository.dart';
+import 'package:kharcha_lens/app/engine/unified_engine.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/screens/home_screen.dart';
 import 'package:kharcha_lens/app/screens/insights_screen.dart';
 import 'package:kharcha_lens/app/screens/ledger_screen.dart';
 import 'package:kharcha_lens/app/screens/login_screen.dart';
-import 'package:kharcha_lens/app/screens/onboarding_screen.dart';
-import 'package:kharcha_lens/app/screens/settings_screen.dart';
+import 'package:kharcha_lens/app/screens/profile_screen.dart';
 import 'package:kharcha_lens/app/screens/split_settle_screen.dart';
+import 'package:kharcha_lens/app/services/ingestion_service.dart';
 import 'package:kharcha_lens/app/widgets/profile_details_sheet.dart';
 import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
 import 'package:kharcha_lens/app/widgets/spend_sparkline_card.dart';
@@ -41,13 +42,36 @@ void main() {
     return db;
   }
 
-  /// Helper to complete onboarding with sample data from [OnboardingScreen]
-  /// and pass through [LoginScreen] via 1-tap Google sign-in.
-  Future<void> completeOnboardingWithSampleData(WidgetTester tester) async {
-    expect(find.byType(OnboardingScreen), findsOneWidget);
-    await tester.tap(find.text('Explore with Sample Data'));
-    await tester.pumpAndSettle();
+  /// Helper to sign in via 1-tap Google on [LoginScreen] and optionally seed
+  /// real SMS/manual test transactions for UI journey tests.
+  Future<void> signInWithGoogleAndSeed(
+    WidgetTester tester,
+    KharchaLensDatabase db, {
+    bool seedTransactions = true,
+  }) async {
     expect(find.byType(LoginScreen), findsOneWidget);
+    if (seedTransactions) {
+      final repo = SqliteTransactionRepository(db);
+      final ingestion = IngestionService(UnifiedTransactionEngine(), repo);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await ingestion.ingestMessage(
+        body:
+            'Spent Rs.450.00 On HDFC Bank Card 1234 At ZOMATO On 05/12/26 Ref 412345678901 Avl Bal Rs.25,000.00',
+        sender: 'AD-HDFCBK-S',
+        timestampMs: now,
+      );
+      await ingestion.addManualTransaction(
+        amountPaise: 62000,
+        isIncome: false,
+        merchant: 'UPI-9820144210@okaxis',
+        category: 'Uncategorized',
+        timestampMs: now - 60000,
+        note: 'Pending review',
+      );
+      final inserted = repo.listTransactions(search: 'UPI-9820144210@okaxis').first;
+      repo.updateTransaction(inserted.copyWith(needsReview: true));
+      repo.dispose();
+    }
     await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
     expect(find.byType(AppShell), findsOneWidget);
@@ -55,31 +79,19 @@ void main() {
 
   group('KharchaLens v1 End-to-End Journeys', () {
     testWidgets(
-      '1. Onboarding -> Sample Data -> Home/Pulse renders hero card & seeded transactions',
+      '1. Login -> Home/Pulse renders hero card & ingested transactions',
       (WidgetTester tester) async {
         final db = await pumpApp(tester);
 
-        // Verify OnboardingScreen renders brand & primary CTA.
-        expect(find.byType(OnboardingScreen), findsOneWidget);
-        expect(find.text('KharchaLens'), findsOneWidget);
-        expect(find.text('Explore with Sample Data'), findsOneWidget);
-        expect(find.text('Start Fresh'), findsOneWidget);
-
-        // Tap "Explore with Sample Data" -> LoginScreen -> Continue with Google.
-        await tester.tap(find.text('Explore with Sample Data'));
-        await tester.pumpAndSettle();
         expect(find.byType(LoginScreen), findsOneWidget);
-        await tester.tap(find.text('Continue with Google'));
-        await tester.pumpAndSettle();
+        expect(find.text('KharchaLens'), findsOneWidget);
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(find.text('Continue without an account'), findsOneWidget);
 
-        expect(find.byType(AppShell), findsOneWidget);
+        await signInWithGoogleAndSeed(tester, db);
+
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(find.byType(SpendSparklineCard), findsOneWidget);
-
-        // Seeded transactions & Safe-to-Spend card are visible on Pulse.
-        final repo = SqliteTransactionRepository(db);
-        addTearDown(repo.dispose);
-        expect(repo.listTransactions(), isNotEmpty);
         expect(find.text('Safe to spend'), findsOneWidget);
         expect(find.text('Recent Activity'), findsOneWidget);
         expect(find.textContaining('review'), findsOneWidget);
@@ -89,8 +101,8 @@ void main() {
     testWidgets(
       '2. Privacy Mask Toggle hides and restores Rupee amounts',
       (WidgetTester tester) async {
-        await pumpApp(tester);
-        await completeOnboardingWithSampleData(tester);
+        final db = await pumpApp(tester);
+        await signInWithGoogleAndSeed(tester, db);
 
         expect(find.text('₹•••••'), findsNothing);
 
@@ -122,7 +134,7 @@ void main() {
       '3. Quick Add supports both Manual Entry and Live Paste SMS preview + Save',
       (WidgetTester tester) async {
         final db = await pumpApp(tester);
-        await completeOnboardingWithSampleData(tester);
+        await signInWithGoogleAndSeed(tester, db);
 
         // 3a. Manual Entry flow
         await tester.tap(find.text('Add Expense'));
@@ -191,8 +203,8 @@ void main() {
     testWidgets(
       '4. 4-Tab Navigation & Cross-Tab Jump from Needs Review banner to filtered Ledger',
       (WidgetTester tester) async {
-        await pumpApp(tester);
-        await completeOnboardingWithSampleData(tester);
+        final db = await pumpApp(tester);
+        await signInWithGoogleAndSeed(tester, db);
 
         // Navigate to Ledger tab
         await tester.tap(find.text('Ledger'));
@@ -244,8 +256,8 @@ void main() {
     testWidgets(
       '5. Split & Settle calculates per-person shares and saves split',
       (WidgetTester tester) async {
-        await pumpApp(tester);
-        await completeOnboardingWithSampleData(tester);
+        final db = await pumpApp(tester);
+        await signInWithGoogleAndSeed(tester, db);
 
         await tester.tap(find.text('Split'));
         await tester.pumpAndSettle();
@@ -292,25 +304,24 @@ void main() {
     );
 
     testWidgets(
-      '6. Settings & Export displays Accounts, Smart Rules, Theme selector, and Export CSV modal',
+      '6. Profile & Settings tab displays User Card, Accounts, Smart Rules, Theme selector, and Export CSV modal',
       (WidgetTester tester) async {
-        await pumpApp(tester);
-        await completeOnboardingWithSampleData(tester);
+        final db = await pumpApp(tester);
+        await signInWithGoogleAndSeed(tester, db);
 
-        // Open Settings from Home
-        final settingsBtn = find.descendant(
-          of: find.byType(HomeScreen),
-          matching: find.byTooltip('Settings'),
-        );
-        await tester.tap(settingsBtn);
+        // Switch to 5th Bottom Nav tab: Profile
+        await tester.tap(find.text('Profile'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(SettingsScreen), findsOneWidget);
-        expect(find.text('Settings & Rules'), findsOneWidget);
+        expect(find.byType(ProfileScreen), findsOneWidget);
+        expect(find.text('Edit Profile'), findsOneWidget);
 
         // Accounts & Balances section
-        expect(find.text('Accounts & Balances'), findsOneWidget);
-        expect(find.textContaining('HDFC Bank'), findsWidgets);
+        final accountsHeader = find.text('Accounts & Balances');
+        await tester.ensureVisible(accountsHeader);
+        await tester.pumpAndSettle();
+        expect(accountsHeader, findsOneWidget);
+        expect(find.textContaining('HDFC'), findsWidgets);
 
         // Smart Rules Engine section
         final smartRulesHeader = find.text('Smart Rules Engine');
@@ -320,17 +331,21 @@ void main() {
 
         // Theme selector (System, Light, Dark OLED)
         final darkOledBtn = find.text('Dark OLED');
-        await tester.scrollUntilVisible(darkOledBtn, 200);
+        await tester.ensureVisible(darkOledBtn);
+        await tester.pumpAndSettle();
         await tester.tap(darkOledBtn);
         await tester.pumpAndSettle();
 
         final lightBtn = find.text('Light');
+        await tester.ensureVisible(lightBtn);
+        await tester.pumpAndSettle();
         await tester.tap(lightBtn);
         await tester.pumpAndSettle();
 
         // Export CSV button & modal
         final exportCsvBtn = find.text('Export CSV');
-        await tester.scrollUntilVisible(exportCsvBtn, 200);
+        await tester.ensureVisible(exportCsvBtn);
+        await tester.pumpAndSettle();
         await tester.tap(exportCsvBtn);
         await tester.pumpAndSettle();
 
@@ -340,13 +355,10 @@ void main() {
     );
 
     testWidgets(
-      '7. Login Sign-Up with Gender avatar -> Home avatar badge -> ProfileDetailsSheet & Sign Out',
+      '7. Login Sign-Up with Gender avatar -> Profile tab -> ProfileDetailsSheet & Sign Out',
       (WidgetTester tester) async {
         await pumpApp(tester);
 
-        // Complete onboarding with Start Fresh -> lands on LoginScreen.
-        await tester.tap(find.text('Start Fresh'));
-        await tester.pumpAndSettle();
         expect(find.byType(LoginScreen), findsOneWidget);
 
         // Switch to Create Account, pick Female gender, and sign up.
@@ -371,23 +383,23 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
         await tester.pumpAndSettle();
 
-        // Lands on HomeScreen with small UserAvatarBadge in header.
+        // Lands on AppShell; switch to Profile tab.
         expect(find.byType(AppShell), findsOneWidget);
-        final avatarBadge = find.descendant(
-          of: find.byType(HomeScreen),
-          matching: find.byType(UserAvatarBadge),
-        );
-        expect(avatarBadge, findsOneWidget);
-
-        // Tap avatar badge -> opens ProfileDetailsSheet with user details.
-        await tester.tap(avatarBadge);
+        await tester.tap(find.text('Profile'));
         await tester.pumpAndSettle();
-        expect(find.byType(ProfileDetailsSheet), findsOneWidget);
+
+        expect(find.byType(ProfileScreen), findsOneWidget);
         expect(find.text('Ananya Sharma'), findsWidgets);
         expect(find.text('ananya@kharchalens.in'), findsOneWidget);
+        expect(find.byType(UserAvatarBadge), findsWidgets);
 
-        // Tap Sign Out -> returns to LoginScreen.
-        await tester.tap(find.text('Sign Out'));
+        // Tap Edit Profile -> opens ProfileDetailsSheet.
+        await tester.tap(find.text('Edit Profile'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileDetailsSheet), findsOneWidget);
+
+        // Tap Sign Out inside ProfileDetailsSheet -> returns to LoginScreen.
+        await tester.tap(find.text('Sign Out').last);
         await tester.pumpAndSettle();
         expect(find.byType(LoginScreen), findsOneWidget);
       },
