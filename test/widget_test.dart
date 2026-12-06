@@ -358,13 +358,13 @@ void main() {
     );
 
     testWidgets(
-      '7. Unified Sign-In with Female avatar -> Profile tab -> Sign Out -> Sign back in',
+      '7. Unified Sign-In -> Profile -> Edit Profile Female avatar -> Sign Out -> Sign back in',
       (WidgetTester tester) async {
         await pumpApp(tester);
 
         expect(find.byType(LoginScreen), findsOneWidget);
 
-        // Unified Sign-In: auto-creates account on first sign-in with Female avatar.
+        // Unified Sign-In: auto-creates account on first sign-in.
         await tester.enterText(
           find.widgetWithText(TextField, 'Email'),
           'ananya.sharma@kharchalens.in',
@@ -373,8 +373,6 @@ void main() {
           find.widgetWithText(TextField, 'Password'),
           'secret123',
         );
-        await tester.tap(find.text('Female'));
-        await tester.pumpAndSettle();
 
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
@@ -389,12 +387,23 @@ void main() {
         expect(find.text('ananya.sharma@kharchalens.in'), findsOneWidget);
         expect(find.byType(UserAvatarBadge), findsWidgets);
 
-        // Tap Edit Profile -> opens ProfileDetailsSheet.
+        // Tap Edit Profile -> opens ProfileDetailsSheet, select Female & Save.
         await tester.tap(find.text('Edit Profile'));
         await tester.pumpAndSettle();
         expect(find.byType(ProfileDetailsSheet), findsOneWidget);
 
-        // Tap Sign Out inside ProfileDetailsSheet -> returns to LoginScreen.
+        await tester.tap(find.text('Female'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Save Profile'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(UserAvatarBadge), findsWidgets);
+
+        // Re-open Edit Profile -> tap Sign Out -> returns to LoginScreen.
+        await tester.tap(find.text('Edit Profile'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileDetailsSheet), findsOneWidget);
+
         await tester.tap(find.text('Sign Out').last);
         await tester.pumpAndSettle();
         expect(find.byType(LoginScreen), findsOneWidget);

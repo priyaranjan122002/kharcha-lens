@@ -40,22 +40,22 @@ void main() {
           await tester.pumpWidget(buildSubject(db, theme: theme));
           await tester.pumpAndSettle();
 
-          // 1. Top Brand Header
+          // 1. Top Brand Header (no subtitle)
           expect(find.text('Kharcha App'), findsOneWidget);
           expect(
             find.text(
               'Sign in with email — new accounts are created automatically',
             ),
-            findsOneWidget,
+            findsNothing,
           );
 
-          // 2. Email & Password Form + Avatar Pills + Remember & Forgot Row
+          // 2. Email & Password Form (no Avatar/Gender pills) + Remember & Forgot Row
           expect(find.widgetWithText(TextField, 'Email'), findsOneWidget);
           expect(find.widgetWithText(TextField, 'Password'), findsOneWidget);
-          expect(find.text('Avatar'), findsOneWidget);
-          expect(find.text('Male'), findsOneWidget);
-          expect(find.text('Female'), findsOneWidget);
-          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Avatar'), findsNothing);
+          expect(find.text('Male'), findsNothing);
+          expect(find.text('Female'), findsNothing);
+          expect(find.text('Other'), findsNothing);
           expect(find.byType(Checkbox), findsOneWidget);
           expect(find.text('Remember me'), findsOneWidget);
           expect(find.text('Forgot password?'), findsOneWidget);
@@ -78,13 +78,12 @@ void main() {
           );
 
           // Verify vertical order:
-          // Header < Email < Password < Avatar < Remember/Forgot < Sign In CTA < Google < Guest
+          // Header < Email < Password < Remember/Forgot < Sign In CTA < Google < Guest
           final headerY = tester.getCenter(find.text('Kharcha App')).dy;
           final emailY =
               tester.getCenter(find.widgetWithText(TextField, 'Email')).dy;
           final passwordY =
               tester.getCenter(find.widgetWithText(TextField, 'Password')).dy;
-          final avatarY = tester.getCenter(find.text('Avatar')).dy;
           final rememberY = tester.getCenter(find.text('Remember me')).dy;
           final signInY = tester.getCenter(signInCta).dy;
           final googleY = tester.getCenter(googleCta).dy;
@@ -92,8 +91,7 @@ void main() {
 
           expect(headerY, lessThan(emailY));
           expect(emailY, lessThan(passwordY));
-          expect(passwordY, lessThan(avatarY));
-          expect(avatarY, lessThan(rememberY));
+          expect(passwordY, lessThan(rememberY));
           expect(rememberY, lessThan(signInY));
           expect(signInY, lessThan(googleY));
           expect(googleY, lessThan(guestY));
@@ -102,7 +100,7 @@ void main() {
     );
 
     testWidgets(
-      'auto-creates account on first Sign In with selected Female avatar and signs back in',
+      'auto-creates account on first Sign In with default avatar and signs back in',
       (WidgetTester tester) async {
         int authCount = 0;
         await tester.pumpWidget(
@@ -118,15 +116,13 @@ void main() {
           find.widgetWithText(TextField, 'Password'),
           'secret123',
         );
-        await tester.tap(find.text('Female'));
-        await tester.pumpAndSettle();
 
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
 
         expect(authCount, 1);
 
-        // Verify persisted user has Female gender and derived display name.
+        // Verify persisted user has default Other gender and derived display name.
         final container = ProviderContainer(
           overrides: [databaseProvider.overrideWithValue(db)],
         );
@@ -135,7 +131,7 @@ void main() {
         expect(createdUser, isNotNull);
         expect(createdUser!.email, 'ananya.sharma@kharchalens.in');
         expect(createdUser.displayName, 'Ananya Sharma');
-        expect(createdUser.gender, UserGender.female);
+        expect(createdUser.gender, UserGender.other);
 
         // Sign out and attempt wrong password -> inline error banner.
         await container.read(authUserProvider.notifier).signOut();
