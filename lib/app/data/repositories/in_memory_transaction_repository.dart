@@ -569,6 +569,12 @@ class InMemoryTransactionRepository extends TransactionRepository {
   }
 
   @override
+  void deleteBudget(String id) {
+    _budgets.remove(id);
+    _notifyChanged();
+  }
+
+  @override
   BudgetRecord? getEffectiveMonthlyBudget(int year, int month) {
     final periodMonth =
         '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';

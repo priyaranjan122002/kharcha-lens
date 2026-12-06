@@ -5,8 +5,10 @@ import 'package:uuid/uuid.dart';
 
 import '../data/repositories/transaction_repository.dart';
 import '../providers/app_providers.dart';
+import '../services/app_lock_service.dart';
 import '../theme/category_palette.dart';
 import '../theme/kharchalens_theme.dart';
+import '../widgets/category_budget_dialog.dart';
 import '../widgets/rupee_amount_text.dart';
 
 /// Seeds sample offline Indian UPI & bank demo data into [repo].
@@ -144,10 +146,18 @@ class SettingsScreen extends ConsumerWidget {
     final colors = KharchaColors.of(context);
     final accounts = ref.watch(accountsProvider);
     final budget = ref.watch(effectiveMonthlyBudgetProvider);
+    final budgets = ref.watch(budgetsProvider);
     final smartRules = ref.watch(smartRulesProvider);
     final themeMode = ref.watch(themeModeProvider);
     final isMasked = ref.watch(privacyMaskProvider);
+    final appLockEnabled = ref.watch(appLockEnabledProvider);
+    final appPin = ref.watch(appPinProvider);
     final period = ref.watch(selectedPeriodProvider);
+    final periodMonth =
+        '${period.year.toString().padLeft(4, '0')}-${period.month.toString().padLeft(2, '0')}';
+    final categoryBudgets = budgets
+        .where((b) => b.category != 'ALL' && b.limitPaise > 0)
+        .toList();
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
@@ -303,6 +313,83 @@ class SettingsScreen extends ConsumerWidget {
 
           const SizedBox(height: KharchaSpacing.s24),
 
+          // 2b. Category Budgets
+          _SectionHeader(
+            title: 'Category Budgets',
+            subtitle:
+                'Per-category monthly caps for ${_formatPeriodMonth(periodMonth)}',
+            trailing: TextButton.icon(
+              onPressed: () => showCategoryBudgetDialog(
+                context,
+                repo: ref.read(repositoryProvider),
+                period: period,
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add Cap'),
+              style: TextButton.styleFrom(
+                foregroundColor: colors.brandPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s8,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: KharchaSpacing.s8),
+          _GroupedCard(
+            children: categoryBudgets.isEmpty
+                ? [
+                    Padding(
+                      padding: const EdgeInsets.all(KharchaSpacing.s16),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.category_outlined,
+                            size: 20,
+                            color: colors.textTertiary,
+                          ),
+                          const SizedBox(width: KharchaSpacing.s12),
+                          Expanded(
+                            child: Text(
+                              'No category caps set for this month. Tap "Add Cap" to set one.',
+                              style: KharchaTypography.bodyDefault.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ]
+                : [
+                    for (var i = 0; i < categoryBudgets.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: colors.borderHairline,
+                        ),
+                      _CategoryBudgetRow(
+                        budget: categoryBudgets[i],
+                        masked: isMasked,
+                        onEdit: () => showCategoryBudgetDialog(
+                          context,
+                          repo: ref.read(repositoryProvider),
+                          period: period,
+                          existing: categoryBudgets[i],
+                        ),
+                        onDelete: () {
+                          HapticFeedback.selectionClick();
+                          ref
+                              .read(repositoryProvider)
+                              .deleteBudget(categoryBudgets[i].id);
+                        },
+                      ),
+                    ],
+                  ],
+          ),
+
+          const SizedBox(height: KharchaSpacing.s24),
+
           // 3. Smart Rules Engine
           _SectionHeader(
             title: 'Smart Rules Engine',
@@ -448,12 +535,69 @@ class SettingsScreen extends ConsumerWidget {
                   ref.read(privacyMaskProvider.notifier).setMasked(value);
                 },
               ),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: colors.borderHairline,
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s16,
+                  vertical: KharchaSpacing.s4,
+                ),
+                title: Text(
+                  'App Lock (Biometric / PIN)',
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  appLockEnabled
+                      ? 'Biometrics with 4-digit offline PIN fallback'
+                      : 'Require biometrics or 4-digit PIN on launch',
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                value: appLockEnabled,
+                activeTrackColor: colors.brandPrimary,
+                onChanged: (value) async {
+                  HapticFeedback.selectionClick();
+                  if (!value) {
+                    ref.read(appLockEnabledProvider.notifier).setEnabled(false);
+                    return;
+                  }
+                  if (appPin == null || !AppLockService.isValidPin(appPin)) {
+                    final configured = await _showPinSetupDialog(context, ref);
+                    if (!configured) return;
+                  }
+                  ref.read(appLockEnabledProvider.notifier).setEnabled(true);
+                },
+              ),
+              if (appLockEnabled || (appPin != null && appPin.isNotEmpty)) ...[
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: colors.borderHairline,
+                ),
+                _ActionRow(
+                  icon: Icons.pin_outlined,
+                  title: 'Change 4-digit PIN',
+                  subtitle: 'Update your offline fallback PIN',
+                  onTap: () => _showPinSetupDialog(context, ref),
+                ),
+              ],
             ],
           ),
 
           const SizedBox(height: KharchaSpacing.s24),
 
-          // 5. Data & Backup (100% Offline)
+          // 5. Auto-Capture & Reparse
+          const _AutoCaptureSection(),
+
+          const SizedBox(height: KharchaSpacing.s24),
+
+          // 6. Data & Backup (100% Offline)
           const _SectionHeader(
             title: 'Data & Backup (100% Offline)',
             subtitle: 'Your ledger never leaves this device',
@@ -875,6 +1019,85 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
+
+  Future<bool> _showPinSetupDialog(BuildContext context, WidgetRef ref) async {
+    final pinController = TextEditingController();
+    final confirmController = TextEditingController();
+    String? errorText;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Set 4-Digit App PIN'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: pinController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: '4-digit PIN',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: KharchaSpacing.s12),
+                  TextField(
+                    controller: confirmController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: 'Confirm 4-digit PIN',
+                      errorText: errorText,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    final pin = pinController.text.trim();
+                    final confirm = confirmController.text.trim();
+                    if (!AppLockService.isValidPin(pin)) {
+                      setState(() {
+                        errorText = 'Enter a valid 4-digit numeric PIN';
+                      });
+                      return;
+                    }
+                    if (pin != confirm) {
+                      setState(() {
+                        errorText = 'PINs do not match';
+                      });
+                      return;
+                    }
+                    ref.read(appPinProvider.notifier).setPin(pin);
+                    Navigator.of(dialogContext).pop(true);
+                  },
+                  child: const Text('Save PIN'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    pinController.dispose();
+    confirmController.dispose();
+    return result ?? false;
+  }
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -1010,6 +1233,98 @@ class _AccountRow extends StatelessWidget {
                 color: colors.textTertiary,
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryBudgetRow extends StatelessWidget {
+  final BudgetRecord budget;
+  final bool masked;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _CategoryBudgetRow({
+    required this.budget,
+    required this.masked,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final meta = CategoryPalette.of(budget.category);
+    final catColor = meta.color(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        KharchaSpacing.s16,
+        KharchaSpacing.s12,
+        KharchaSpacing.s8,
+        KharchaSpacing.s12,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: catColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              meta.icon,
+              size: 20,
+              color: catColor,
+            ),
+          ),
+          const SizedBox(width: KharchaSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  budget.category,
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                RupeeAmountText(
+                  paise: budget.limitPaise,
+                  masked: masked,
+                  textAlign: TextAlign.start,
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onEdit,
+            tooltip: 'Edit budget',
+            icon: Icon(
+              Icons.edit_outlined,
+              size: 20,
+              color: colors.textSecondary,
+            ),
+          ),
+          IconButton(
+            onPressed: onDelete,
+            tooltip: 'Delete budget',
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 20,
+              color: colors.semanticDebitAlert,
+            ),
+          ),
         ],
       ),
     );
@@ -1178,6 +1493,294 @@ class _ActionRow extends StatelessWidget {
                 Icons.chevron_right_rounded,
                 size: 20,
                 color: colors.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AutoCaptureSection extends ConsumerStatefulWidget {
+  const _AutoCaptureSection();
+
+  @override
+  ConsumerState<_AutoCaptureSection> createState() =>
+      _AutoCaptureSectionState();
+}
+
+class _AutoCaptureSectionState extends ConsumerState<_AutoCaptureSection>
+    with WidgetsBindingObserver {
+  bool _notificationAccessEnabled = false;
+  bool _smsPermissionGranted = false;
+  bool _loadingStatus = true;
+  bool _reparsing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshStatus();
+    }
+  }
+
+  Future<void> _refreshStatus() async {
+    final bridge = ref.read(nativeCaptureBridgeProvider);
+    final notif = await bridge.isNotificationAccessEnabled();
+    final sms = await bridge.hasSmsPermission();
+    if (!mounted) return;
+    setState(() {
+      _notificationAccessEnabled = notif;
+      _smsPermissionGranted = sms;
+      _loadingStatus = false;
+    });
+  }
+
+  Future<void> _handleReparseBacklog() async {
+    if (_reparsing) return;
+    HapticFeedback.selectionClick();
+    final bridge = ref.read(nativeCaptureBridgeProvider);
+    final ingestion = ref.read(ingestionServiceProvider);
+
+    setState(() => _reparsing = true);
+    try {
+      var hasSms = await bridge.hasSmsPermission();
+      if (!hasSms) {
+        hasSms = await bridge.requestSmsPermission();
+      }
+      if (!hasSms) {
+        if (mounted) {
+          setState(() {
+            _smsPermissionGranted = false;
+            _reparsing = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('SMS permission is required to reparse inbox'),
+            ),
+          );
+        }
+        return;
+      }
+
+      final report = await bridge.reparseSmsBacklog(ingestion);
+      if (!mounted) return;
+      setState(() {
+        _smsPermissionGranted = true;
+        _reparsing = false;
+      });
+      final summary = report.totalProcessed == 0
+          ? 'No SMS messages found to reparse'
+          : 'Reparsed ${report.totalProcessed} SMS: '
+              '${report.inserted} added, ${report.backfilled} enriched, '
+              '${report.duplicates} duplicates';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(summary)),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _reparsing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to reparse SMS backlog')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final bridge = ref.read(nativeCaptureBridgeProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionHeader(
+          title: 'Auto-Capture & Reparse',
+          subtitle: 'On-device SMS & UPI notification listener',
+        ),
+        const SizedBox(height: KharchaSpacing.s8),
+        _GroupedCard(
+          children: [
+            _StatusRow(
+              icon: Icons.notifications_active_outlined,
+              title: 'Notification Access',
+              subtitle: 'Capture GPay, PhonePe, Paytm, CRED, Amazon & BHIM',
+              enabled: _notificationAccessEnabled,
+              enabledLabel: 'Enabled',
+              disabledLabel: _loadingStatus ? 'Checking…' : 'Not Enabled',
+              onTap: () async {
+                HapticFeedback.selectionClick();
+                await bridge.openNotificationAccessSettings();
+                await _refreshStatus();
+              },
+            ),
+            Divider(height: 1, thickness: 1, color: colors.borderHairline),
+            _StatusRow(
+              icon: Icons.sms_outlined,
+              title: 'SMS Permission',
+              subtitle: 'Read bank & UPI SMS locally on this device',
+              enabled: _smsPermissionGranted,
+              enabledLabel: 'Granted',
+              disabledLabel: _loadingStatus ? 'Checking…' : 'Not Granted',
+              onTap: () async {
+                HapticFeedback.selectionClick();
+                await bridge.requestSmsPermission();
+                await _refreshStatus();
+              },
+            ),
+            Divider(height: 1, thickness: 1, color: colors.borderHairline),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: _reparsing ? null : _handleReparseBacklog,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KharchaSpacing.s16,
+                    vertical: KharchaSpacing.s12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.sync_rounded,
+                        size: 20,
+                        color: colors.brandPrimary,
+                      ),
+                      const SizedBox(width: KharchaSpacing.s12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Reparse SMS Backlog',
+                              style: KharchaTypography.titleCard.copyWith(
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Scan device SMS inbox and deduplicate entries',
+                              style: KharchaTypography.labelMeta.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_reparsing)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: colors.textTertiary,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StatusRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final String enabledLabel;
+  final String disabledLabel;
+  final VoidCallback onTap;
+
+  const _StatusRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.enabled,
+    required this.enabledLabel,
+    required this.disabledLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final badgeColor =
+        enabled ? colors.semanticCredit : colors.textTertiary;
+    final badgeBg =
+        enabled ? colors.semanticCredit.withValues(alpha: 0.12) : colors.surfaceSubtle;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KharchaSpacing.s16,
+            vertical: KharchaSpacing.s12,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: colors.textSecondary),
+              const SizedBox(width: KharchaSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: KharchaTypography.labelMeta.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: KharchaSpacing.s8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s8,
+                  vertical: KharchaSpacing.s4,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                ),
+                child: Text(
+                  enabled ? enabledLabel : disabledLabel,
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: badgeColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),

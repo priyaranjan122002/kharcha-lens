@@ -8,6 +8,7 @@ import '../../core/rules.dart' as kc_rules;
 import '../data/repositories/transaction_repository.dart';
 import '../engine/unified_engine.dart';
 import '../engine/unified_models.dart';
+import 'p2p_contact_resolver.dart';
 
 /// Outcome of ingesting a single SMS or push notification into KharchaLens.
 sealed class IngestionOutcome {
@@ -90,12 +91,15 @@ class IngestionService {
   final UnifiedTransactionEngine _engine;
   final TransactionRepository _repo;
   final Uuid _uuid;
+  final P2pContactResolver? _contactResolver;
 
   IngestionService(
     this._engine,
     this._repo, {
     Uuid uuid = const Uuid(),
-  }) : _uuid = uuid;
+    P2pContactResolver? contactResolver,
+  })  : _uuid = uuid,
+        _contactResolver = contactResolver;
 
   /// Parses a single SMS or push notification without mutating local storage.
   ///
@@ -109,13 +113,14 @@ class IngestionService {
     final smartRules = _loadSmartRules();
     final (categoryRules, categoryNames) = _loadCategoryRules();
 
-    return _engine.parseMessage(
+    return _engine.parseMessageAsync(
       body: body,
       sender: sender,
       timestampMs: timestampMs,
       smartRules: smartRules,
       categoryRules: categoryRules,
       categoryNames: categoryNames,
+      contactResolver: _contactResolver,
     );
   }
 

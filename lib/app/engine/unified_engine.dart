@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:kharcha_lens/core/kharchalens_core.dart' as kc;
 import 'package:kharcha_lens/parsers/kharchalens_parsers.dart' as pw;
 
+import '../services/p2p_contact_resolver.dart';
 import 'unified_models.dart';
 
 /// Deterministic multi-stage transaction parsing & deduplication engine.
@@ -32,7 +33,9 @@ class UnifiedTransactionEngine {
     'merchant',
   };
 
-  UnifiedTransactionEngine() {
+  final P2pContactResolver? contactResolver;
+
+  UnifiedTransactionEngine({this.contactResolver}) {
     init();
   }
 
@@ -74,7 +77,9 @@ class UnifiedTransactionEngine {
     List<kc.SmartRule> smartRules = const [],
     List<kc.Rule> categoryRules = const [],
     Map<int, String> categoryNames = const {},
+    P2pContactResolver? contactResolver,
   }) {
+    final effectiveResolver = contactResolver ?? this.contactResolver;
     // Stage 0: Safety caps, TRAI DLT gate & WhatsApp/Telegram promo guard.
     if (_failsStage0(body, sender)) {
       return null;
@@ -112,6 +117,7 @@ class UnifiedTransactionEngine {
           smartRules: smartRules,
           categoryRules: categoryRules,
           categoryNames: categoryNames,
+          contactResolver: effectiveResolver,
         ),
       );
     }
@@ -130,6 +136,7 @@ class UnifiedTransactionEngine {
           smartRules: smartRules,
           categoryRules: categoryRules,
           categoryNames: categoryNames,
+          contactResolver: effectiveResolver,
         ),
       );
     }
@@ -156,11 +163,63 @@ class UnifiedTransactionEngine {
           smartRules: smartRules,
           categoryRules: categoryRules,
           categoryNames: categoryNames,
+          contactResolver: effectiveResolver,
         ),
       );
     }
 
     return null;
+  }
+
+  /// Runs [parseMessage] and asynchronously resolves phone-number UPI VPAs via
+  /// [contactResolver] (falling back to [this.contactResolver]) if provided.
+  Future<UnifiedParseResult?> parseMessageAsync({
+    required String body,
+    required String sender,
+    required int timestampMs,
+    List<kc.SmartRule> smartRules = const [],
+    List<kc.Rule> categoryRules = const [],
+    Map<int, String> categoryNames = const {},
+    P2pContactResolver? contactResolver,
+  }) async {
+    final effectiveResolver = contactResolver ?? this.contactResolver;
+    final initial = parseMessage(
+      body: body,
+      sender: sender,
+      timestampMs: timestampMs,
+      smartRules: smartRules,
+      categoryRules: categoryRules,
+      categoryNames: categoryNames,
+      contactResolver: effectiveResolver,
+    );
+
+    if (initial is! CandidateResult || effectiveResolver == null) {
+      return initial;
+    }
+
+    final candidate = initial.candidate;
+    final lookupTarget = _contactLookupTarget(candidate);
+    final resolvedName = await effectiveResolver.resolve(lookupTarget);
+    if (resolvedName == null ||
+        resolvedName.isEmpty ||
+        resolvedName == candidate.merchant) {
+      return initial;
+    }
+
+    final updatedCandidate = candidate.copyWith(
+      merchant: resolvedName,
+      needsReview: candidate.parseSource == ParseSource.genericSuggestion
+          ? candidate.needsReview
+          : false,
+    );
+    return CandidateResult(
+      _applyRulesAndCategorize(
+        updatedCandidate,
+        smartRules: smartRules,
+        categoryRules: categoryRules,
+        categoryNames: categoryNames,
+      ),
+    );
   }
 
   /// Evaluates cross-channel deduplication against [recentRows] using
@@ -394,13 +453,49 @@ class UnifiedTransactionEngine {
     );
   }
 
+  static final RegExp _inlinePhoneVpaRe = RegExp(
+    r'\b(?:\+?91[-/\s]?|0)?([6-9]\d{9})@[a-z0-9._-]+',
+    caseSensitive: false,
+  );
+
+  static String _contactLookupTarget(UnifiedCandidate candidate) {
+    final merchant = candidate.merchant.trim();
+    if (P2pContactResolver.extractPhoneFromVpa(merchant) != null) {
+      return merchant;
+    }
+    final lower = merchant.toLowerCase();
+    if (lower.isEmpty ||
+        lower == 'unknown' ||
+        lower == 'upi user' ||
+        lower == 'merchant') {
+      final match = _inlinePhoneVpaRe.firstMatch(candidate.rawBody);
+      if (match != null) {
+        return match.group(0)!;
+      }
+    }
+    return merchant;
+  }
+
   UnifiedCandidate _applyRulesAndCategorize(
     UnifiedCandidate candidate, {
     required List<kc.SmartRule> smartRules,
     required List<kc.Rule> categoryRules,
     required Map<int, String> categoryNames,
+    P2pContactResolver? contactResolver,
   }) {
     var merchant = candidate.merchant;
+    var needsReview = candidate.needsReview;
+    if (contactResolver != null) {
+      final lookupTarget = _contactLookupTarget(candidate);
+      final resolvedContact = contactResolver.resolveSync(lookupTarget);
+      if (resolvedContact != null && resolvedContact.isNotEmpty) {
+        merchant = resolvedContact;
+        if (candidate.parseSource != ParseSource.genericSuggestion) {
+          needsReview = false;
+        }
+      }
+    }
+
     String? category;
     int? categoryId;
     String? matchedRuleId;
@@ -430,7 +525,7 @@ class UnifiedTransactionEngine {
       category: category ?? 'Uncategorized',
       categoryId: categoryId,
       matchedRuleId: matchedRuleId,
-      needsReview: candidate.needsReview || _isGenericMerchant(merchant),
+      needsReview: needsReview || _isGenericMerchant(merchant),
     );
   }
 

@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/recurring.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../providers/app_providers.dart';
+import '../theme/category_palette.dart';
 import '../theme/kharchalens_theme.dart';
 import '../widgets/category_breakdown_card.dart';
+import '../widgets/category_budget_dialog.dart';
 import '../widgets/rupee_amount_text.dart';
+import '../widgets/shareable_month_card.dart';
 
 /// Insights & Recurring screen for KharchaLens v1.
 ///
@@ -29,10 +32,19 @@ class InsightsScreen extends ConsumerWidget {
     final colors = KharchaColors.of(context);
     final period = ref.watch(selectedPeriodProvider);
     final masked = ref.watch(privacyMaskProvider);
+    final summary = ref.watch(monthlySummaryProvider);
     final breakdown = ref.watch(categoryBreakdownProvider);
+    final budgets = ref.watch(budgetsProvider);
     final topMerchants = ref.watch(topMerchantsProvider);
     final recurring = ref.watch(recurringSubscriptionsProvider);
     final mandates = ref.watch(upcomingMandatesProvider);
+
+    final categoryBudgets = budgets
+        .where((b) => b.category != 'ALL' && b.limitPaise > 0)
+        .toList();
+    final spentByCategory = <String, int>{
+      for (final item in breakdown) item.category: item.totalPaise,
+    };
 
     final categoryItems = breakdown
         .map(
@@ -48,6 +60,24 @@ class InsightsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Insights & Recurring'),
         actions: [
+          IconButton(
+            tooltip: 'Share Month',
+            icon: const Icon(
+              Icons.ios_share_rounded,
+              size: 20,
+            ),
+            onPressed: () {
+              ShareableMonthCard.showPreviewSheet(
+                context,
+                year: period.year,
+                month: period.month,
+                totalSpendPaise: summary.totalSpendPaise,
+                transactionCount: summary.transactionCount,
+                categories: breakdown,
+                masked: masked,
+              );
+            },
+          ),
           IconButton(
             tooltip: masked ? 'Show amounts' : 'Hide amounts',
             icon: Icon(
@@ -84,6 +114,25 @@ class InsightsScreen extends ConsumerWidget {
               onCategoryTap: onCategoryTap == null
                   ? null
                   : (item) => onCategoryTap!(item.category),
+            ),
+            const SizedBox(height: KharchaSpacing.s16),
+
+            // Per-Category Monthly Budgets
+            _CategoryBudgetsCard(
+              budgets: categoryBudgets,
+              spentByCategory: spentByCategory,
+              masked: masked,
+              onAdd: () => showCategoryBudgetDialog(
+                context,
+                repo: ref.read(repositoryProvider),
+                period: period,
+              ),
+              onEdit: (budget) => showCategoryBudgetDialog(
+                context,
+                repo: ref.read(repositoryProvider),
+                period: period,
+                existing: budget,
+              ),
             ),
             const SizedBox(height: KharchaSpacing.s16),
 
@@ -168,6 +217,193 @@ class _PeriodSwitcherHeader extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CategoryBudgetsCard extends StatelessWidget {
+  final List<BudgetRecord> budgets;
+  final Map<String, int> spentByCategory;
+  final bool masked;
+  final VoidCallback onAdd;
+  final ValueChanged<BudgetRecord> onEdit;
+
+  const _CategoryBudgetsCard({
+    required this.budgets,
+    required this.spentByCategory,
+    required this.masked,
+    required this.onAdd,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+
+    return Container(
+      decoration: KharchaTheme.cardDecoration(
+        context,
+        radius: KharchaRadius.heroCard,
+      ),
+      padding: const EdgeInsets.all(KharchaSpacing.s20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Category Budgets',
+                  style: KharchaTypography.titleSection.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add'),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.brandPrimary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KharchaSpacing.s8,
+                    vertical: KharchaSpacing.s4,
+                  ),
+                  minimumSize: const Size(44, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: KharchaSpacing.s12),
+          if (budgets.isEmpty)
+            const _CardEmptyState(
+              icon: Icons.pie_chart_outline_rounded,
+              message:
+                  'No category budgets set for this month. Tap "Add" to cap a category.',
+            )
+          else
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < budgets.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      color: colors.borderHairline,
+                    ),
+                  _CategoryBudgetProgressRow(
+                    budget: budgets[i],
+                    spentPaise: spentByCategory[budgets[i].category] ?? 0,
+                    masked: masked,
+                    onTap: () => onEdit(budgets[i]),
+                  ),
+                ],
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryBudgetProgressRow extends StatelessWidget {
+  final BudgetRecord budget;
+  final int spentPaise;
+  final bool masked;
+  final VoidCallback onTap;
+
+  const _CategoryBudgetProgressRow({
+    required this.budget,
+    required this.spentPaise,
+    required this.masked,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final meta = CategoryPalette.of(budget.category);
+    final isOver = spentPaise > budget.limitPaise;
+    final progress = budget.limitPaise > 0
+        ? (spentPaise / budget.limitPaise).clamp(0.0, 1.0)
+        : 0.0;
+    final barColor = isOver ? colors.semanticDebitAlert : meta.color(context);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: meta.color(context).withValues(alpha: 0.14),
+                    borderRadius:
+                        BorderRadius.circular(KharchaRadius.squircle),
+                  ),
+                  child: Icon(
+                    meta.icon,
+                    size: 16,
+                    color: meta.color(context),
+                  ),
+                ),
+                const SizedBox(width: KharchaSpacing.s12),
+                Expanded(
+                  child: Text(
+                    budget.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: KharchaTypography.bodyDefault.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: KharchaSpacing.s8),
+                RupeeAmountText(
+                  paise: spentPaise,
+                  masked: masked,
+                  color: isOver ? colors.semanticDebitAlert : colors.textPrimary,
+                  style: KharchaTypography.labelMeta.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  ' / ',
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: colors.textTertiary,
+                  ),
+                ),
+                RupeeAmountText(
+                  paise: budget.limitPaise,
+                  masked: masked,
+                  color: colors.textSecondary,
+                  style: KharchaTypography.labelMeta,
+                ),
+              ],
+            ),
+            const SizedBox(height: KharchaSpacing.s8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(KharchaRadius.pill),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                backgroundColor: colors.surfaceSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(barColor),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

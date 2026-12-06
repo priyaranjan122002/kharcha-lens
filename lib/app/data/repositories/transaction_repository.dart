@@ -482,6 +482,9 @@ abstract class TransactionRepository {
   /// Inserts or updates a budget for `(category, periodMonth)`.
   void upsertBudget(BudgetRecord budget);
 
+  /// Deletes a budget by [id].
+  void deleteBudget(String id);
+
   /// Returns the effective overall (`'ALL'`) budget for [year]/[month],
   /// falling back to the most recent `'ALL'` budget if none exists for the month.
   BudgetRecord? getEffectiveMonthlyBudget(int year, int month);

@@ -654,6 +654,12 @@ class SqliteTransactionRepository extends TransactionRepository {
   }
 
   @override
+  void deleteBudget(String id) {
+    _raw.execute('DELETE FROM budgets WHERE id = ?;', [id]);
+    _notifyChanged();
+  }
+
+  @override
   BudgetRecord? getEffectiveMonthlyBudget(int year, int month) {
     final periodMonth =
         '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';

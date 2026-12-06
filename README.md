@@ -1,37 +1,135 @@
+<div align="center">
+
 # KharchaLens
 
-**100% offline-first Indian UPI, bank SMS, and personal expense tracker built with Flutter.**
+**100% Offline-First Indian UPI, Bank SMS & Personal Expense Tracker**
 
-KharchaLens parses Indian bank SMS and UPI notifications completely on-device—zero cloud servers, zero bank logins, and exact integer-paise financial precision.
+[![KharchaLens CI](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml)
+[![Flutter 3.35.7](https://img.shields.io/badge/Flutter-3.35.7%20stable-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Tests 80+](https://img.shields.io/badge/Tests-80%2B%20passing-16A34A)](https://github.com/priyaranjan122002/kharcha-lens/actions)
+[![Offline-First](https://img.shields.io/badge/Offline--First-100%25%20On--Device-111827)](docs/PRIVACY_POLICY.md)
+
+[Live Web Demo](https://priyaranjan122002.github.io/kharcha-lens/) · [Download Android APK](https://github.com/priyaranjan122002/kharcha-lens/releases/latest) · [Privacy Policy](docs/PRIVACY_POLICY.md) · [Security Policy](SECURITY.md)
+
+</div>
+
+---
+
+## Why KharchaLens?
+
+Most expense trackers force a bad trade-off: either upload your sensitive bank SMS and financial history to third-party cloud servers, or manually type every chai, auto, and UPI payment by hand.
+
+**KharchaLens** eliminates both problems:
+
+- **Zero Cloud, Zero Bank Logins**: Every parser, rule engine, and SQLite ledger runs 100% locally on your device. Your financial data never leaves your phone.
+- **Built for Indian Payment Rails**: Purpose-built for Indian DLT SMS headers (`-T`, `-S`, `-P`), UPI reference numbers, VPA handles, Indian 3-2-2 number grouping (`₹1,24,500`), and integer-paise arithmetic with zero floating-point drift.
+- **No Duplicate Clutter**: Paying via GPay on an HDFC account generates both a UPI push notification and a bank SMS. KharchaLens automatically merges them into a single enriched transaction.
+
+---
 
 ## Key Features
 
-- **On-Device Indian Rail Parsing**: Supports 17+ major Indian banks & wallets (HDFC, ICICI, SBI, Axis, Kotak, IDFC First, Yes Bank, IndusInd, PNB, Canara, Union Bank, Federal, AU, AMEX, Slice, Airtel Payments Bank, PhonePe Wallet) plus UPI app notifications (GPay, PhonePe, Paytm, Amazon Pay, BHIM, CRED).
-- **Triple-Signal Deduplication**: Automatically merges duplicate bank SMS + UPI push notifications and backfills UPI reference numbers, account masks, and post-transaction balances.
-- **DLT & Spam Gate**: Drops promotional `-P` senders, OTPs, failed transactions, and 24-hour AutoPay pre-debit alerts while extracting upcoming mandates.
-- **Exact Paise Precision & `en-IN` Formatting**: All monetary amounts are stored as integer paise and formatted with Indian 3-2-2 grouping (`₹1,24,500`) and tabular figures (`tnum`).
-- **Smart Rules & Categorization**: Learn merchant categories with 1-tap smart rules (`Exact`, `StartsWith`, `Contains`).
-- **Insights, Recurring & Split/Settle**: Category spend breakdown, top merchants, recurring subscription detection, upcoming bank e-mandates, fair `splitBillPaisa`, and `simplifyDebts` group settlement.
-- **Light & Dark OLED Design System**: Crisp neutral light mode and true `#000000` OLED dark mode with 1px hairline borders, interactive sparkline scrubbing, and privacy masking (`₹•••••`).
-- **Offline Data Portability**: Export full ledgers to CSV (`amount_inr` + `amount_paise`) or JSON anytime.
+- **17+ Indian Bank & UPI Rail Parsers**: Supports HDFC, ICICI, SBI, Axis, Kotak, IDFC First, Yes Bank, IndusInd, PNB, Canara, Union Bank, Federal, AU, AMEX, Slice, Airtel Payments Bank, and PhonePe Wallet, alongside UPI apps (GPay, PhonePe, Paytm, Amazon Pay, BHIM, CRED).
+- **7-Stage `UnifiedTransactionEngine`**: Deterministic pipeline covering DLT/spam gating, non-transaction filtering, rail parsing, triple-signal deduplication, smart rule matching, category assignment, and ledger persistence.
+- **DLT & Spam Gate**: Automatically drops promotional `-P` senders, OTPs, failed transactions, and 24-hour AutoPay pre-debit alerts while extracting upcoming mandates.
+- **Exact Paise Precision & `en-IN` Formatting**: All monetary values are stored as integer paise (`int`) and rendered with Indian 3-2-2 grouping (`₹1,24,500.00`) and tabular numerals (`tnum`).
+- **Smart Rules & 1-Tap Learning**: Teach KharchaLens your merchant preferences with `Exact`, `StartsWith`, and `Contains` rules.
+- **Insights, Subscriptions & Split/Settle**: Category spend breakdown, top merchants, recurring subscription detection, upcoming bank e-mandates, fair `splitBillPaisa`, and `simplifyDebts` group settlement.
+- **Light & True OLED Dark Design**: Neutral light mode and `#000000` OLED dark mode with 1px hairline borders, interactive sparkline scrubbing, and instant privacy masking (`₹•••••`).
+- **Full Data Portability**: Export your complete ledger anytime to CSV (`amount_inr` + `amount_paise`) or JSON—no lock-in.
 
-## Getting Started
+---
 
-```bash
-flutter pub get
-flutter test
-flutter run
-```
+## Tech Stack
 
-### Web Build
-```bash
-flutter build web
-```
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Framework** | Flutter `3.35.7` (Dart `^3.9.2`) | Cross-platform Android, Desktop & Web UI |
+| **State Management** | `flutter_riverpod` (`^3.3.2`) | Reactive providers for ledger, insights, rules & theme |
+| **Local Storage** | `sqlite3` (`^2.9.4`) + `sqlite3_flutter_libs` | ACID on-device database (in-memory fallback on Web) |
+| **Data Export** | `csv` (`^6.0.0`) + `dart:convert` | Portable CSV & JSON ledger exports |
+| **IDs & Paths** | `uuid`, `path`, `path_provider` | Deterministic identifiers & platform storage paths |
+| **CI/CD** | GitHub Actions | Automated `dart analyze`, `flutter test`, GitHub Pages & APK releases |
+
+---
 
 ## Architecture
 
-- `lib/core/`: Deterministic DLT/spam filtering, money paise parser, deduplication, recurring detection, debt simplification, and smart rules engine.
-- `lib/parsers/`: 17 Indian bank/wallet parsers and generic transaction extractor.
-- `lib/app/engine/`: Unified 7-stage `UnifiedTransactionEngine`.
-- `lib/app/data/`: SQLite (`sqlite3`) on native platforms and in-memory repository fallback on Web.
-- `lib/app/screens/` & `lib/app/widgets/`: Pulse, Ledger, Insights, Split & Settle, Settings, Onboarding, and interactive sheets.
+```text
+kharcha-lens/
+├── lib/
+│   ├── core/                    # Pure Dart domain engine (zero UI dependencies)
+│   │   ├── dlt.dart             # Indian DLT header & promotional sender gate
+│   │   ├── filter.dart          # OTP, spam & failed-transaction filters
+│   │   ├── non_transaction.dart # AutoPay pre-debit & mandate extractor
+│   │   ├── parser.dart          # Generic extractor & normalization helpers
+│   │   ├── money.dart           # Integer-paise parser & en-IN formatter
+│   │   ├── dedupe.dart          # Triple-signal SMS + UPI deduplication
+│   │   ├── rules.dart           # Exact / StartsWith / Contains smart rules
+│   │   ├── categorize.dart      # Deterministic merchant categorization
+│   │   ├── recurring.dart       # Subscription & cadence detection
+│   │   └── split.dart           # splitBillPaisa & simplifyDebts algorithms
+│   ├── parsers/                 # 17+ Indian bank & wallet parsers
+│   └── app/
+│       ├── engine/              # 7-stage UnifiedTransactionEngine
+│       ├── data/                # SQLite DB & repository abstractions (Native + Web)
+│       ├── providers/           # Riverpod state providers
+│       ├── screens/             # Pulse (Home), Ledger, Insights, Split & Settle, Settings, Onboarding
+│       ├── services/            # Export, seed & platform integration services
+│       ├── theme/               # Light & true OLED Dark design tokens
+│       └── widgets/             # Sparklines, transaction sheets & reusable components
+├── test/                        # 80+ unit, parser, engine & widget tests
+├── docs/                        # Product specs, architecture docs & privacy policy
+└── .github/workflows/           # CI, GitHub Pages deploy & APK release workflows
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Flutter SDK**: `3.35.7` (stable channel)
+- **Dart SDK**: `^3.9.2`
+
+### Run Locally
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/priyaranjan122002/kharcha-lens.git
+cd kharcha-lens
+
+# 2. Install dependencies
+flutter pub get
+
+# 3. Run static analysis & test suite
+dart analyze lib/ test/
+flutter test
+
+# 4. Launch the app
+flutter run
+```
+
+### Build Targets
+
+```bash
+# Web release build (served at /kharcha-lens/ on GitHub Pages)
+flutter build web --release --base-href "/kharcha-lens/"
+
+# Android split-per-ABI release APKs
+flutter build apk --release --split-per-abi
+```
+
+---
+
+## Live Demo & Downloads
+
+- **Live Web App**: [https://priyaranjan122002.github.io/kharcha-lens/](https://priyaranjan122002.github.io/kharcha-lens/)
+- **Latest Android APK (`arm64-v8a`)**: [https://github.com/priyaranjan122002/kharcha-lens/releases/latest](https://github.com/priyaranjan122002/kharcha-lens/releases/latest)
+
+---
+
+## Privacy & Security
+
+- Read our [Privacy Policy](docs/PRIVACY_POLICY.md) to learn how KharchaLens keeps 100% of your data on-device.
+- Read our [Security Policy](SECURITY.md) for responsible vulnerability reporting.

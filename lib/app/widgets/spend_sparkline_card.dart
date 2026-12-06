@@ -149,12 +149,26 @@ class _SpendSparklineCardState extends State<SpendSparklineCard> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Flexible(
-                child: RupeeAmountText(
-                  paise: displayPaise,
-                  masked: _effectiveMasked,
-                  style: KharchaTypography.displayHero,
-                  textAlign: TextAlign.start,
-                ),
+                child: (activePoint == null && !_effectiveMasked)
+                    ? TweenAnimationBuilder<int>(
+                        tween: IntTween(begin: displayPaise, end: displayPaise),
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, animatedPaise, _) {
+                          return RupeeAmountText(
+                            paise: animatedPaise,
+                            masked: false,
+                            style: KharchaTypography.displayHero,
+                            textAlign: TextAlign.start,
+                          );
+                        },
+                      )
+                    : RupeeAmountText(
+                        paise: displayPaise,
+                        masked: _effectiveMasked,
+                        style: KharchaTypography.displayHero,
+                        textAlign: TextAlign.start,
+                      ),
               ),
               if (widget.deltaPercent != null &&
                   activePoint == null &&

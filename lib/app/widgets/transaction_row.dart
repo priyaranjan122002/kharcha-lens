@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kharcha_lens/app/theme/category_palette.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
+import 'package:kharcha_lens/app/theme/merchant_badges.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 
 /// Apple-grade 3-zone transaction row (`64dp+` height).
@@ -77,8 +78,11 @@ class TransactionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final badge = MerchantBadges.resolve(merchant);
     final categoryMeta = CategoryPalette.of(category);
-    final categoryColor = categoryMeta.color(context);
+    final leadingColor =
+        badge != null ? badge.color(context) : categoryMeta.color(context);
+    final leadingIcon = badge != null ? badge.icon : categoryMeta.icon;
 
     final formattedRail = (paymentRail != null && paymentRail!.trim().isNotEmpty)
         ? _formatPaymentRail(paymentRail!)
@@ -105,20 +109,20 @@ class TransactionRow extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    // Zone 1: 40x40 12dp squircle with 14% category tint
+                    // Zone 1: 40x40 12dp squircle with 14% merchant/category tint
                     Container(
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: categoryColor.withValues(alpha: 0.14),
+                        color: leadingColor.withValues(alpha: 0.14),
                         borderRadius:
                             BorderRadius.circular(KharchaRadius.squircle),
                       ),
                       alignment: Alignment.center,
                       child: Icon(
-                        categoryMeta.icon,
+                        leadingIcon,
                         size: 20,
-                        color: categoryColor,
+                        color: leadingColor,
                       ),
                     ),
                     const SizedBox(width: KharchaSpacing.s12),

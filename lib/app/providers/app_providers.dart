@@ -5,7 +5,10 @@ import '../../core/recurring.dart';
 import '../data/db/db_bootstrap.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../engine/unified_engine.dart';
+import '../services/app_lock_service.dart';
 import '../services/ingestion_service.dart';
+import '../services/native_capture_bridge.dart';
+import '../services/p2p_contact_resolver.dart';
 
 /// Provides the opened native database instance (used in tests).
 ///
@@ -26,9 +29,21 @@ final repositoryProvider = Provider<TransactionRepository>((ref) {
   return repo;
 });
 
+/// Provides the [P2pContactResolver] for phone-number UPI VPA resolution.
+final p2pContactResolverProvider = Provider<P2pContactResolver>((ref) {
+  return P2pContactResolver();
+});
+
+/// Provides the [NativeCaptureBridge] for Android SMS/notification capture.
+final nativeCaptureBridgeProvider = Provider<NativeCaptureBridge>((ref) {
+  return NativeCaptureBridge();
+});
+
 /// Provides the singleton [UnifiedTransactionEngine].
 final engineProvider = Provider<UnifiedTransactionEngine>((ref) {
-  return UnifiedTransactionEngine();
+  return UnifiedTransactionEngine(
+    contactResolver: ref.watch(p2pContactResolverProvider),
+  );
 });
 
 /// Provides the [IngestionService] coordinating parsing and persistence.
@@ -36,6 +51,7 @@ final ingestionServiceProvider = Provider<IngestionService>((ref) {
   return IngestionService(
     ref.watch(engineProvider),
     ref.watch(repositoryProvider),
+    contactResolver: ref.watch(p2pContactResolverProvider),
   );
 });
 
@@ -171,6 +187,67 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
+);
+
+/// Provides the offline [AppLockService] for biometric / PIN app lock.
+final appLockServiceProvider = Provider<AppLockService>((ref) {
+  return AppLockService(ref.watch(repositoryProvider));
+});
+
+/// Controls whether KharchaLens requires Biometric / PIN unlock on launch.
+class AppLockEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    try {
+      return ref.read(appLockServiceProvider).isAppLockEnabled();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void setEnabled(bool enabled) {
+    state = enabled;
+    try {
+      ref.read(appLockServiceProvider).setAppLockEnabled(enabled);
+    } catch (_) {}
+  }
+
+  void toggle() => setEnabled(!state);
+}
+
+final appLockEnabledProvider =
+    NotifierProvider<AppLockEnabledNotifier, bool>(
+  AppLockEnabledNotifier.new,
+);
+
+/// Controls the stored offline 4-digit app lock PIN (`null` if unset).
+class AppPinNotifier extends Notifier<String?> {
+  @override
+  String? build() {
+    try {
+      return ref.read(appLockServiceProvider).getPin();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void setPin(String pin) {
+    ref.read(appLockServiceProvider).setPin(pin);
+    state = pin;
+  }
+
+  void clearPin() {
+    try {
+      ref.read(appLockServiceProvider).clearPin();
+    } catch (_) {}
+    state = null;
+  }
+
+  bool verify(String input) => state != null && state == input;
+}
+
+final appPinProvider = NotifierProvider<AppPinNotifier, String?>(
+  AppPinNotifier.new,
 );
 
 /// Emits an incrementing tick whenever [TransactionRepository.onChanged] fires.

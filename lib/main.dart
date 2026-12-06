@@ -6,6 +6,7 @@ import 'app/data/db/db_bootstrap.dart';
 import 'app/providers/app_providers.dart';
 import 'app/screens/onboarding_screen.dart';
 import 'app/theme/kharchalens_theme.dart';
+import 'app/widgets/app_lock_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,7 +45,9 @@ class KharchaLensApp extends ConsumerWidget {
       theme: KharchaTheme.light(),
       darkTheme: KharchaTheme.dark(),
       home: onboardingCompleted
-          ? (homeBuilder?.call(context) ?? const AppShell())
+          ? AppLockGate(
+              child: homeBuilder?.call(context) ?? const AppShell(),
+            )
           : (onboardingBuilder?.call(context) ?? const OnboardingScreen()),
     );
   }
