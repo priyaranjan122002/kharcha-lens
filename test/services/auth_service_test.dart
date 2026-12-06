@@ -354,6 +354,95 @@ void main() {
         throwsA(isA<AuthException>()),
       );
     });
+
+    test(
+        'signInOrRegisterWithEmail auto-creates account on first-time email with fallback displayName',
+        () async {
+      final created = await authService.signInOrRegisterWithEmail(
+        email: 'ananya.sharma@example.com',
+        password: 'password123',
+      );
+
+      expect(created.email, equals('ananya.sharma@example.com'));
+      expect(created.displayName, equals('Ananya Sharma'));
+      expect(created.providerType, equals(AuthProviderType.email));
+      expect(created.gender, equals(UserGender.other));
+
+      final current = await authService.currentUser();
+      expect(current?.uid, equals(created.uid));
+
+      // Password should be stored as salted SHA-256 hash.
+      final raw = repo.getSetting(LocalAuthService.registeredUsersSettingKey)!;
+      expect(raw, isNot(contains('password123')));
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final entry =
+          decoded['ananya.sharma@example.com'] as Map<String, dynamic>;
+      expect((entry['passwordHash'] as String), contains(':'));
+    });
+
+    test(
+        'signInOrRegisterWithEmail signs into existing account on matching password',
+        () async {
+      final first = await authService.signInOrRegisterWithEmail(
+        email: 'rohan_verma@example.com',
+        password: 'secret123',
+        displayName: 'Rohan V',
+        gender: UserGender.male,
+      );
+      await authService.signOut();
+      expect(await authService.currentUser(), isNull);
+
+      final second = await authService.signInOrRegisterWithEmail(
+        email: '  Rohan_Verma@Example.com ',
+        password: 'secret123',
+      );
+      expect(second.uid, equals(first.uid));
+      expect(second.displayName, equals('Rohan V'));
+      expect(second.gender, equals(UserGender.male));
+      expect((await authService.currentUser())?.uid, equals(first.uid));
+    });
+
+    test('signInOrRegisterWithEmail throws AuthException on wrong password',
+        () async {
+      await authService.signInOrRegisterWithEmail(
+        email: 'kavya@example.com',
+        password: 'correctPassword',
+      );
+      await authService.signOut();
+
+      await expectLater(
+        authService.signInOrRegisterWithEmail(
+          email: 'kavya@example.com',
+          password: 'wrongPassword',
+        ),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            equals('Incorrect password. Please try again.'),
+          ),
+        ),
+      );
+    });
+
+    test('signInOrRegisterWithEmail validates email format and password length',
+        () async {
+      await expectLater(
+        authService.signInOrRegisterWithEmail(
+          email: 'invalid-email',
+          password: 'password123',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+
+      await expectLater(
+        authService.signInOrRegisterWithEmail(
+          email: 'valid@example.com',
+          password: '12345',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+    });
   });
 
   group('authUserProvider', () {
@@ -433,6 +522,27 @@ void main() {
         container2.read(authUserProvider)?.gender,
         equals(UserGender.female),
       );
+    });
+
+    test('signInOrRegisterWithEmail updates authUserProvider state', () async {
+      final container = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(authUserProvider.notifier);
+      await notifier.signInOrRegisterWithEmail(
+        email: 'neha.patel@example.com',
+        password: 'password123',
+        gender: UserGender.female,
+      );
+
+      final user = container.read(authUserProvider);
+      expect(user, isNotNull);
+      expect(user!.email, equals('neha.patel@example.com'));
+      expect(user.displayName, equals('Neha Patel'));
+      expect(user.gender, equals(UserGender.female));
+      expect(user.providerType, equals(AuthProviderType.email));
     });
   });
 }

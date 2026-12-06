@@ -138,6 +138,13 @@ abstract class AuthService {
     required UserGender gender,
   });
 
+  Future<AuthUser> signInOrRegisterWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+    UserGender gender = UserGender.other,
+  });
+
   Future<AuthUser> continueAsGuest({UserGender gender = UserGender.other});
 
   Future<AuthUser> updateProfile(AuthUser updated);
@@ -220,23 +227,13 @@ class LocalAuthService implements AuthService {
       );
     }
 
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final user = AuthUser(
-      uid: 'email_${DateTime.now().microsecondsSinceEpoch}',
+    return _registerAndSignIn(
+      registered: registered,
+      normalizedEmail: normalizedEmail,
       displayName: trimmedName,
-      email: normalizedEmail,
+      password: password,
       gender: gender,
-      providerType: AuthProviderType.email,
-      createdAtMs: nowMs,
     );
-
-    registered[normalizedEmail] = {
-      'passwordHash': hashSecretWithSalt(password),
-      'user': user.toJson(),
-    };
-    _writeRegisteredUsers(registered);
-    _persistCurrentUser(user);
-    return user;
   }
 
   @override
@@ -253,6 +250,71 @@ class LocalAuthService implements AuthService {
       throw const AuthException('No account found for this email.');
     }
 
+    return _authenticateEntry(normalizedEmail, registered, entry, password);
+  }
+
+  @override
+  Future<AuthUser> signInOrRegisterWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+    UserGender gender = UserGender.other,
+  }) async {
+    final normalizedEmail = _validateAndNormalizeEmail(email);
+    _validatePassword(password);
+
+    final registered = _readRegisteredUsers();
+    final entry = registered[normalizedEmail];
+    if (entry != null) {
+      return _authenticateEntry(normalizedEmail, registered, entry, password);
+    }
+
+    final trimmedName = displayName?.trim() ?? '';
+    final effectiveName = trimmedName.isNotEmpty
+        ? trimmedName
+        : _deriveDisplayNameFromEmail(normalizedEmail);
+
+    return _registerAndSignIn(
+      registered: registered,
+      normalizedEmail: normalizedEmail,
+      displayName: effectiveName,
+      password: password,
+      gender: gender,
+    );
+  }
+
+  AuthUser _registerAndSignIn({
+    required Map<String, Map<String, dynamic>> registered,
+    required String normalizedEmail,
+    required String displayName,
+    required String password,
+    required UserGender gender,
+  }) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final user = AuthUser(
+      uid: 'email_${DateTime.now().microsecondsSinceEpoch}',
+      displayName: displayName,
+      email: normalizedEmail,
+      gender: gender,
+      providerType: AuthProviderType.email,
+      createdAtMs: nowMs,
+    );
+
+    registered[normalizedEmail] = {
+      'passwordHash': hashSecretWithSalt(password),
+      'user': user.toJson(),
+    };
+    _writeRegisteredUsers(registered);
+    _persistCurrentUser(user);
+    return user;
+  }
+
+  AuthUser _authenticateEntry(
+    String normalizedEmail,
+    Map<String, Map<String, dynamic>> registered,
+    Map<String, dynamic> entry,
+    String password,
+  ) {
     final storedHash = entry['passwordHash'] as String?;
     final legacyPassword = entry['password'] as String?;
     bool passwordValid = false;
@@ -283,6 +345,16 @@ class LocalAuthService implements AuthService {
     final user = AuthUser.fromJson(userMap);
     _persistCurrentUser(user);
     return user;
+  }
+
+  String _deriveDisplayNameFromEmail(String normalizedEmail) {
+    final localPart = normalizedEmail.split('@').first;
+    final words = localPart
+        .split(RegExp(r'[._\-+]+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .toList();
+    return words.isEmpty ? 'KharchaLens User' : words.join(' ');
   }
 
   @override

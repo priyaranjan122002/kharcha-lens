@@ -288,6 +288,21 @@ class AuthUserNotifier extends Notifier<AuthUser?> {
     return user;
   }
 
+  Future<void> signInOrRegisterWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+    UserGender gender = UserGender.other,
+  }) async {
+    final user = await ref.read(authServiceProvider).signInOrRegisterWithEmail(
+          email: email,
+          password: password,
+          displayName: displayName,
+          gender: gender,
+        );
+    state = user;
+  }
+
   Future<AuthUser> continueAsGuest({
     UserGender gender = UserGender.other,
   }) async {

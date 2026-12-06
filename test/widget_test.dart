@@ -358,23 +358,16 @@ void main() {
     );
 
     testWidgets(
-      '7. Login Sign-Up with Gender avatar -> Profile tab -> ProfileDetailsSheet & Sign Out',
+      '7. Unified Sign-In with Female avatar -> Profile tab -> Sign Out -> Sign back in',
       (WidgetTester tester) async {
         await pumpApp(tester);
 
         expect(find.byType(LoginScreen), findsOneWidget);
 
-        // Switch to Create Account, pick Female gender, and sign up.
-        await tester.tap(find.text('Create Account'));
-        await tester.pumpAndSettle();
-
-        await tester.enterText(
-          find.widgetWithText(TextField, 'Full Name'),
-          'Ananya Sharma',
-        );
+        // Unified Sign-In: auto-creates account on first sign-in with Female avatar.
         await tester.enterText(
           find.widgetWithText(TextField, 'Email'),
-          'ananya@kharchalens.in',
+          'ananya.sharma@kharchalens.in',
         );
         await tester.enterText(
           find.widgetWithText(TextField, 'Password'),
@@ -383,7 +376,7 @@ void main() {
         await tester.tap(find.text('Female'));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
 
         // Lands on AppShell; switch to Profile tab.
@@ -393,7 +386,7 @@ void main() {
 
         expect(find.byType(ProfileScreen), findsOneWidget);
         expect(find.text('Ananya Sharma'), findsWidgets);
-        expect(find.text('ananya@kharchalens.in'), findsOneWidget);
+        expect(find.text('ananya.sharma@kharchalens.in'), findsOneWidget);
         expect(find.byType(UserAvatarBadge), findsWidgets);
 
         // Tap Edit Profile -> opens ProfileDetailsSheet.
@@ -405,6 +398,20 @@ void main() {
         await tester.tap(find.text('Sign Out').last);
         await tester.pumpAndSettle();
         expect(find.byType(LoginScreen), findsOneWidget);
+
+        // Sign back in with the same email and password -> returns to AppShell.
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Email'),
+          'ananya.sharma@kharchalens.in',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Password'),
+          'secret123',
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppShell), findsOneWidget);
       },
     );
   });

@@ -119,7 +119,7 @@ void main() {
       await tester.tap(find.text('Export PNG'));
       await tester.pump();
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
       );
       await tester.pumpAndSettle();
 

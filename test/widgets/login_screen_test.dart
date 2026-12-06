@@ -6,7 +6,6 @@ import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/screens/login_screen.dart';
 import 'package:kharcha_lens/app/services/auth_service.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
-import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 
 void main() {
   Widget buildSubject(
@@ -35,7 +34,7 @@ void main() {
     });
 
     testWidgets(
-      'renders exact vertical hierarchy in Sign In mode (Light & Dark OLED)',
+      'renders unified Sign In hierarchy without mode toggle (Light & Dark OLED)',
       (WidgetTester tester) async {
         for (final theme in [KharchaTheme.light(), KharchaTheme.dark()]) {
           await tester.pumpWidget(buildSubject(db, theme: theme));
@@ -43,71 +42,133 @@ void main() {
 
           // 1. Top Brand Header
           expect(find.text('Kharcha App'), findsOneWidget);
-          expect(find.text('Welcome back, sign in to continue'), findsOneWidget);
+          expect(
+            find.text(
+              'Sign in with email — new accounts are created automatically',
+            ),
+            findsOneWidget,
+          );
 
-          // 2. Email & Password Form + Remember & Forgot Row
+          // 2. Email & Password Form + Avatar Pills + Remember & Forgot Row
           expect(find.widgetWithText(TextField, 'Email'), findsOneWidget);
           expect(find.widgetWithText(TextField, 'Password'), findsOneWidget);
+          expect(find.text('Avatar'), findsOneWidget);
+          expect(find.text('Male'), findsOneWidget);
+          expect(find.text('Female'), findsOneWidget);
+          expect(find.text('Other'), findsOneWidget);
           expect(find.byType(Checkbox), findsOneWidget);
           expect(find.text('Remember me'), findsOneWidget);
           expect(find.text('Forgot password?'), findsOneWidget);
 
-          // 3. Primary CTA
+          // 3. Single Primary CTA
           final signInCta = find.widgetWithText(FilledButton, 'Sign In');
           expect(signInCta, findsOneWidget);
 
-          // 4. Google & Sign Up Section below Primary CTA
+          // 4. Below the card: Google & Guest (no Create Account toggle)
           expect(find.text('or'), findsOneWidget);
           final googleCta = find.text('Continue with Google');
           expect(googleCta, findsOneWidget);
-          final createAccountToggle = find.text('Create Account');
-          expect(createAccountToggle, findsOneWidget);
+          expect(find.text("Don't have an account?"), findsNothing);
+          expect(find.text('Create Account'), findsNothing);
           final guestCta = find.text('Continue without an account');
           expect(guestCta, findsOneWidget);
+          expect(
+            find.text('100% offline • Zero cloud telemetry'),
+            findsOneWidget,
+          );
 
           // Verify vertical order:
-          // Header < Email < Password < Remember/Forgot < Sign In CTA < "or" < Google < Create Account < Guest
+          // Header < Email < Password < Avatar < Remember/Forgot < Sign In CTA < Google < Guest
           final headerY = tester.getCenter(find.text('Kharcha App')).dy;
           final emailY =
               tester.getCenter(find.widgetWithText(TextField, 'Email')).dy;
           final passwordY =
               tester.getCenter(find.widgetWithText(TextField, 'Password')).dy;
+          final avatarY = tester.getCenter(find.text('Avatar')).dy;
           final rememberY = tester.getCenter(find.text('Remember me')).dy;
           final signInY = tester.getCenter(signInCta).dy;
           final googleY = tester.getCenter(googleCta).dy;
-          final toggleY = tester.getCenter(createAccountToggle).dy;
           final guestY = tester.getCenter(guestCta).dy;
 
           expect(headerY, lessThan(emailY));
           expect(emailY, lessThan(passwordY));
-          expect(passwordY, lessThan(rememberY));
+          expect(passwordY, lessThan(avatarY));
+          expect(avatarY, lessThan(rememberY));
           expect(rememberY, lessThan(signInY));
           expect(signInY, lessThan(googleY));
-          expect(googleY, lessThan(toggleY));
-          expect(toggleY, lessThan(guestY));
+          expect(googleY, lessThan(guestY));
         }
       },
     );
 
     testWidgets(
-      'toggles to Create Account mode with UserAvatarBadge, Gender pills, and Full Name',
+      'auto-creates account on first Sign In with selected Female avatar and signs back in',
       (WidgetTester tester) async {
-        await tester.pumpWidget(buildSubject(db));
+        int authCount = 0;
+        await tester.pumpWidget(
+          buildSubject(db, onAuthenticated: () => authCount++),
+        );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Create Account'));
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Email'),
+          'ananya.sharma@kharchalens.in',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Password'),
+          'secret123',
+        );
+        await tester.tap(find.text('Female'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Create your account'), findsOneWidget);
-        expect(find.byType(UserAvatarBadge), findsOneWidget);
-        expect(find.text('Male'), findsOneWidget);
-        expect(find.text('Female'), findsOneWidget);
-        expect(find.text('Other'), findsOneWidget);
-        expect(find.widgetWithText(TextField, 'Full Name'), findsOneWidget);
-        expect(find.widgetWithText(FilledButton, 'Create Account'), findsOneWidget);
-        // Remember & Forgot row is hidden in Sign Up mode
-        expect(find.text('Remember me'), findsNothing);
-        expect(find.text('Forgot password?'), findsNothing);
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
+
+        expect(authCount, 1);
+
+        // Verify persisted user has Female gender and derived display name.
+        final container = ProviderContainer(
+          overrides: [databaseProvider.overrideWithValue(db)],
+        );
+        addTearDown(container.dispose);
+        final createdUser = container.read(authUserProvider);
+        expect(createdUser, isNotNull);
+        expect(createdUser!.email, 'ananya.sharma@kharchalens.in');
+        expect(createdUser.displayName, 'Ananya Sharma');
+        expect(createdUser.gender, UserGender.female);
+
+        // Sign out and attempt wrong password -> inline error banner.
+        await container.read(authUserProvider.notifier).signOut();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(
+          buildSubject(db, onAuthenticated: () => authCount++),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Email'),
+          'ananya.sharma@kharchalens.in',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Password'),
+          'wrongpass',
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Incorrect password. Please try again.'),
+          findsOneWidget,
+        );
+        expect(authCount, 1);
+
+        // Sign back in with the right password.
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Password'),
+          'secret123',
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
+        expect(authCount, 2);
       },
     );
 
@@ -122,29 +183,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Please enter a valid email address.'), findsOneWidget);
 
-        // Create an account first
-        await tester.ensureVisible(find.text('Create Account'));
-        await tester.tap(find.text('Create Account'));
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.widgetWithText(TextField, 'Full Name'),
-          'Rohan Das',
-        );
-        await tester.enterText(
-          find.widgetWithText(TextField, 'Email'),
-          'rohan@example.com',
-        );
-        await tester.enterText(
-          find.widgetWithText(TextField, 'Password'),
-          'secret123',
-        );
-        await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
-        await tester.pumpAndSettle();
-
-        // Re-pump LoginScreen in Sign In mode with Remember me checked & sign in
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpWidget(buildSubject(db));
-        await tester.pumpAndSettle();
+        // Unified Sign In with Remember me checked auto-creates & remembers email
         await tester.enterText(
           find.widgetWithText(TextField, 'Email'),
           'rohan@example.com',
