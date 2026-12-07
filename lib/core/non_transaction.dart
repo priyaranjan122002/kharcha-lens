@@ -1,5 +1,6 @@
 /// Spam rejection. Recharge/promo/OTP/request/failure texts return `true`
 /// before parsing.
+library;
 
 final RegExp _nonTransactionRe = RegExp(
   r'\b(?:'

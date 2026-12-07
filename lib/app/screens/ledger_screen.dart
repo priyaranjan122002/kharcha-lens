@@ -5,7 +5,9 @@ import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/theme/category_palette.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
+import 'package:kharcha_lens/app/theme/passbook.dart';
 import 'package:kharcha_lens/app/utils/currency_formatter.dart';
+import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 import 'package:kharcha_lens/app/widgets/transaction_detail_sheet.dart';
 import 'package:kharcha_lens/app/widgets/transaction_row.dart';
 
@@ -18,7 +20,7 @@ enum _LedgerFilter {
   card,
 }
 
-/// Full-featured searchable, filterable, sticky date-grouped Transactions Ledger.
+/// Full-featured searchable, filterable, flat passbook ledger.
 class LedgerScreen extends ConsumerStatefulWidget {
   final bool initialNeedsReviewOnly;
   final String? initialCategory;
@@ -52,6 +54,21 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     'OCT',
     'NOV',
     'DEC',
+  ];
+
+  static const List<String> _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   @override
@@ -182,44 +199,37 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }).toList();
   }
 
-  List<_DateGroup> _groupByDate(List<TransactionRecord> transactions) {
+  /// Flattens the filtered ledger into ruled lines: one date gutter label per
+  /// day, and a single `EARLIER` tear before anything that predates this month.
+  List<_LedgerLine> _buildLedgerLines(List<TransactionRecord> transactions) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
+    final seenDays = <String>{};
+    var tearPlaced = false;
+    final lines = <_LedgerLine>[];
 
-    final groups = <DateTime, List<TransactionRecord>>{};
     for (final tx in transactions) {
       final dt = DateTime.fromMillisecondsSinceEpoch(tx.timestampMs);
-      final dayKey = DateTime(dt.year, dt.month, dt.day);
-      groups.putIfAbsent(dayKey, () => <TransactionRecord>[]).add(tx);
-    }
+      final dayKey = '${dt.year}-${dt.month}-${dt.day}';
+      final firstOfDay = seenDays.add(dayKey);
 
-    final sortedKeys = groups.keys.toList()
-      ..sort((a, b) => b.compareTo(a));
-
-    return sortedKeys.map((day) {
-      final items = groups[day]!;
-      final spendPaise = items
-          .where((t) => !t.isIncome && t.ledgerType != 'transfer')
-          .fold<int>(0, (sum, t) => sum + t.amountPaise);
-
-      final String label;
-      if (day == today) {
-        label = 'TODAY';
-      } else if (day == yesterday) {
-        label = 'YESTERDAY';
-      } else {
-        final dd = day.day.toString().padLeft(2, '0');
-        final mmm = _monthAbbr[day.month - 1];
-        label = '$dd $mmm ${day.year}';
+      final isOlder =
+          dt.year < now.year || (dt.year == now.year && dt.month < now.month);
+      var tearBefore = false;
+      if (!tearPlaced && isOlder) {
+        tearBefore = true;
+        tearPlaced = true;
       }
 
-      return _DateGroup(
-        dateLabel: label,
-        spendPaise: spendPaise,
-        transactions: items,
+      lines.add(
+        _LedgerLine(
+          transaction: tx,
+          dateLabel:
+              firstOfDay ? '${dt.day}\n${_monthAbbr[dt.month - 1]}' : '',
+          tearBefore: tearBefore,
+        ),
       );
-    }).toList();
+    }
+    return lines;
   }
 
   Future<void> _openCategoryPicker() async {
@@ -239,7 +249,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               KharchaSpacing.s20,
-              KharchaSpacing.s12,
+              KharchaSpacing.s8,
               KharchaSpacing.s20,
               KharchaSpacing.s20,
             ),
@@ -247,24 +257,14 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.borderHairline,
-                      borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: KharchaSpacing.s16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Filter by Category',
-                      style: KharchaTypography.titleSection.copyWith(
+                      'Category',
+                      style: KharchaTypography.displaySerif.copyWith(
                         color: colors.textPrimary,
+                        fontSize: 26,
                       ),
                     ),
                     if (_selectedCategory != null)
@@ -272,9 +272,8 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                         onPressed: () => Navigator.of(sheetContext).pop(''),
                         child: Text(
                           'Reset',
-                          style: KharchaTypography.labelMeta.copyWith(
+                          style: KharchaTypography.labelCaps.copyWith(
                             color: colors.brandPrimary,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -290,11 +289,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                         final isSelected = _selectedCategory != null &&
                             CategoryPalette.of(_selectedCategory).name ==
                                 meta.name;
-                        final catColor = meta.color(sheetContext);
 
                         return InkWell(
                           borderRadius:
-                              BorderRadius.circular(KharchaRadius.pill),
+                              BorderRadius.circular(KharchaRadius.button),
                           onTap: () {
                             HapticFeedback.selectionClick();
                             Navigator.of(sheetContext).pop(
@@ -302,26 +300,32 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                             );
                           },
                           child: Container(
-                            height: 36,
+                            height: 48,
                             padding: const EdgeInsets.symmetric(
                               horizontal: KharchaSpacing.s12,
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? colors.brandTint
-                                  : colors.surfaceSubtle,
+                                  : Colors.transparent,
                               borderRadius:
-                                  BorderRadius.circular(KharchaRadius.pill),
+                                  BorderRadius.circular(KharchaRadius.button),
                               border: Border.all(
                                 color: isSelected
-                                    ? colors.borderFocus
+                                    ? colors.brandPrimary
                                     : colors.borderHairline,
                               ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(meta.icon, size: 16, color: catColor),
+                                Icon(
+                                  meta.icon,
+                                  size: 15,
+                                  color: isSelected
+                                      ? colors.brandPrimary
+                                      : colors.textTertiary,
+                                ),
                                 const SizedBox(width: KharchaSpacing.s8),
                                 Text(
                                   meta.name,
@@ -331,7 +335,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                         : colors.textPrimary,
                                     fontWeight: isSelected
                                         ? FontWeight.w600
-                                        : FontWeight.w500,
+                                        : FontWeight.w400,
                                   ),
                                 ),
                               ],
@@ -381,285 +385,249 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final colors = KharchaColors.of(context);
     final allTransactions = ref.watch(transactionsListProvider);
     final masked = ref.watch(privacyMaskProvider);
-    final filtered = _applyFilters(allTransactions);
-    final dateGroups = _groupByDate(filtered);
+    final period = ref.watch(selectedPeriodProvider);
+
+    final filtered = _applyFilters(allTransactions)
+      ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
+    final lines = _buildLedgerLines(filtered);
+    final totalPaise = filtered
+        .where((t) => !t.isIncome && t.ledgerType != 'transfer')
+        .fold<int>(0, (sum, t) => sum + t.amountPaise);
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Transactions'),
-        actions: [
-          if (_hasActiveFilters)
-            TextButton(
-              onPressed: _clearAllFilters,
-              child: Text(
-                'Clear',
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: colors.brandPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              tooltip: masked ? 'Show amounts' : 'Hide amounts',
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                ref.read(privacyMaskProvider.notifier).toggle();
-              },
-              icon: Icon(
-                masked
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-                color: colors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KharchaSpacing.s16,
-              KharchaSpacing.s8,
-              KharchaSpacing.s16,
-              KharchaSpacing.s12,
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _searchQuery = value),
-              style: KharchaTypography.bodyDefault.copyWith(
-                color: colors.textPrimary,
-              ),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search merchant, UPI ref, category, or amount',
-                hintStyle: KharchaTypography.bodyDefault.copyWith(
-                  color: colors.textTertiary,
-                ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: colors.textSecondary,
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: colors.textSecondary,
-                        ),
-                      )
-                    : null,
-                filled: true,
-                fillColor: colors.surfacePrimary,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s16,
-                  vertical: KharchaSpacing.s12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderHairline),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderHairline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
-                ),
-              ),
-            ),
-          ),
-
-          // Horizontal Filter Chips (36dp height)
-          SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: KharchaSpacing.s16,
-              ),
-              children: [
-                _FilterChip(
-                  label: 'All',
-                  selected: _activeFilter == _LedgerFilter.all &&
-                      _selectedCategory == null,
-                  onTap: () => _selectFilter(_LedgerFilter.all),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                _FilterChip(
-                  label: 'Debits',
-                  selected: _activeFilter == _LedgerFilter.debits,
-                  onTap: () => _selectFilter(_LedgerFilter.debits),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                _FilterChip(
-                  label: 'Credits',
-                  selected: _activeFilter == _LedgerFilter.credits,
-                  onTap: () => _selectFilter(_LedgerFilter.credits),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                _FilterChip(
-                  label: 'Needs Review',
-                  selected: _activeFilter == _LedgerFilter.needsReview,
-                  onTap: () => _selectFilter(_LedgerFilter.needsReview),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                _FilterChip(
-                  label: 'UPI',
-                  selected: _activeFilter == _LedgerFilter.upi,
-                  onTap: () => _selectFilter(_LedgerFilter.upi),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                _FilterChip(
-                  label: 'Card',
-                  selected: _activeFilter == _LedgerFilter.card,
-                  onTap: () => _selectFilter(_LedgerFilter.card),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                _FilterChip(
-                  label: _selectedCategory ?? 'Category',
-                  selected: _selectedCategory != null,
-                  trailingIcon: Icons.keyboard_arrow_down_rounded,
-                  onTap: _openCategoryPicker,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: KharchaSpacing.s12),
-
-          // Sticky Date-Grouped Transaction List or Empty State
-          Expanded(
-            child: dateGroups.isEmpty
-                ? _EmptyLedgerState(
-                    hasActiveFilters: _hasActiveFilters,
-                    onClearFilters: _clearAllFilters,
-                  )
-                : CustomScrollView(
-                    slivers: [
-                      for (final group in dateGroups)
-                        SliverMainAxisGroup(
-                          slivers: [
-                            SliverPersistentHeader(
-                              pinned: true,
-                              delegate: _StickyDateHeaderDelegate(
-                                label: group.dateLabel,
-                                formattedSpend: formatRupees(
-                                  group.spendPaise,
-                                  masked: masked,
-                                ),
-                                colors: colors,
-                              ),
-                            ),
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(
-                                KharchaSpacing.s16,
-                                KharchaSpacing.s4,
-                                KharchaSpacing.s16,
-                                KharchaSpacing.s16,
-                              ),
-                              sliver: SliverList.builder(
-                                itemCount: group.transactions.length,
-                                itemBuilder: (context, index) {
-                                  final tx = group.transactions[index];
-                                  final isFirst = index == 0;
-                                  final isLast =
-                                      index == group.transactions.length - 1;
-
-                                  return Container(
-                                    decoration: BoxDecoration(
-                                      color: colors.surfacePrimary,
-                                      borderRadius: BorderRadius.vertical(
-                                        top: isFirst
-                                            ? const Radius.circular(
-                                                KharchaRadius.groupedList,
-                                              )
-                                            : Radius.zero,
-                                        bottom: isLast
-                                            ? const Radius.circular(
-                                                KharchaRadius.groupedList,
-                                              )
-                                            : Radius.zero,
-                                      ),
-                                      border: Border(
-                                        left: BorderSide(
-                                          color: colors.borderHairline,
-                                        ),
-                                        right: BorderSide(
-                                          color: colors.borderHairline,
-                                        ),
-                                        top: isFirst
-                                            ? BorderSide(
-                                                color: colors.borderHairline,
-                                              )
-                                            : BorderSide.none,
-                                        bottom: isLast
-                                            ? BorderSide(
-                                                color: colors.borderHairline,
-                                              )
-                                            : BorderSide.none,
-                                      ),
-                                    ),
-                                    clipBehavior: (isFirst || isLast)
-                                        ? Clip.antiAlias
-                                        : Clip.none,
-                                    child: Dismissible(
-                                      key: ValueKey(tx.id),
-                                      direction: DismissDirection.endToStart,
-                                      background: Container(
-                                        color: colors.semanticDebitAlert,
-                                        alignment: Alignment.centerRight,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: KharchaSpacing.s20,
-                                        ),
-                                        child: Icon(
-                                          Icons.delete_outline_rounded,
-                                          color: colors.brandOnPrimary,
-                                        ),
-                                      ),
-                                      onDismissed: (_) => _handleDelete(tx),
-                                      child: TransactionRow(
-                                        merchant: tx.merchant,
-                                        category: tx.category,
-                                        paymentRail: _buildPaymentRail(tx),
-                                        amountPaise: tx.amountPaise,
-                                        isIncome: tx.isIncome,
-                                        needsReview: tx.needsReview,
-                                        masked: masked,
-                                        showDivider: !isLast,
-                                        onTap: () =>
-                                            TransactionDetailSheet.show(
-                                          context,
-                                          tx,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      const SliverToBoxAdapter(
-                        child: SizedBox(height: KharchaSpacing.s24),
-                      ),
-                    ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            PassbookHeader(
+              eyebrow: 'LEDGER · ${period.year}',
+              title: _monthNames[period.month - 1],
+              trailing: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'TOTAL OUT',
+                    style: KharchaTypography.labelCaps
+                        .copyWith(color: colors.textTertiary),
                   ),
+                  const SizedBox(height: 2),
+                  RupeeAmountText(
+                    paise: totalPaise,
+                    masked: masked,
+                    style: KharchaTypography.moneyLarge.copyWith(
+                      color: colors.textPrimary,
+                      fontSize: 20,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KharchaSpacing.s16,
+                KharchaSpacing.s4,
+                KharchaSpacing.s8,
+                KharchaSpacing.s8,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: _buildSearchField(colors)),
+                  const SizedBox(width: KharchaSpacing.s4),
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: IconButton(
+                      tooltip: masked ? 'Show amounts' : 'Hide amounts',
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        ref.read(privacyMaskProvider.notifier).toggle();
+                      },
+                      icon: Icon(
+                        masked
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 20,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 48,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s16,
+                ),
+                children: [
+                  _lane(
+                    label: 'All',
+                    color: colors.brandPrimary,
+                    selected: _activeFilter == _LedgerFilter.all &&
+                        _selectedCategory == null,
+                    onTap: () => _selectFilter(_LedgerFilter.all),
+                  ),
+                  _lane(
+                    label: 'Debits',
+                    color: colors.semanticDebitAlert,
+                    selected: _activeFilter == _LedgerFilter.debits,
+                    onTap: () => _selectFilter(_LedgerFilter.debits),
+                  ),
+                  _lane(
+                    label: 'Credits',
+                    color: colors.semanticCredit,
+                    selected: _activeFilter == _LedgerFilter.credits,
+                    onTap: () => _selectFilter(_LedgerFilter.credits),
+                  ),
+                  _lane(
+                    label: 'Needs you',
+                    color: colors.semanticWarning,
+                    selected: _activeFilter == _LedgerFilter.needsReview,
+                    onTap: () => _selectFilter(_LedgerFilter.needsReview),
+                  ),
+                  _lane(
+                    label: 'UPI',
+                    color: colors.brandPrimary,
+                    selected: _activeFilter == _LedgerFilter.upi,
+                    onTap: () => _selectFilter(_LedgerFilter.upi),
+                  ),
+                  _lane(
+                    label: 'Card',
+                    color: colors.textTertiary,
+                    selected: _activeFilter == _LedgerFilter.card,
+                    onTap: () => _selectFilter(_LedgerFilter.card),
+                  ),
+                  _lane(
+                    label: _selectedCategory ?? 'Category',
+                    color: colors.accentMargin,
+                    selected: _selectedCategory != null,
+                    onTap: _openCategoryPicker,
+                  ),
+                  if (_hasActiveFilters) ...[
+                    const SizedBox(width: KharchaSpacing.s4),
+                    SizedBox(
+                      height: 48,
+                      child: TextButton(
+                        onPressed: _clearAllFilters,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KharchaSpacing.s8,
+                          ),
+                        ),
+                        child: Text(
+                          'CLEAR',
+                          style: KharchaTypography.labelCaps
+                              .copyWith(color: colors.brandPrimary),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: lines.isEmpty
+                  ? _EmptyLedgerState(
+                      hasActiveFilters: _hasActiveFilters,
+                      onClearFilters: _clearAllFilters,
+                    )
+                  : CustomScrollView(
+                      slivers: [
+                        SliverList.builder(
+                          itemCount: lines.length,
+                          itemBuilder: (context, index) {
+                            final line = lines[index];
+                            return _LedgerSliverLine(
+                              line: line,
+                              masked: masked,
+                              paymentRail: _buildPaymentRail(line.transaction),
+                              onDismissed: () => _handleDelete(line.transaction),
+                              onTap: () => TransactionDetailSheet.show(
+                                context,
+                                line.transaction,
+                              ),
+                            );
+                          },
+                        ),
+                        const SliverToBoxAdapter(
+                          child: SizedBox(height: KharchaSpacing.s24),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField(KharchaColors colors) {
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
+        border: Border.all(color: colors.borderHairline, width: 1),
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value),
+        style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          isDense: true,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          hintText: 'Search merchant, ref, or amount',
+          hintStyle: KharchaTypography.bodyDefault.copyWith(
+            color: colors.textTertiary,
           ),
-        ],
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 18,
+            color: colors.textTertiary,
+          ),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: colors.textSecondary,
+                  ),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _lane({
+    required String label,
+    required Color color,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: KharchaSpacing.s8),
+      child: Center(
+        child: LaneChip(
+          label: label,
+          color: color,
+          filled: selected,
+          onTap: onTap,
+        ),
       ),
     );
   }
@@ -679,129 +647,81 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   }
 }
 
-class _DateGroup {
-  final String dateLabel;
-  final int spendPaise;
-  final List<TransactionRecord> transactions;
+class _LedgerLine {
+  final TransactionRecord transaction;
+  final String? dateLabel;
+  final bool tearBefore;
 
-  const _DateGroup({
+  const _LedgerLine({
+    required this.transaction,
     required this.dateLabel,
-    required this.spendPaise,
-    required this.transactions,
+    required this.tearBefore,
   });
 }
 
-class _StickyDateHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final String label;
-  final String formattedSpend;
-  final KharchaColors colors;
-
-  const _StickyDateHeaderDelegate({
-    required this.label,
-    required this.formattedSpend,
-    required this.colors,
-  });
-
-  @override
-  double get minExtent => 40;
-
-  @override
-  double get maxExtent => 40;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return SizedBox.expand(
-      child: ColoredBox(
-        color: colors.bgCanvas,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KharchaSpacing.s20,
-            KharchaSpacing.s8,
-            KharchaSpacing.s20,
-            KharchaSpacing.s8,
-          ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '$label • $formattedSpend',
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textSecondary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _StickyDateHeaderDelegate oldDelegate) {
-    return label != oldDelegate.label ||
-        formattedSpend != oldDelegate.formattedSpend ||
-        colors != oldDelegate.colors;
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final IconData? trailingIcon;
+class _LedgerSliverLine extends StatelessWidget {
+  final _LedgerLine line;
+  final bool masked;
+  final String paymentRail;
   final VoidCallback onTap;
+  final VoidCallback onDismissed;
 
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    this.trailingIcon,
+  const _LedgerSliverLine({
+    required this.line,
+    required this.masked,
+    required this.paymentRail,
     required this.onTap,
+    required this.onDismissed,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final tx = line.transaction;
 
-    return Material(
-      color: selected ? colors.brandTint : colors.surfacePrimary,
-      borderRadius: BorderRadius.circular(KharchaRadius.pill),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(KharchaRadius.pill),
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KharchaRadius.pill),
-            border: Border.all(
-              color: selected ? colors.borderFocus : colors.borderHairline,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (line.tearBefore)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s16,
+            ),
+            child: const PassbookTear(label: 'EARLIER'),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s16),
+          child: Dismissible(
+            key: ValueKey(tx.id),
+            direction: DismissDirection.endToStart,
+            background: Container(
+              color: colors.semanticDebitAlert,
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s20,
+              ),
+              child: Icon(
+                Icons.delete_outline_rounded,
+                color: colors.brandOnPrimary,
+                size: 20,
+              ),
+            ),
+            onDismissed: (_) => onDismissed(),
+            child: TransactionRow(
+              merchant: tx.merchant,
+              category: tx.category,
+              paymentRail: paymentRail,
+              amountPaise: tx.amountPaise,
+              isIncome: tx.isIncome,
+              needsReview: tx.needsReview,
+              masked: masked,
+              dateLabel: line.dateLabel,
+              onTap: onTap,
             ),
           ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: selected ? colors.brandPrimary : colors.textPrimary,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                ),
-              ),
-              if (trailingIcon != null) ...[
-                const SizedBox(width: KharchaSpacing.s4),
-                Icon(
-                  trailingIcon,
-                  size: 16,
-                  color: selected ? colors.brandPrimary : colors.textSecondary,
-                ),
-              ],
-            ],
-          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -825,56 +745,34 @@ class _EmptyLedgerState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(KharchaRadius.groupedList),
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.receipt_long_rounded,
-                size: 28,
-                color: colors.textTertiary,
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
             Text(
-              hasActiveFilters
-                  ? 'No matching transactions'
-                  : 'No transactions yet',
-              style: KharchaTypography.titleCard.copyWith(
-                color: colors.textPrimary,
-              ),
+              hasActiveFilters ? 'No line matches.' : 'This page is blank.',
               textAlign: TextAlign.center,
+              style: KharchaTypography.displaySerif.copyWith(
+                color: colors.textPrimary,
+                fontSize: 28,
+              ),
             ),
             const SizedBox(height: KharchaSpacing.s8),
             Text(
               hasActiveFilters
-                  ? 'Try adjusting your search or active filters.'
-                  : 'Transactions for this period will appear here.',
-              style: KharchaTypography.bodyDefault.copyWith(
-                color: colors.textSecondary,
-              ),
+                  ? 'LOOSEN A FILTER OR SEARCH AGAIN'
+                  : 'ENTRIES APPEAR HERE AS YOU SPEND',
               textAlign: TextAlign.center,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+              ),
             ),
             if (hasActiveFilters) ...[
-              const SizedBox(height: KharchaSpacing.s20),
-              OutlinedButton(
+              const SizedBox(height: KharchaSpacing.s16),
+              TextButton(
                 onPressed: onClearFilters,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.brandPrimary,
-                  side: BorderSide(color: colors.borderFocus),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KharchaSpacing.s20,
-                    vertical: KharchaSpacing.s12,
+                child: Text(
+                  'CLEAR FILTERS',
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.brandPrimary,
                   ),
                 ),
-                child: const Text('Clear Filters'),
               ),
             ],
           ],

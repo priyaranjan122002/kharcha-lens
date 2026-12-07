@@ -7,6 +7,7 @@
 /// - `-G`: Government / informational
 /// - `-S`: Service (implicit/explicit — may contain bank alerts)
 /// - `-T`: Transactional
+library;
 
 /// Returns `true` if [sender] is a TRAI DLT promotional (`-P`) header that
 /// should be dropped at Layer 0 before running heavy regexes.

@@ -10,7 +10,6 @@ import 'screens/profile_screen.dart';
 import 'screens/split_settle_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/kharchalens_theme.dart';
-import 'widgets/kharcha_glass_container.dart';
 import 'widgets/user_avatar_badge.dart';
 
 /// Pre-applied filter payload when jumping directly to the Ledger tab
@@ -238,12 +237,17 @@ class _KharchaBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return KharchaGlassContainer(
-      borderRadius: BorderRadius.zero,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        border: Border(
+          top: BorderSide(color: colors.borderHairline, width: 0.75),
+        ),
+      ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 60,
+          height: 62,
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
@@ -321,19 +325,28 @@ class _NavTabButton extends StatelessWidget {
       label: label,
       child: InkWell(
         onTap: onTap,
-        highlightColor: colors.textPrimary.withValues(alpha: 0.04),
-        splashColor: Colors.transparent,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            AnimatedContainer(
+              duration: KharchaMotion.micro,
+              curve: KharchaMotion.out,
+              width: selected ? 22 : 0,
+              height: 2,
+              decoration: BoxDecoration(
+                color: colors.accentMargin,
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+            const SizedBox(height: 7),
             icon,
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Text(
               label,
               style: KharchaTypography.labelCaps.copyWith(
                 color: color,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                letterSpacing: 0.1,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                letterSpacing: 0.2,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

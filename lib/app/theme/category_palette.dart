@@ -26,57 +26,57 @@ class CategoryMeta {
 abstract final class CategoryPalette {
   static const CategoryMeta foodAndDining = CategoryMeta(
     name: 'Food & Dining',
-    lightColor: Color(0xFFB85928),
-    darkColor: Color(0xFFE89262),
+    lightColor: Color(0xFFA9502F),
+    darkColor: Color(0xFFE08A63),
     icon: Icons.restaurant_rounded,
   );
 
   static const CategoryMeta groceriesAndEssentials = CategoryMeta(
     name: 'Groceries & Essentials',
-    lightColor: Color(0xFF2E8B6E),
-    darkColor: Color(0xFF49B591),
+    lightColor: Color(0xFF4F6B4A),
+    darkColor: Color(0xFF8FB08A),
     icon: Icons.shopping_basket_rounded,
   );
 
   static const CategoryMeta transportAndFuel = CategoryMeta(
     name: 'Transport & Fuel',
-    lightColor: Color(0xFF3B76D6),
-    darkColor: Color(0xFF639BFF),
+    lightColor: Color(0xFF2B5FA8),
+    darkColor: Color(0xFF7FB2F0),
     icon: Icons.directions_car_rounded,
   );
 
   static const CategoryMeta billsAndUtilities = CategoryMeta(
     name: 'Bills & Utilities',
-    lightColor: Color(0xFF7C5CBF),
-    darkColor: Color(0xFFA388E6),
+    lightColor: Color(0xFF6B4FA0),
+    darkColor: Color(0xFFB39BE0),
     icon: Icons.receipt_long_rounded,
   );
 
   static const CategoryMeta shoppingAndLifestyle = CategoryMeta(
     name: 'Shopping & Lifestyle',
-    lightColor: Color(0xFFC75B8A),
-    darkColor: Color(0xFFE57FA9),
+    lightColor: Color(0xFFA63D63),
+    darkColor: Color(0xFFE080A2),
     icon: Icons.shopping_bag_rounded,
   );
 
   static const CategoryMeta subscriptions = CategoryMeta(
     name: 'Subscriptions',
-    lightColor: Color(0xFF5B6AD0),
-    darkColor: Color(0xFF8191F5),
+    lightColor: Color(0xFF4A5A80),
+    darkColor: Color(0xFF94A6CC),
     icon: Icons.autorenew_rounded,
   );
 
   static const CategoryMeta health = CategoryMeta(
     name: 'Health',
-    lightColor: Color(0xFFBF4E5A),
-    darkColor: Color(0xFFE27883),
+    lightColor: Color(0xFF7A3E52),
+    darkColor: Color(0xFFD08FA4),
     icon: Icons.medical_services_rounded,
   );
 
   static const CategoryMeta income = CategoryMeta(
     name: 'Income',
-    lightColor: Color(0xFF0B7D54),
-    darkColor: Color(0xFF34D399),
+    lightColor: Color(0xFF1B6B4A),
+    darkColor: Color(0xFF6ED3A8),
     icon: Icons.south_west_rounded,
   );
 

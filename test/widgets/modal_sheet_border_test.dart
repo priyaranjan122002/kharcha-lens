@@ -87,7 +87,7 @@ void main() {
   });
 
   testWidgets(
-      'KharchaGlassContainer renders BackdropFilter normally and omits it in highContrast mode',
+      'KharchaGlassContainer is an opaque paper surface with no blur in any mode',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -98,7 +98,7 @@ void main() {
             body: KharchaGlassContainer(
               isElevated: true,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              child: Text('Glass Content'),
+              child: Text('Paper Content'),
             ),
           ),
         ),
@@ -106,9 +106,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(BackdropFilter), findsOneWidget);
-    expect(find.byType(ClipRRect), findsOneWidget);
-    expect(find.text('Glass Content'), findsOneWidget);
+    // Passbook Ink removed glass: no blur, no clipped specular layer.
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ClipRRect), findsNothing);
+    expect(find.text('Paper Content'), findsOneWidget);
+
+    final surfaceFinder = find.descendant(
+      of: find.byType(KharchaGlassContainer),
+      matching: find.byType(DecoratedBox),
+    );
+    expect(surfaceFinder, findsOneWidget);
+
+    final decorated = tester.widget<DecoratedBox>(surfaceFinder);
+    final decoration = decorated.decoration as BoxDecoration;
+    expect(decoration.color, KharchaColors.dark.surfaceElevated);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -129,18 +140,5 @@ void main() {
 
     expect(find.byType(BackdropFilter), findsNothing);
     expect(find.text('Solid High Contrast'), findsOneWidget);
-
-    final solidFinder = find.descendant(
-      of: find.byType(KharchaGlassContainer),
-      matching: find.byWidgetPredicate((widget) {
-        if (widget is! Container) return false;
-        final dec = widget.decoration;
-        if (dec is! BoxDecoration) return false;
-        return dec.color == KharchaColors.dark.surfaceElevated &&
-            dec.border ==
-                Border.all(color: KharchaColors.dark.borderHairline, width: 1);
-      }),
-    );
-    expect(solidFinder, findsOneWidget);
   });
 }

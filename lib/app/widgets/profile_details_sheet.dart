@@ -7,21 +7,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/services/auth_service.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
+import 'package:kharcha_lens/app/theme/passbook.dart';
 import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 
-/// Modal bottom sheet displaying the active KharchaLens user profile and
+/// Modal paper sheet displaying the active KharchaLens user profile and
 /// allowing edits to display name, gender-aware default avatar, custom/preset
 /// photo, and sign-out.
 class ProfileDetailsSheet extends ConsumerStatefulWidget {
   const ProfileDetailsSheet({super.key});
 
-  /// Opens [ProfileDetailsSheet] as a `24dp` top-radius `surfaceElevated`
-  /// modal bottom sheet.
+  /// Opens [ProfileDetailsSheet] as a paper modal bottom sheet.
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: false,
       backgroundColor: Colors.transparent,
       builder: (_) => const ProfileDetailsSheet(),
     );
@@ -73,7 +74,6 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
   }
 
   Future<void> _openPhotoPickerDialog() async {
-    final colors = KharchaColors.of(context);
     final base64Controller = TextEditingController(text: _photoBase64 ?? '');
     String? dialogError;
 
@@ -82,15 +82,17 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            final dialogColors = KharchaColors.of(context);
             return AlertDialog(
-              backgroundColor: colors.surfaceElevated,
+              backgroundColor: dialogColors.surfaceElevated,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+                side: BorderSide(color: dialogColors.borderHairline),
               ),
               title: Text(
-                'Upload / Set Photo',
+                'Set photo',
                 style: KharchaTypography.titleSection.copyWith(
-                  color: colors.textPrimary,
+                  color: dialogColors.textPrimary,
                 ),
               ),
               content: SingleChildScrollView(
@@ -99,23 +101,23 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Choose a crisp preset monogram or paste a base64 image string.',
-                      style: KharchaTypography.bodyDefault.copyWith(
-                        color: colors.textSecondary,
+                      'Choose a preset stamp or paste a base64 image string.',
+                      style: KharchaTypography.labelMeta.copyWith(
+                        color: dialogColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: KharchaSpacing.s16),
                     Text(
-                      'PRESET AVATARS',
+                      'PRESET STAMPS',
                       style: KharchaTypography.labelCaps.copyWith(
-                        color: colors.textTertiary,
+                        color: dialogColors.textTertiary,
                       ),
                     ),
                     const SizedBox(height: KharchaSpacing.s8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        for (final preset in _presetAvatars)
+                        for (final preset in _presetAvatars(context))
                           _PresetAvatarOption(
                             label: preset.label,
                             color: preset.color,
@@ -124,6 +126,7 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                               final encoded = await _renderMonogramPngBase64(
                                 initial: _initialsFor(_nameController.text),
                                 backgroundColor: preset.color,
+                                foregroundColor: dialogColors.bgCanvas,
                               );
                               if (!dialogContext.mounted) return;
                               Navigator.of(dialogContext).pop(encoded);
@@ -135,7 +138,7 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                     Text(
                       'OR PASTE BASE64 IMAGE',
                       style: KharchaTypography.labelCaps.copyWith(
-                        color: colors.textTertiary,
+                        color: dialogColors.textTertiary,
                       ),
                     ),
                     const SizedBox(height: KharchaSpacing.s8),
@@ -143,24 +146,28 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                       controller: base64Controller,
                       maxLines: 3,
                       style: KharchaTypography.labelMeta.copyWith(
-                        color: colors.textPrimary,
+                        fontFamily: KharchaTypography.fontMono,
+                        color: dialogColors.textPrimary,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'Paste base64 or data:image/png;base64,...',
+                        hintText: 'Paste base64 or data:image/png;base64,…',
                         hintStyle: KharchaTypography.labelMeta.copyWith(
-                          color: colors.textTertiary,
+                          color: dialogColors.textTertiary,
                         ),
                         filled: true,
-                        fillColor: colors.surfaceSubtle,
+                        fillColor: dialogColors.surfacePrimary,
+                        isDense: true,
                         border: OutlineInputBorder(
                           borderRadius:
                               BorderRadius.circular(KharchaRadius.button),
-                          borderSide: BorderSide(color: colors.borderHairline),
+                          borderSide:
+                              BorderSide(color: dialogColors.borderHairline),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius:
                               BorderRadius.circular(KharchaRadius.button),
-                          borderSide: BorderSide(color: colors.borderHairline),
+                          borderSide:
+                              BorderSide(color: dialogColors.borderHairline),
                         ),
                       ),
                     ),
@@ -168,8 +175,8 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                       const SizedBox(height: KharchaSpacing.s8),
                       Text(
                         dialogError!,
-                        style: KharchaTypography.labelMeta.copyWith(
-                          color: colors.semanticDebitAlert,
+                        style: KharchaTypography.labelCaps.copyWith(
+                          color: dialogColors.semanticDebitAlert,
                         ),
                       ),
                     ],
@@ -182,11 +189,11 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                   child: Text(
                     'Cancel',
                     style: KharchaTypography.labelMeta.copyWith(
-                      color: colors.textSecondary,
+                      color: dialogColors.textSecondary,
                     ),
                   ),
                 ),
-                FilledButton(
+                TextButton(
                   onPressed: () {
                     final raw = base64Controller.text.trim();
                     if (raw.isEmpty) {
@@ -212,11 +219,13 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                       );
                     }
                   },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.brandPrimary,
-                    foregroundColor: colors.brandOnPrimary,
+                  child: Text(
+                    'Apply',
+                    style: KharchaTypography.titleCard.copyWith(
+                      color: dialogColors.brandPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  child: const Text('Apply'),
                 ),
               ],
             );
@@ -242,6 +251,7 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
   Future<String> _renderMonogramPngBase64({
     required String initial,
     required Color backgroundColor,
+    required Color foregroundColor,
   }) async {
     const double dim = 96;
     final recorder = ui.PictureRecorder();
@@ -253,8 +263,8 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
     final textPainter = TextPainter(
       text: TextSpan(
         text: initial,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: foregroundColor,
           fontSize: 44,
           fontWeight: FontWeight.w700,
         ),
@@ -369,14 +379,20 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
             children: [
               Text(
                 'No active profile',
-                style: KharchaTypography.titleSection.copyWith(
+                style: KharchaTypography.displaySerif.copyWith(
                   color: colors.textPrimary,
+                  fontSize: 26,
                 ),
               ),
               const SizedBox(height: KharchaSpacing.s12),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Close'),
+                child: Text(
+                  'Close',
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.brandPrimary,
+                  ),
+                ),
               ),
             ],
           ),
@@ -399,309 +415,326 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
       colors,
       Padding(
         padding: EdgeInsets.fromLTRB(
-          KharchaSpacing.s24,
-          KharchaSpacing.s12,
-          KharchaSpacing.s24,
+          KharchaSpacing.s20,
+          KharchaSpacing.s8,
+          KharchaSpacing.s20,
           KharchaSpacing.s24 + bottomInset,
         ),
         child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.borderHairline,
-                  borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                ),
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s20),
-
-            // Header: 64dp UserAvatarBadge + Name + Email + Provider pill
-            Row(
-              children: [
-                UserAvatarBadge(
-                  user: previewUser,
-                  size: 64,
-                  onTap: _openPhotoPickerDialog,
-                ),
-                const SizedBox(width: KharchaSpacing.s16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        previewUser.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KharchaTypography.titleSection.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      if (user.email != null && user.email!.isNotEmpty) ...[
-                        const SizedBox(height: KharchaSpacing.s4),
-                        Text(
-                          user.email!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KharchaTypography.bodyDefault.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: KharchaSpacing.s8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KharchaSpacing.s12,
-                          vertical: KharchaSpacing.s4,
-                        ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
                         decoration: BoxDecoration(
-                          color: colors.brandTint,
+                          color: colors.borderHairline,
                           borderRadius:
                               BorderRadius.circular(KharchaRadius.pill),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: colors.textSecondary,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: KharchaSpacing.s8),
+
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  UserAvatarBadge(
+                    user: previewUser,
+                    size: 64,
+                    onTap: _openPhotoPickerDialog,
+                  ),
+                  const SizedBox(width: KharchaSpacing.s16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          previewUser.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KharchaTypography.titleSection.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (user.email != null && user.email!.isNotEmpty) ...[
+                          const SizedBox(height: KharchaSpacing.s4),
+                          MonoRef(value: user.email!),
+                        ],
+                        const SizedBox(height: KharchaSpacing.s4),
+                        MonoRef(
+                          value: 'ID ${user.uid}',
+                          color: colors.textTertiary,
+                        ),
+                        const SizedBox(height: KharchaSpacing.s4),
+                        Row(
                           children: [
                             Icon(
                               _providerIcon(user.providerType),
-                              size: 13,
-                              color: colors.brandPrimary,
+                              size: 12,
+                              color: colors.textTertiary,
                             ),
                             const SizedBox(width: KharchaSpacing.s4),
-                            Text(
-                              _providerLabel(user.providerType),
-                              style: KharchaTypography.labelMeta.copyWith(
-                                color: colors.brandPrimary,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: MonoRef(
+                                value: _providerLabel(user.providerType)
+                                    .toUpperCase(),
+                                color: colors.textTertiary,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
-
-            // Photo action row: Upload / Set Photo + optional Clear Photo
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isSaving ? null : _openPhotoPickerDialog,
-                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                    label: const Text('Upload / Set Photo'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.textPrimary,
-                      side: BorderSide(color: colors.borderHairline),
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(KharchaRadius.button),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: KharchaSpacing.s12,
-                      ),
+                      ],
                     ),
-                  ),
-                ),
-                if (_photoBase64 != null && _photoBase64!.isNotEmpty) ...[
-                  const SizedBox(width: KharchaSpacing.s8),
-                  TextButton(
-                    onPressed: _isSaving
-                        ? null
-                        : () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _photoBase64 = null);
-                          },
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.textSecondary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KharchaSpacing.s12,
-                        vertical: KharchaSpacing.s12,
-                      ),
-                    ),
-                    child: const Text('Clear Photo'),
                   ),
                 ],
-              ],
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
+              ),
+              const SizedBox(height: KharchaSpacing.s12),
 
-            if (_errorMessage != null) ...[
-              Container(
-                padding: const EdgeInsets.all(KharchaSpacing.s12),
-                decoration: BoxDecoration(
-                  color: colors.semanticDebitAlert.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-                ),
-                child: Text(
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: _isSaving ? null : _openPhotoPickerDialog,
+                    icon: Icon(
+                      Icons.photo_camera_outlined,
+                      size: 16,
+                      color: colors.brandPrimary,
+                    ),
+                    label: Text(
+                      'Upload / set photo',
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.brandPrimary,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.brandPrimary,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KharchaSpacing.s8,
+                      ),
+                    ),
+                  ),
+                  if (_photoBase64 != null && _photoBase64!.isNotEmpty)
+                    TextButton(
+                      onPressed: _isSaving
+                          ? null
+                          : () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _photoBase64 = null);
+                            },
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.textSecondary,
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KharchaSpacing.s12,
+                        ),
+                      ),
+                      child: Text(
+                        'Clear photo',
+                        style: KharchaTypography.labelMeta.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: KharchaSpacing.s12),
+
+              if (_errorMessage != null) ...[
+                Text(
                   _errorMessage!,
-                  style: KharchaTypography.labelMeta.copyWith(
+                  style: KharchaTypography.labelCaps.copyWith(
                     color: colors.semanticDebitAlert,
                   ),
                 ),
-              ),
-              const SizedBox(height: KharchaSpacing.s12),
-            ],
-
-            // Edit Name field
-            TextField(
-              controller: _nameController,
-              enabled: !_isSaving,
-              textCapitalization: TextCapitalization.words,
-              onChanged: (_) => setState(() {}),
-              style: KharchaTypography.bodyDefault.copyWith(
-                color: colors.textPrimary,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Display Name',
-                labelStyle: KharchaTypography.labelMeta.copyWith(
-                  color: colors.textSecondary,
-                ),
-                filled: true,
-                fillColor: colors.surfaceSubtle,
-                prefixIcon: Icon(
-                  Icons.badge_outlined,
-                  size: 20,
-                  color: colors.textSecondary,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderHairline),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderHairline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
-                ),
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
-
-            // Gender selector
-            Text(
-              'AVATAR GENDER',
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textTertiary,
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s8),
-            Row(
-              children: [
-                Expanded(
-                  child: _ProfileGenderChip(
-                    label: 'Male',
-                    icon: Icons.face_rounded,
-                    accentColor: const Color(0xFF3B76D6),
-                    selected: _selectedGender == UserGender.male,
-                    enabled: !_isSaving,
-                    onTap: () => setState(() => _selectedGender = UserGender.male),
-                  ),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                Expanded(
-                  child: _ProfileGenderChip(
-                    label: 'Female',
-                    icon: Icons.face_3_rounded,
-                    accentColor: const Color(0xFFC75B8A),
-                    selected: _selectedGender == UserGender.female,
-                    enabled: !_isSaving,
-                    onTap: () =>
-                        setState(() => _selectedGender = UserGender.female),
-                  ),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                Expanded(
-                  child: _ProfileGenderChip(
-                    label: 'Other',
-                    icon: Icons.person_rounded,
-                    accentColor: colors.brandPrimary,
-                    selected: _selectedGender == UserGender.other,
-                    enabled: !_isSaving,
-                    onTap: () =>
-                        setState(() => _selectedGender = UserGender.other),
-                  ),
-                ),
+                const SizedBox(height: KharchaSpacing.s12),
               ],
-            ),
-            const SizedBox(height: KharchaSpacing.s20),
 
-            // Save Profile CTA
-            SizedBox(
-              height: 48,
-              child: FilledButton(
-                onPressed: _isSaving ? null : () => _saveProfile(user),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.brandPrimary,
-                  foregroundColor: colors.brandOnPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  ),
-                  textStyle: KharchaTypography.titleCard,
+              Text(
+                'DISPLAY NAME',
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.textTertiary,
                 ),
-                child: _isSaving
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: colors.brandOnPrimary,
-                        ),
-                      )
-                    : const Text('Save Profile'),
               ),
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
+              const SizedBox(height: KharchaSpacing.s8),
+              TextField(
+                controller: _nameController,
+                enabled: !_isSaving,
+                textCapitalization: TextCapitalization.words,
+                onChanged: (_) => setState(() {}),
+                style: KharchaTypography.bodyDefault.copyWith(
+                  color: colors.textPrimary,
+                ),
+                decoration: _fieldDecoration(colors),
+              ),
+              const SizedBox(height: KharchaSpacing.s20),
 
-            // Hairline divider + Sign Out
-            Divider(color: colors.borderHairline, height: 1, thickness: 1),
-            const SizedBox(height: KharchaSpacing.s8),
-            TextButton.icon(
-              onPressed: _isSaving ? null : _signOut,
-              icon: Icon(
-                Icons.logout_rounded,
-                size: 18,
-                color: colors.semanticDebitAlert,
+              Text(
+                'AVATAR GENDER',
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.textTertiary,
+                ),
               ),
-              label: Text(
-                'Sign Out',
-                style: KharchaTypography.titleCard.copyWith(
+              const SizedBox(height: KharchaSpacing.s8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ProfileGenderChip(
+                      label: 'Male',
+                      icon: Icons.face_rounded,
+                      selected: _selectedGender == UserGender.male,
+                      enabled: !_isSaving,
+                      onTap: () =>
+                          setState(() => _selectedGender = UserGender.male),
+                    ),
+                  ),
+                  const SizedBox(width: KharchaSpacing.s8),
+                  Expanded(
+                    child: _ProfileGenderChip(
+                      label: 'Female',
+                      icon: Icons.face_3_rounded,
+                      selected: _selectedGender == UserGender.female,
+                      enabled: !_isSaving,
+                      onTap: () =>
+                          setState(() => _selectedGender = UserGender.female),
+                    ),
+                  ),
+                  const SizedBox(width: KharchaSpacing.s8),
+                  Expanded(
+                    child: _ProfileGenderChip(
+                      label: 'Other',
+                      icon: Icons.person_rounded,
+                      selected: _selectedGender == UserGender.other,
+                      enabled: !_isSaving,
+                      onTap: () =>
+                          setState(() => _selectedGender = UserGender.other),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: KharchaSpacing.s24),
+
+              if (_isSaving)
+                Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: colors.brandPrimary,
+                    borderRadius:
+                        BorderRadius.circular(KharchaRadius.button),
+                  ),
+                  alignment: Alignment.center,
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.brandOnPrimary,
+                    ),
+                  ),
+                )
+              else
+                LedgerButton(
+                  label: 'Save profile',
+                  onTap: () => _saveProfile(user),
+                ),
+              const SizedBox(height: KharchaSpacing.s12),
+              TextButton.icon(
+                onPressed: _isSaving ? null : _signOut,
+                icon: Icon(
+                  Icons.logout_rounded,
+                  size: 16,
                   color: colors.semanticDebitAlert,
                 ),
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: colors.semanticDebitAlert,
-                padding: const EdgeInsets.symmetric(
-                  vertical: KharchaSpacing.s12,
+                label: Text(
+                  'Sign out',
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.semanticDebitAlert,
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.semanticDebitAlert,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KharchaSpacing.s8,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  InputDecoration _fieldDecoration(KharchaColors colors) {
+    return InputDecoration(
+      hintText: 'Your name',
+      hintStyle: KharchaTypography.bodyDefault.copyWith(
+        color: colors.textTertiary,
+      ),
+      filled: true,
+      fillColor: colors.surfacePrimary,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: KharchaSpacing.s12,
+        vertical: KharchaSpacing.s12,
+      ),
+      prefixIcon: Icon(
+        Icons.badge_outlined,
+        size: 18,
+        color: colors.textTertiary,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
+        borderSide: BorderSide(color: colors.borderHairline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
+        borderSide: BorderSide(color: colors.borderHairline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
+        borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
       ),
     );
   }
 }
 
+List<({String label, Color color})> _presetAvatars(BuildContext context) {
+  final colors = KharchaColors.of(context);
+  return [
+    (label: 'INK', color: colors.brandPrimary),
+    (label: 'MADDER', color: colors.accentMargin),
+    (label: 'CREDIT', color: colors.semanticCredit),
+    (label: 'ALERT', color: colors.semanticWarning),
+  ];
+}
+
 class _ProfileGenderChip extends StatelessWidget {
   final String label;
   final IconData icon;
-  final Color accentColor;
   final bool selected;
   final bool enabled;
   final VoidCallback onTap;
@@ -709,7 +742,6 @@ class _ProfileGenderChip extends StatelessWidget {
   const _ProfileGenderChip({
     required this.label,
     required this.icon,
-    required this.accentColor,
     required this.selected,
     required this.enabled,
     required this.onTap,
@@ -727,20 +759,15 @@ class _ProfileGenderChip extends StatelessWidget {
                 onTap();
               }
             : null,
-        borderRadius: BorderRadius.circular(KharchaRadius.pill),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(
-            horizontal: KharchaSpacing.s8,
-            vertical: KharchaSpacing.s8,
-          ),
+        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s8),
           decoration: BoxDecoration(
-            color: selected
-                ? accentColor.withValues(alpha: 0.14)
-                : colors.surfaceSubtle,
-            borderRadius: BorderRadius.circular(KharchaRadius.pill),
+            color: selected ? colors.brandTint : Colors.transparent,
+            borderRadius: BorderRadius.circular(KharchaRadius.squircle),
             border: Border.all(
-              color: selected ? accentColor : colors.borderHairline,
+              color: selected ? colors.brandPrimary : colors.borderHairline,
               width: selected ? 1.2 : 1,
             ),
           ),
@@ -750,7 +777,7 @@ class _ProfileGenderChip extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? accentColor : colors.textSecondary,
+                color: selected ? colors.brandPrimary : colors.textSecondary,
               ),
               const SizedBox(width: KharchaSpacing.s4),
               Flexible(
@@ -758,8 +785,9 @@ class _ProfileGenderChip extends StatelessWidget {
                   label,
                   overflow: TextOverflow.ellipsis,
                   style: KharchaTypography.labelMeta.copyWith(
-                    color: selected ? accentColor : colors.textSecondary,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color:
+                        selected ? colors.brandPrimary : colors.textSecondary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ),
@@ -786,23 +814,26 @@ class _PresetAvatarOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
     return GestureDetector(
       onTap: onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               color: color,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+              border: Border.all(color: colors.borderHairline),
             ),
             alignment: Alignment.center,
             child: Text(
               initial,
               style: KharchaTypography.titleSection.copyWith(
-                color: Colors.white,
+                color: colors.bgCanvas,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -810,7 +841,7 @@ class _PresetAvatarOption extends StatelessWidget {
           Text(
             label,
             style: KharchaTypography.labelCaps.copyWith(
-              color: KharchaColors.of(context).textSecondary,
+              color: colors.textTertiary,
             ),
           ),
         ],
@@ -818,10 +849,3 @@ class _PresetAvatarOption extends StatelessWidget {
     );
   }
 }
-
-const _presetAvatars = <({String label, Color color})>[
-  (label: 'Emerald', color: Color(0xFF0F6B50)),
-  (label: 'Cobalt', color: Color(0xFF3B76D6)),
-  (label: 'Rose', color: Color(0xFFC75B8A)),
-  (label: 'Amber', color: Color(0xFFB45309)),
-];

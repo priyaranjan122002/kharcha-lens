@@ -10,6 +10,7 @@ import '../../core/split.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../providers/app_providers.dart';
 import '../theme/kharchalens_theme.dart';
+import '../theme/passbook.dart';
 import '../widgets/rupee_amount_text.dart';
 
 enum _SplitMode {
@@ -36,7 +37,7 @@ class _PaidItem {
 ///   rounding loss, saved via [TransactionRepository.insertSplitGroup].
 /// - **Group Settle**: multi-payer expense tracking and minimum-transfer
 ///   settlement via [simplifyDebts], saved via [TransactionRepository.insertSplitGroup].
-/// - **Saved Splits History**: lists [splitGroupsProvider] with swipe/button delete.
+/// - **Saved Splits History**: lists [splitGroupsProvider] with swipe delete.
 class SplitSettleScreen extends ConsumerStatefulWidget {
   const SplitSettleScreen({super.key});
 
@@ -288,48 +289,66 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Split & Settle'),
-        actions: [
-          IconButton(
-            tooltip: masked ? 'Show amounts' : 'Hide amounts',
-            icon: Icon(
-              masked ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-              size: 20,
-            ),
-            onPressed: () => ref.read(privacyMaskProvider.notifier).toggle(),
-          ),
-        ],
-      ),
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            KharchaSpacing.s16,
-            KharchaSpacing.s8,
-            KharchaSpacing.s16,
-            KharchaSpacing.s32,
+          padding: EdgeInsets.fromLTRB(
+            0,
+            0,
+            0,
+            KharchaSpacing.s32 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            _ModeSwitcher(
-              mode: _mode,
-              onChanged: (next) {
-                HapticFeedback.selectionClick();
-                setState(() => _mode = next);
-              },
+            PassbookHeader(
+              eyebrow: 'SPLIT & SETTLE',
+              title: 'Divide the bill',
+              trailing: SizedBox(
+                width: 48,
+                height: 48,
+                child: IconButton(
+                  tooltip: masked ? 'Show amounts' : 'Hide amounts',
+                  onPressed: () =>
+                      ref.read(privacyMaskProvider.notifier).toggle(),
+                  icon: Icon(
+                    masked
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: KharchaSpacing.s16),
-            if (_mode == _SplitMode.quickSplit)
-              _buildQuickSplitCard(context, masked)
-            else
-              _buildGroupSettleCard(context, masked),
-            const SizedBox(height: KharchaSpacing.s24),
-            _SavedSplitsHistorySection(
-              groups: splitGroups,
-              masked: masked,
-              onDelete: (id) {
-                HapticFeedback.mediumImpact();
-                ref.read(repositoryProvider).deleteSplitGroup(id);
-              },
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s16,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ModeSwitcher(
+                    mode: _mode,
+                    onChanged: (next) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _mode = next);
+                    },
+                  ),
+                  const SizedBox(height: KharchaSpacing.s20),
+                  if (_mode == _SplitMode.quickSplit)
+                    _buildQuickSplit(context, masked)
+                  else
+                    _buildGroupSettle(context, masked),
+                  const SizedBox(height: KharchaSpacing.s32),
+                  _SavedSplitsHistorySection(
+                    groups: splitGroups,
+                    masked: masked,
+                    onDelete: (id) {
+                      HapticFeedback.mediumImpact();
+                      ref.read(repositoryProvider).deleteSplitGroup(id);
+                    },
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -337,7 +356,7 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
     );
   }
 
-  Widget _buildQuickSplitCard(BuildContext context, bool masked) {
+  Widget _buildQuickSplit(BuildContext context, bool masked) {
     final colors = KharchaColors.of(context);
     final totalPaise = _parseRupeeInput(_quickAmountCtrl.text);
     final hasValidSplit =
@@ -345,366 +364,255 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
     final shares = hasValidSplit
         ? splitBillPaisa(totalPaise, _participants.length)
         : const <int>[];
+    final showPaise = hasValidSplit && shares.any((s) => s % 100 != 0);
 
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Quick Split',
-            style: KharchaTypography.titleSection.copyWith(
-              color: colors.textPrimary,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _quickTitleCtrl,
+          textCapitalization: TextCapitalization.words,
+          style: KharchaTypography.bodyDefault.copyWith(
+            color: colors.textPrimary,
           ),
-          const SizedBox(height: KharchaSpacing.s16),
-          TextField(
-            controller: _quickTitleCtrl,
-            textCapitalization: TextCapitalization.words,
-            decoration: _inputDecoration(
-              context,
-              label: 'Bill Title',
-              hint: 'Dinner at Social',
-            ),
+          decoration: _inputDecoration(
+            context,
+            label: 'BILL TITLE',
+            hint: 'Dinner at Social',
           ),
-          const SizedBox(height: KharchaSpacing.s12),
-          TextField(
-            controller: _quickAmountCtrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
-            decoration: _inputDecoration(
-              context,
-              label: 'Total Amount (₹)',
-              hint: '1200',
-              prefixText: '₹ ',
-            ),
+        ),
+        const SizedBox(height: KharchaSpacing.s12),
+        TextField(
+          controller: _quickAmountCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+          style: KharchaTypography.amountRow.copyWith(
+            color: colors.textPrimary,
           ),
-          const SizedBox(height: KharchaSpacing.s16),
-          Text(
-            'Participants',
-            style: KharchaTypography.labelMeta.copyWith(
-              color: colors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
+          decoration: _inputDecoration(
+            context,
+            label: 'TOTAL AMOUNT',
+            hint: '1200',
+            prefixText: '₹ ',
           ),
-          const SizedBox(height: KharchaSpacing.s8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _participantCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  onSubmitted: (_) => _addParticipant(),
-                  decoration: _inputDecoration(
-                    context,
-                    label: 'Add friend',
-                    hint: 'Aman',
-                  ),
+        ),
+        const SizedBox(height: KharchaSpacing.s20),
+        Text(
+          'PARTICIPANTS',
+          style: KharchaTypography.labelCaps.copyWith(
+            color: colors.textTertiary,
+          ),
+        ),
+        const SizedBox(height: KharchaSpacing.s8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _participantCtrl,
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) => _addParticipant(),
+                style: KharchaTypography.bodyDefault.copyWith(
+                  color: colors.textPrimary,
+                ),
+                decoration: _inputDecoration(
+                  context,
+                  hint: 'Add a friend',
                 ),
               ),
-              const SizedBox(width: KharchaSpacing.s8),
-              FilledButton(
-                onPressed: _addParticipant,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.brandPrimary,
-                  foregroundColor: colors.brandOnPrimary,
-                  minimumSize: const Size(48, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  ),
-                ),
-                child: const Icon(Icons.add_rounded),
-              ),
-            ],
-          ),
-          if (_participants.isNotEmpty) ...[
-            const SizedBox(height: KharchaSpacing.s12),
-            Wrap(
-              spacing: KharchaSpacing.s8,
-              runSpacing: KharchaSpacing.s8,
+            ),
+            const SizedBox(width: KharchaSpacing.s8),
+            _SquareAddButton(
+              tooltip: 'Add participant',
+              onTap: _addParticipant,
+            ),
+          ],
+        ),
+        const SizedBox(height: KharchaSpacing.s8),
+        for (var i = 0; i < _participants.length; i++)
+          _LineRow(
+            title: _participants[i],
+            subtitle: hasValidSplit ? 'SHARE' : null,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (final name in _participants)
-                  InputChip(
-                    label: Text(name),
-                    backgroundColor: colors.surfaceSubtle,
-                    side: BorderSide(color: colors.borderHairline),
-                    labelStyle: KharchaTypography.bodyDefault.copyWith(
+                if (hasValidSplit)
+                  RupeeAmountText(
+                    paise: shares[i],
+                    masked: masked,
+                    showZeroPaise: showPaise,
+                    style: KharchaTypography.amountRow.copyWith(
                       color: colors.textPrimary,
                     ),
-                    deleteIconColor: colors.textSecondary,
-                    onDeleted: () => _removeParticipant(name),
+                  ),
+                if (_participants.length > 1)
+                  IconButton(
+                    tooltip: 'Remove ${_participants[i]}',
+                    onPressed: () => _removeParticipant(_participants[i]),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: colors.textTertiary,
+                    ),
                   ),
               ],
             ),
-          ],
-          if (hasValidSplit) ...[
-            const SizedBox(height: KharchaSpacing.s16),
-            Divider(height: 1, color: colors.borderHairline),
-            const SizedBox(height: KharchaSpacing.s12),
-            Text(
-              'Per-person Share',
-              style: KharchaTypography.labelMeta.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s8),
-            for (var i = 0; i < _participants.length; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _participants[i],
-                        style: KharchaTypography.bodyDefault.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    RupeeAmountText(
-                      paise: shares[i],
-                      masked: masked,
-                      showZeroPaise: shares.any((s) => s % 100 != 0),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          const SizedBox(height: KharchaSpacing.s20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _saveQuickSplit,
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.brandPrimary,
-                foregroundColor: colors.brandOnPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                ),
-              ),
-              child: const Text('Save Split'),
-            ),
           ),
-        ],
-      ),
+        const SizedBox(height: KharchaSpacing.s20),
+        LedgerButton(
+          label: 'Save split',
+          onTap: _saveQuickSplit,
+        ),
+      ],
     );
   }
 
-  Widget _buildGroupSettleCard(BuildContext context, bool masked) {
+  Widget _buildGroupSettle(BuildContext context, bool masked) {
     final colors = KharchaColors.of(context);
     final summary = _computeGroupSettlement();
 
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Group Settle',
-            style: KharchaTypography.titleSection.copyWith(
-              color: colors.textPrimary,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _groupTitleCtrl,
+          textCapitalization: TextCapitalization.words,
+          style: KharchaTypography.bodyDefault.copyWith(
+            color: colors.textPrimary,
+          ),
+          decoration: _inputDecoration(
+            context,
+            label: 'GROUP TITLE',
+            hint: 'Goa Trip',
+          ),
+        ),
+        const SizedBox(height: KharchaSpacing.s12),
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: TextField(
+                controller: _payerCtrl,
+                textCapitalization: TextCapitalization.words,
+                style: KharchaTypography.bodyDefault.copyWith(
+                  color: colors.textPrimary,
+                ),
+                decoration: _inputDecoration(context, hint: 'Who paid'),
+              ),
             ),
-          ),
-          const SizedBox(height: KharchaSpacing.s16),
-          TextField(
-            controller: _groupTitleCtrl,
-            textCapitalization: TextCapitalization.words,
-            decoration: _inputDecoration(
-              context,
-              label: 'Group Title',
-              hint: 'Goa Trip',
+            const SizedBox(width: KharchaSpacing.s8),
+            Expanded(
+              flex: 3,
+              child: TextField(
+                controller: _paidAmountCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                onSubmitted: (_) => _addPaidItem(),
+                style: KharchaTypography.amountRow.copyWith(
+                  color: colors.textPrimary,
+                ),
+                decoration: _inputDecoration(context, hint: '₹ Amount'),
+              ),
             ),
+            const SizedBox(width: KharchaSpacing.s8),
+            _SquareAddButton(
+              tooltip: 'Add paid item',
+              onTap: _addPaidItem,
+            ),
+          ],
+        ),
+        const SizedBox(height: KharchaSpacing.s8),
+        Text(
+          'ADD ₹0 FOR A FRIEND WHO JOINED BUT DID NOT PAY',
+          style: KharchaTypography.labelCaps.copyWith(
+            color: colors.textTertiary,
           ),
-          const SizedBox(height: KharchaSpacing.s12),
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _payerCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: _inputDecoration(
-                    context,
-                    label: 'Who paid',
-                    hint: 'Rahul',
-                  ),
-                ),
-              ),
-              const SizedBox(width: KharchaSpacing.s8),
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _paidAmountCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  onSubmitted: (_) => _addPaidItem(),
-                  decoration: _inputDecoration(
-                    context,
-                    hint: '₹ Amount',
-                  ),
-                ),
-              ),
-              const SizedBox(width: KharchaSpacing.s8),
-              FilledButton(
-                onPressed: _addPaidItem,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.brandPrimary,
-                  foregroundColor: colors.brandOnPrimary,
-                  minimumSize: const Size(48, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  ),
-                ),
-                child: const Icon(Icons.add_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: KharchaSpacing.s8),
+        ),
+        if (_paidItems.isNotEmpty) ...[
+          const SizedBox(height: KharchaSpacing.s20),
           Text(
-            'Tip: Add ₹0 for a friend who joined but did not pay.',
-            style: KharchaTypography.labelMeta.copyWith(
+            'PAID ITEMS',
+            style: KharchaTypography.labelCaps.copyWith(
               color: colors.textTertiary,
             ),
           ),
-          if (_paidItems.isNotEmpty) ...[
-            const SizedBox(height: KharchaSpacing.s16),
-            Text(
-              'Paid Items',
-              style: KharchaTypography.labelMeta.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s8),
-            for (final item in _paidItems)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.payer,
-                        style: KharchaTypography.bodyDefault.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    RupeeAmountText(
-                      paise: item.amountPaise,
-                      masked: masked,
-                    ),
-                    IconButton(
-                      tooltip: 'Remove item',
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        Icons.close_rounded,
-                        size: 16,
-                        color: colors.textTertiary,
-                      ),
-                      onPressed: () => _removePaidItem(item.id),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: KharchaSpacing.s12),
-            Divider(height: 1, color: colors.borderHairline),
-            const SizedBox(height: KharchaSpacing.s12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Total Spend (${summary.participants.length} '
-                    '${summary.participants.length == 1 ? 'person' : 'people'})',
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: colors.textSecondary,
-                      fontWeight: FontWeight.w600,
+          for (final item in _paidItems)
+            _LineRow(
+              title: item.payer,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RupeeAmountText(
+                    paise: item.amountPaise,
+                    masked: masked,
+                    style: KharchaTypography.amountRow.copyWith(
+                      color: colors.textPrimary,
                     ),
                   ),
-                ),
-                RupeeAmountText(
-                  paise: summary.totalPaise,
-                  masked: masked,
-                ),
-              ],
-            ),
-            const SizedBox(height: KharchaSpacing.s12),
-            Text(
-              'Simplified Settlements',
-              style: KharchaTypography.labelMeta.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w600,
+                  IconButton(
+                    tooltip: 'Remove item',
+                    onPressed: () => _removePaidItem(item.id),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: colors.textTertiary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: KharchaSpacing.s8),
-            if (summary.settlements.isEmpty)
-              Text(
+          const SizedBox(height: KharchaSpacing.s12),
+          _LineRow(
+            title: 'Total spend',
+            subtitle:
+                '${summary.participants.length} ${summary.participants.length == 1 ? 'PERSON' : 'PEOPLE'}',
+            trailing: RupeeAmountText(
+              paise: summary.totalPaise,
+              masked: masked,
+              style: KharchaTypography.moneyLarge.copyWith(
+                color: colors.textPrimary,
+                fontSize: 20,
+              ),
+            ),
+          ),
+          const SizedBox(height: KharchaSpacing.s20),
+          Text(
+            'SIMPLIFIED SETTLEMENTS',
+            style: KharchaTypography.labelCaps.copyWith(
+              color: colors.textTertiary,
+            ),
+          ),
+          const SizedBox(height: KharchaSpacing.s4),
+          if (summary.settlements.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
+              child: Text(
                 summary.participants.length < 2
                     ? 'Add at least 2 people to compute settlements.'
-                    : 'Everyone is settled up!',
+                    : 'Everyone is settled up.',
                 style: KharchaTypography.bodyDefault.copyWith(
                   color: colors.textSecondary,
                 ),
-              )
-            else
-              for (final s in summary.settlements)
-                Container(
-                  margin: const EdgeInsets.only(bottom: KharchaSpacing.s8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KharchaSpacing.s12,
-                    vertical: KharchaSpacing.s12,
+              ),
+            )
+          else
+            for (final s in summary.settlements)
+              _LineRow(
+                title: '${s.debtor} → ${s.creditor}',
+                trailing: RupeeAmountText(
+                  paise: s.amountPaise,
+                  masked: masked,
+                  style: KharchaTypography.amountRow.copyWith(
+                    color: colors.brandPrimary,
                   ),
-                  decoration: BoxDecoration(
-                    color: colors.brandTint,
-                    borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${s.debtor} → ${s.creditor}',
-                          style: KharchaTypography.bodyDefault.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      RupeeAmountText(
-                        paise: s.amountPaise,
-                        masked: masked,
-                        color: colors.brandPrimary,
-                      ),
-                    ],
-                  ),
-                ),
-          ],
-          const SizedBox(height: KharchaSpacing.s20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _saveGroupSettlement,
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.brandPrimary,
-                foregroundColor: colors.brandOnPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
                 ),
               ),
-              child: const Text('Save Settlement'),
-            ),
-          ),
         ],
-      ),
+        const SizedBox(height: KharchaSpacing.s20),
+        LedgerButton(
+          label: 'Save settlement',
+          onTap: _saveGroupSettlement,
+        ),
+      ],
     );
   }
 
@@ -717,30 +625,43 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
     final colors = KharchaColors.of(context);
     return InputDecoration(
       labelText: label,
+      labelStyle: KharchaTypography.labelCaps.copyWith(
+        color: colors.textTertiary,
+      ),
+      floatingLabelStyle: KharchaTypography.labelCaps.copyWith(
+        color: colors.textTertiary,
+      ),
       hintText: hint,
+      hintStyle: KharchaTypography.bodyDefault.copyWith(
+        color: colors.textTertiary,
+      ),
       prefixText: prefixText,
       filled: true,
-      fillColor: colors.surfaceSubtle,
+      fillColor: colors.surfacePrimary,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: KharchaSpacing.s12,
         vertical: KharchaSpacing.s12,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
         borderSide: BorderSide(color: colors.borderHairline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
         borderSide: BorderSide(color: colors.borderHairline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
         borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
       ),
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Local paper widgets
+// ---------------------------------------------------------------------------
 
 class _ModeSwitcher extends StatelessWidget {
   final _SplitMode mode;
@@ -754,29 +675,23 @@ class _ModeSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-
     return Container(
-      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(KharchaRadius.groupedList),
-        border: Border.all(color: colors.borderHairline),
+        border: Border(
+          bottom: BorderSide(color: colors.borderHairline, width: 1),
+        ),
       ),
       child: Row(
         children: [
-          Expanded(
-            child: _SegmentButton(
-              label: 'Quick Split',
-              selected: mode == _SplitMode.quickSplit,
-              onTap: () => onChanged(_SplitMode.quickSplit),
-            ),
+          _ModeTab(
+            label: 'Split a bill',
+            selected: mode == _SplitMode.quickSplit,
+            onTap: () => onChanged(_SplitMode.quickSplit),
           ),
-          Expanded(
-            child: _SegmentButton(
-              label: 'Group Settle',
-              selected: mode == _SplitMode.groupSettle,
-              onTap: () => onChanged(_SplitMode.groupSettle),
-            ),
+          _ModeTab(
+            label: 'Settle up',
+            selected: mode == _SplitMode.groupSettle,
+            onTap: () => onChanged(_SplitMode.groupSettle),
           ),
         ],
       ),
@@ -784,12 +699,12 @@ class _ModeSwitcher extends StatelessWidget {
   }
 }
 
-class _SegmentButton extends StatelessWidget {
+class _ModeTab extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
-  const _SegmentButton({
+  const _ModeTab({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -798,22 +713,131 @@ class _SegmentButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? colors.surfacePrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-          border: selected ? Border.all(color: colors.borderHairline) : null,
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? colors.accentMargin : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+            ),
+            child: Text(
+              label,
+              style: KharchaTypography.titleCard.copyWith(
+                color: selected ? colors.textPrimary : colors.textTertiary,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ),
         ),
-        child: Text(
-          label,
-          style: KharchaTypography.bodyDefault.copyWith(
-            color: selected ? colors.textPrimary : colors.textSecondary,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      ),
+    );
+  }
+}
+
+class _LineRow extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final bool showRule;
+
+  const _LineRow({
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.showRule = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: KharchaSpacing.s4,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: KharchaTypography.titleCard.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: KharchaTypography.labelCaps.copyWith(
+                            color: colors.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: KharchaSpacing.s8),
+                  trailing!,
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (showRule) const LedgerRule(indent: KharchaSpacing.s16),
+      ],
+    );
+  }
+}
+
+class _SquareAddButton extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _SquareAddButton({required this.tooltip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: colors.surfacePrimary,
+              borderRadius: BorderRadius.circular(KharchaRadius.button),
+              border: Border.all(color: colors.borderHairline, width: 1),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.add_rounded,
+              size: 20,
+              color: colors.brandPrimary,
+            ),
           ),
         ),
       ),
@@ -837,67 +861,43 @@ class _SavedSplitsHistorySection extends StatelessWidget {
     final colors = KharchaColors.of(context);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Saved Splits History',
-          style: KharchaTypography.titleSection.copyWith(
-            color: colors.textPrimary,
+          'SAVED SPLITS',
+          style: KharchaTypography.labelCaps.copyWith(
+            color: colors.textTertiary,
           ),
         ),
-        const SizedBox(height: KharchaSpacing.s12),
+        const SizedBox(height: KharchaSpacing.s8),
         if (groups.isEmpty)
-          Container(
-            width: double.infinity,
-            decoration: KharchaTheme.cardDecoration(
-              context,
-              radius: KharchaRadius.heroCard,
-            ),
-            padding: const EdgeInsets.all(KharchaSpacing.s20),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.receipt_long_outlined,
-                  size: 20,
-                  color: colors.textTertiary,
-                ),
-                const SizedBox(width: KharchaSpacing.s12),
-                Expanded(
-                  child: Text(
-                    'No saved splits or settlements yet.',
-                    style: KharchaTypography.bodyDefault.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          _LineRow(
+            title: 'No saved splits yet',
+            subtitle: 'SAVE A SPLIT OR SETTLEMENT TO KEEP A RECEIPT',
+            showRule: false,
           )
         else
           for (final group in groups)
-            Padding(
-              padding: const EdgeInsets.only(bottom: KharchaSpacing.s12),
-              child: Dismissible(
-                key: ValueKey(group.id),
-                direction: DismissDirection.endToStart,
-                onDismissed: (_) => onDelete(group.id),
-                background: Container(
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.only(right: KharchaSpacing.s20),
-                  decoration: BoxDecoration(
-                    color: colors.semanticDebitAlert,
-                    borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
-                  ),
-                  child: Icon(
-                    Icons.delete_outline_rounded,
-                    color: colors.brandOnPrimary,
-                  ),
+            Dismissible(
+              key: ValueKey(group.id),
+              direction: DismissDirection.endToStart,
+              onDismissed: (_) => onDelete(group.id),
+              background: Container(
+                color: colors.semanticDebitAlert,
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s20,
                 ),
-                child: _SavedSplitCard(
-                  group: group,
-                  masked: masked,
-                  onDelete: () => onDelete(group.id),
+                child: Icon(
+                  Icons.delete_outline_rounded,
+                  color: colors.brandOnPrimary,
+                  size: 20,
                 ),
+              ),
+              child: _SavedSplitRow(
+                group: group,
+                masked: masked,
+                onDelete: () => onDelete(group.id),
               ),
             ),
       ],
@@ -905,12 +905,12 @@ class _SavedSplitsHistorySection extends StatelessWidget {
   }
 }
 
-class _SavedSplitCard extends StatelessWidget {
+class _SavedSplitRow extends StatelessWidget {
   final SplitGroupRecord group;
   final bool masked;
   final VoidCallback onDelete;
 
-  const _SavedSplitCard({
+  const _SavedSplitRow({
     required this.group,
     required this.masked,
     required this.onDelete,
@@ -921,88 +921,38 @@ class _SavedSplitCard extends StatelessWidget {
     final colors = KharchaColors.of(context);
     final members = _decodeList(group.membersJson);
     final settlements = _decodeList(group.settlementsJson);
-    final dateText = _formatDateFromMs(group.createdAtMs);
+    final dt = DateTime.fromMillisecondsSinceEpoch(group.createdAtMs);
+    final gutter =
+        '${dt.day.toString().padLeft(2, '0')}\n${_shortMonthNames[dt.month - 1].toUpperCase()}';
 
     final subtitle = settlements.isNotEmpty
-        ? '${members.length} people · ${settlements.length} '
-            '${settlements.length == 1 ? 'transfer' : 'transfers'}'
-        : '${members.length} ${members.length == 1 ? 'person' : 'people'}';
+        ? '${members.length} PEOPLE · ${settlements.length} '
+            '${settlements.length == 1 ? 'TRANSFER' : 'TRANSFERS'}'
+        : '${members.length} ${members.length == 1 ? 'PERSON' : 'PEOPLE'}';
 
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return LedgerRow(
+      gutter: gutter,
+      title: group.title,
+      subtitle: subtitle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KharchaTypography.titleCard.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$dateText · $subtitle',
-                      style: KharchaTypography.labelMeta.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: KharchaSpacing.s8),
-              RupeeAmountText(
-                paise: group.totalPaise,
-                masked: masked,
-              ),
-              IconButton(
-                tooltip: 'Delete split',
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: colors.textTertiary,
-                ),
-                onPressed: onDelete,
-              ),
-            ],
+          RupeeAmountText(
+            paise: group.totalPaise,
+            masked: masked,
+            style: KharchaTypography.amountRow.copyWith(
+              color: colors.textPrimary,
+            ),
           ),
-          if (settlements.isNotEmpty) ...[
-            const SizedBox(height: KharchaSpacing.s8),
-            Divider(height: 1, color: colors.borderHairline),
-            const SizedBox(height: KharchaSpacing.s8),
-            for (final s in settlements)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${s['debtor'] ?? s['from'] ?? ''} → ${s['creditor'] ?? s['to'] ?? ''}',
-                        style: KharchaTypography.labelMeta.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    RupeeAmountText(
-                      paise: (s['amountPaise'] as num?)?.toInt() ?? 0,
-                      masked: masked,
-                      style: KharchaTypography.labelMeta,
-                    ),
-                  ],
-                ),
-              ),
-          ],
+          IconButton(
+            tooltip: 'Delete split',
+            onPressed: onDelete,
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 18,
+              color: colors.textTertiary,
+            ),
+          ),
         ],
       ),
     );
@@ -1036,8 +986,3 @@ const List<String> _shortMonthNames = [
   'Nov',
   'Dec',
 ];
-
-String _formatDateFromMs(int ms) {
-  final dt = DateTime.fromMillisecondsSinceEpoch(ms);
-  return '${dt.day} ${_shortMonthNames[dt.month - 1]} ${dt.year}';
-}

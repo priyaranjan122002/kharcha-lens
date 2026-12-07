@@ -223,7 +223,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Unlocked Home'), findsOneWidget);
-      expect(find.text('KharchaLens Locked'), findsNothing);
+      expect(find.text('Locked'), findsNothing);
     });
 
     testWidgets('locks when enabled and unlocks via 4-digit PIN',
@@ -253,7 +253,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('KharchaLens Locked'), findsOneWidget);
+      expect(find.text('Locked'), findsOneWidget);
       expect(find.text('Unlocked Home'), findsNothing);
 
       // Enter wrong PIN first
@@ -270,7 +270,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.text('Unlocked Home'), findsOneWidget);
-      expect(find.text('KharchaLens Locked'), findsNothing);
+      expect(find.text('Locked'), findsNothing);
     });
 
     testWidgets(
@@ -306,7 +306,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('KharchaLens Locked'), findsOneWidget);
+      expect(find.text('Locked'), findsOneWidget);
 
       // Unlock initially with salted PIN.
       for (final d in ['7', '3', '9', '1']) {
@@ -315,14 +315,14 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.text('Unlocked Home'), findsOneWidget);
-      expect(find.text('KharchaLens Locked'), findsNothing);
+      expect(find.text('Locked'), findsNothing);
 
       // Simulate app backgrounding (paused) -> foregrounding (resumed).
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(find.text('KharchaLens Locked'), findsOneWidget);
+      expect(find.text('Locked'), findsOneWidget);
       expect(find.text('Unlocked Home'), findsNothing);
 
       // Re-unlock with salted PIN.
@@ -332,7 +332,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.text('Unlocked Home'), findsOneWidget);
-      expect(find.text('KharchaLens Locked'), findsNothing);
+      expect(find.text('Locked'), findsNothing);
     });
   });
 }
