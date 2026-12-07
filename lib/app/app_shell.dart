@@ -190,7 +190,18 @@ class AppShell extends ConsumerWidget {
         currentIndex: activeIndex,
         authUser: authUser,
         onTap: (index) {
-          if (index == activeIndex) return;
+          FocusManager.instance.primaryFocus?.unfocus();
+          if (index == activeIndex) {
+            final controller = PrimaryScrollController.maybeOf(context);
+            if (controller != null && controller.hasClients) {
+              controller.animateTo(
+                0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+              );
+            }
+            return;
+          }
           HapticFeedback.selectionClick();
           ref.read(appTabIndexProvider.notifier).setTab(index);
         },

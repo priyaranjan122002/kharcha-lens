@@ -47,4 +47,5 @@ app.*.map.json
 # Local reference clones (excluded from KharchaLens repo)
 kharcha-core/
 pennywiseai-tracker/
+_ref_repos/
 

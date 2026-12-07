@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kharcha_lens/app/app_shell.dart';
 import 'package:kharcha_lens/app/data/db/kharchalens_database.dart';
 import 'package:kharcha_lens/app/data/repositories/sqlite_transaction_repository.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
@@ -199,6 +200,100 @@ void main() {
         pickerSheet.backgroundColor,
         equals(KharchaColors.dark.surfaceElevated),
       );
+    });
+  });
+
+  group('Fact vs. Projection Budget Bar & AppShell tab tap', () {
+    testWidgets(
+        'renders Fact vs. Projection budget bar when budget is set and opens budget editor on long press',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = KharchaLensDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = SqliteTransactionRepository(db);
+      addTearDown(repo.dispose);
+      final ingestion = IngestionService(UnifiedTransactionEngine(), repo);
+
+      final now = DateTime.now();
+      final pm = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      repo.upsertBudget(
+        BudgetRecord(
+          id: 'budget_all_$pm',
+          category: 'All',
+          limitPaise: 1000000, // Rs 10,000
+          periodMonth: pm,
+        ),
+      );
+      await ingestion.addManualTransaction(
+        amountPaise: 250000, // Rs 2,500
+        isIncome: false,
+        merchant: 'Grocery',
+        category: 'Food & Dining',
+        timestampMs: now.millisecondsSinceEpoch,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: KharchaTheme.dark(),
+            home: const HomeScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('budget_fact_projection_bar')),
+        findsOneWidget,
+      );
+
+      // Long press SpendSparklineCard opens Monthly budget dialog
+      await tester.longPress(find.byType(SpendSparklineCard));
+      await tester.pumpAndSettle();
+      expect(find.text('Monthly budget'), findsOneWidget);
+    });
+
+    testWidgets('AppShell unfocuses active keyboard on tab switch',
+        (WidgetTester tester) async {
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: KharchaTheme.dark(),
+            home: AppShell(
+              pulseBuilder: (context, {required onNeedsReviewTap}) => Scaffold(
+                body: Center(
+                  child: TextField(focusNode: focusNode),
+                ),
+              ),
+              ledgerBuilder: (context, {jumpFilter}) =>
+                  const Scaffold(body: Center(child: Text('Ledger Tab'))),
+              insightsBuilder: (context, {required onCategoryTap}) =>
+                  const Scaffold(body: Center(child: Text('Insights Tab'))),
+              splitBuilder: (context) =>
+                  const Scaffold(body: Center(child: Text('Split Tab'))),
+              profileBuilder: (context) =>
+                  const Scaffold(body: Center(child: Text('Profile Tab'))),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(focusNode.hasFocus, isTrue);
+
+      await tester.tap(find.text('Ledger'));
+      await tester.pumpAndSettle();
+      expect(focusNode.hasFocus, isFalse);
     });
   });
 }

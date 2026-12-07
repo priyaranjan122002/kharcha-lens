@@ -57,10 +57,16 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
   void initState() {
     super.initState();
     _activeTab = widget.initialTab.clamp(0, 1);
+    _amountController.addListener(_onAmountChanged);
+  }
+
+  void _onAmountChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _amountController.removeListener(_onAmountChanged);
     _amountController.dispose();
     _merchantController.dispose();
     _noteController.dispose();
@@ -75,6 +81,149 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     final value = double.tryParse(cleaned);
     if (value == null || value <= 0) return null;
     return (value * 100).round();
+  }
+
+  String _formatWholeRupees(int paise) {
+    final rupees = (paise.abs() / 100).round();
+    final str = rupees.toString();
+    if (str.length <= 3) return str;
+    final last3 = str.substring(str.length - 3);
+    var rest = str.substring(0, str.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    return '${parts.join(',')},$last3';
+  }
+
+  Widget _buildSafeToSpendPill(KharchaColors colors) {
+    if (_isIncome) return const SizedBox.shrink();
+    final budget = ref.watch(effectiveMonthlyBudgetProvider);
+    if (budget == null || budget.limitPaise <= 0) {
+      return const SizedBox.shrink();
+    }
+    final summary = ref.watch(monthlySummaryProvider);
+    final enteredPaise = _parseAmountPaise(_amountController.text) ?? 0;
+    final remainingPaise =
+        budget.limitPaise - summary.totalSpendPaise - enteredPaise;
+
+    final Color bgColor;
+    final Color fgColor;
+    final String label;
+
+    if (remainingPaise < 0) {
+      bgColor = colors.semanticDebitAlert.withValues(alpha: 0.14);
+      fgColor = colors.semanticDebitAlert;
+      label = 'Over budget by ₹${_formatWholeRupees(remainingPaise)}';
+    } else {
+      final isLow = remainingPaise <= (budget.limitPaise * 0.2).round();
+      bgColor =
+          isLow
+              ? colors.semanticWarning.withValues(alpha: 0.14)
+              : colors.brandTint;
+      fgColor = isLow ? colors.semanticWarning : colors.semanticCredit;
+      label = 'Safe to spend: ₹${_formatWholeRupees(remainingPaise)} left';
+    }
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KharchaSpacing.s12,
+        vertical: KharchaSpacing.s8,
+      ),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+        border: Border.all(color: fgColor.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            remainingPaise < 0
+                ? Icons.warning_amber_rounded
+                : Icons.account_balance_wallet_outlined,
+            size: 14,
+            color: fgColor,
+          ),
+          const SizedBox(width: KharchaSpacing.s8),
+          Text(
+            label,
+            style: KharchaTypography.labelCaps.copyWith(
+              color: fgColor,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickAmountPresets(KharchaColors colors) {
+    const presets = <(String, String)>[
+      ('₹100', '100'),
+      ('₹250', '250'),
+      ('₹500', '500'),
+      ('₹1,000', '1000'),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children:
+            presets.map((preset) {
+              final (label, value) = preset;
+              final isSelected = _amountController.text.trim() == value;
+              return Padding(
+                padding: const EdgeInsets.only(right: KharchaSpacing.s8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _amountController.text = value;
+                    _amountController.selection = TextSelection.fromPosition(
+                      TextPosition(offset: value.length),
+                    );
+                  },
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KharchaSpacing.s12,
+                    ),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color:
+                          isSelected
+                              ? colors.brandTint
+                              : Colors.transparent,
+                      borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                      border: Border.all(
+                        color:
+                            isSelected
+                                ? colors.brandPrimary
+                                : colors.borderHairline,
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      style: KharchaTypography.bodyDefault.copyWith(
+                        color:
+                            isSelected
+                                ? colors.brandPrimary
+                                : colors.textPrimary,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+      ),
+    );
   }
 
   Future<void> _saveManual() async {
@@ -246,9 +395,12 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           children: [
             Center(
               child: Container(
-                width: 32,
-                height: 2,
-                color: colors.borderHairline,
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colors.borderHairline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
             const SizedBox(height: KharchaSpacing.s4),
@@ -367,6 +519,10 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
             ),
           ),
         ),
+        const SizedBox(height: KharchaSpacing.s8),
+        _buildSafeToSpendPill(colors),
+        const SizedBox(height: KharchaSpacing.s8),
+        _buildQuickAmountPresets(colors),
         const SizedBox(height: KharchaSpacing.s16),
 
         TextField(

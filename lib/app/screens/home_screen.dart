@@ -139,33 +139,39 @@ class HomeScreen extends ConsumerWidget {
                   KharchaSpacing.s16,
                   0,
                 ),
-                child: SpendSparklineCard(
-                  periodLabel: '$shortMonth · last 7 days',
-                  periodChipLabel: '$shortMonth ${period.year}',
-                  totalPaise: safeToSpendPaise,
-                  points: sparklinePoints,
-                  deltaPercent: deltaPercent,
-                  deltaComparisonLabel:
-                      deltaPercent != null
-                          ? 'vs ${_shortMonths[prevMonthIndex]}'
-                          : null,
-                  isMasked: isMasked,
-                  segments: [
-                    for (final item in breakdown)
-                      SparklineSegment(
-                        category: item.category,
-                        amountPaise: item.totalPaise,
-                      ),
-                  ],
-                  heroLabel: hasBudget ? 'SAFE TO SPEND' : 'SPENT THIS MONTH',
-                  heroCaption:
-                      hasBudget
-                          ? 'TAP TO ADJUST MONTHLY BUDGET'
-                          : 'TAP TO SET A MONTHLY BUDGET',
-                  onHeroTap: () => _showSetBudgetDialog(context, ref, period),
-                  onTogglePrivacy:
-                      () => ref.read(privacyMaskProvider.notifier).toggle(),
-                  onPeriodTap: () => _showPeriodPicker(context, ref, period),
+                child: GestureDetector(
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    _showSetBudgetDialog(context, ref, period);
+                  },
+                  child: SpendSparklineCard(
+                    periodLabel: '$shortMonth · last 7 days',
+                    periodChipLabel: '$shortMonth ${period.year}',
+                    totalPaise: safeToSpendPaise,
+                    points: sparklinePoints,
+                    deltaPercent: deltaPercent,
+                    deltaComparisonLabel:
+                        deltaPercent != null
+                            ? 'vs ${_shortMonths[prevMonthIndex]}'
+                            : null,
+                    isMasked: isMasked,
+                    segments: [
+                      for (final item in breakdown)
+                        SparklineSegment(
+                          category: item.category,
+                          amountPaise: item.totalPaise,
+                        ),
+                    ],
+                    heroLabel: hasBudget ? 'SAFE TO SPEND' : 'SPENT THIS MONTH',
+                    heroCaption:
+                        hasBudget
+                            ? 'TAP TO ADJUST MONTHLY BUDGET'
+                            : 'TAP TO SET A MONTHLY BUDGET',
+                    onHeroTap: () => _showSetBudgetDialog(context, ref, period),
+                    onTogglePrivacy:
+                        () => ref.read(privacyMaskProvider.notifier).toggle(),
+                    onPeriodTap: () => _showPeriodPicker(context, ref, period),
+                  ),
                 ),
               ),
             ),
@@ -182,6 +188,8 @@ class HomeScreen extends ConsumerWidget {
                   child: _BudgetLine(
                     limitPaise: budgetLimitPaise,
                     spentPaise: summary.totalSpendPaise,
+                    year: period.year,
+                    month: period.month,
                     masked: isMasked,
                   ),
                 ),
@@ -608,63 +616,124 @@ class _MonthlySpendTrailing extends StatelessWidget {
 class _BudgetLine extends StatelessWidget {
   final int limitPaise;
   final int spentPaise;
+  final int year;
+  final int month;
   final bool masked;
 
   const _BudgetLine({
     required this.limitPaise,
     required this.spentPaise,
+    required this.year,
+    required this.month,
     required this.masked,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Wrap(
-      spacing: KharchaSpacing.s8,
-      runSpacing: KharchaSpacing.s4,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final now = DateTime.now();
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final isCurrentMonth = now.year == year && now.month == month;
+    final dayProgress =
+        isCurrentMonth
+            ? (now.day / daysInMonth).clamp(1 / daysInMonth, 1.0)
+            : 1.0;
+
+    final actualRatio =
+        limitPaise > 0 ? (spentPaise / limitPaise).clamp(0.0, 1.0) : 0.0;
+    final projectedRatio =
+        dayProgress > 0
+            ? (actualRatio / dayProgress).clamp(actualRatio, 1.0)
+            : actualRatio;
+
+    final Color barColor;
+    if (spentPaise > limitPaise) {
+      barColor = colors.semanticDebitAlert;
+    } else if (projectedRatio >= 1.0) {
+      barColor = colors.semanticWarning;
+    } else {
+      barColor = colors.brandPrimary;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'LIMIT',
-          style: KharchaTypography.labelCaps.copyWith(
-            color: colors.textTertiary,
-            fontSize: 9,
-          ),
+        Wrap(
+          spacing: KharchaSpacing.s8,
+          runSpacing: KharchaSpacing.s4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'LIMIT',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+                fontSize: 9,
+              ),
+            ),
+            const SizedBox(width: KharchaSpacing.s4),
+            RupeeAmountText(
+              paise: limitPaise,
+              masked: masked,
+              textAlign: TextAlign.start,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textSecondary,
+                fontSize: 10,
+              ),
+            ),
+            const SizedBox(width: KharchaSpacing.s8),
+            Text(
+              '·',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+                fontSize: 9,
+              ),
+            ),
+            const SizedBox(width: KharchaSpacing.s8),
+            Text(
+              'SPENT',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+                fontSize: 9,
+              ),
+            ),
+            const SizedBox(width: KharchaSpacing.s4),
+            RupeeAmountText(
+              paise: spentPaise,
+              masked: masked,
+              textAlign: TextAlign.start,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textSecondary,
+                fontSize: 10,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: KharchaSpacing.s4),
-        RupeeAmountText(
-          paise: limitPaise,
-          masked: masked,
-          textAlign: TextAlign.start,
-          style: KharchaTypography.labelCaps.copyWith(
-            color: colors.textSecondary,
-            fontSize: 10,
-          ),
-        ),
-        const SizedBox(width: KharchaSpacing.s8),
-        Text(
-          '·',
-          style: KharchaTypography.labelCaps.copyWith(
-            color: colors.textTertiary,
-            fontSize: 9,
-          ),
-        ),
-        const SizedBox(width: KharchaSpacing.s8),
-        Text(
-          'SPENT',
-          style: KharchaTypography.labelCaps.copyWith(
-            color: colors.textTertiary,
-            fontSize: 9,
-          ),
-        ),
-        const SizedBox(width: KharchaSpacing.s4),
-        RupeeAmountText(
-          paise: spentPaise,
-          masked: masked,
-          textAlign: TextAlign.start,
-          style: KharchaTypography.labelCaps.copyWith(
-            color: colors.textSecondary,
-            fontSize: 10,
+        const SizedBox(height: KharchaSpacing.s8),
+        ClipRRect(
+          key: const ValueKey('budget_fact_projection_bar'),
+          borderRadius: BorderRadius.circular(KharchaRadius.pill),
+          child: SizedBox(
+            height: 6,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: colors.surfaceElevated),
+                if (projectedRatio > actualRatio)
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: projectedRatio,
+                    child: ColoredBox(
+                      color: barColor.withValues(alpha: 0.28),
+                    ),
+                  ),
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: actualRatio,
+                  child: ColoredBox(color: barColor),
+                ),
+              ],
+            ),
           ),
         ),
       ],
