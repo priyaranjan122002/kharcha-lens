@@ -4,19 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/services/auth_service.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
+import 'package:kharcha_lens/app/theme/passbook.dart';
 
-/// Production-grade, local-first authentication screen for Kharcha App.
+/// Local-first authentication on a full paper page.
 ///
 /// Supports unified email + password sign-in (auto-creating a local account on
-/// first sign-in with an optional avatar style), persisted "Remember me",
-/// local password reset, 1-tap Google sign-in, and zero-lock-in guest access.
+/// first sign-in), persisted "Remember me", local password reset, 1-tap Google
+/// sign-in, and zero-lock-in guest access. No backdrop art, no glass card.
 class LoginScreen extends ConsumerStatefulWidget {
   final VoidCallback? onAuthenticated;
 
-  const LoginScreen({
-    super.key,
-    this.onAuthenticated,
-  });
+  const LoginScreen({super.key, this.onAuthenticated});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -92,7 +90,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _errorMessage = 'Could not sign in with Google. Please try again.',
+        () =>
+            _errorMessage = 'Could not sign in with Google. Please try again.',
       );
     } finally {
       if (mounted) {
@@ -113,9 +112,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
     if (password.length < 6) {
-      setState(
-        () => _errorMessage = 'Password must be at least 6 characters.',
-      );
+      setState(() => _errorMessage = 'Password must be at least 6 characters.');
       return;
     }
 
@@ -126,10 +123,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
-      await ref.read(authUserProvider.notifier).signInOrRegisterWithEmail(
-            email: email,
-            password: password,
-          );
+      await ref
+          .read(authUserProvider.notifier)
+          .signInOrRegisterWithEmail(email: email, password: password);
       _persistRememberMe(email);
       if (!mounted) return;
       widget.onAuthenticated?.call();
@@ -139,7 +135,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _errorMessage = 'Authentication failed. Please check your details.',
+        () =>
+            _errorMessage = 'Authentication failed. Please check your details.',
       );
     } finally {
       if (mounted) {
@@ -166,7 +163,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _errorMessage = 'Could not start guest session. Please try again.',
+        () =>
+            _errorMessage = 'Could not start guest session. Please try again.',
       );
     } finally {
       if (mounted) {
@@ -182,12 +180,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _ResetPasswordSheet(
-        initialEmail: _emailController.text.trim(),
-        onReset: (email, newPassword) => ref
-            .read(authUserProvider.notifier)
-            .resetLocalPassword(email: email, newPassword: newPassword),
-      ),
+      builder:
+          (sheetContext) => _ResetPasswordSheet(
+            initialEmail: _emailController.text.trim(),
+            onReset:
+                (email, newPassword) => ref
+                    .read(authUserProvider.notifier)
+                    .resetLocalPassword(email: email, newPassword: newPassword),
+          ),
     );
     if (updated == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -198,473 +198,344 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  InputDecoration _inputDecoration(
-    KharchaColors colors, {
-    required String label,
-    required String hint,
-    required IconData prefixIcon,
-    Widget? suffixIcon,
-  }) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(28),
-      borderSide: BorderSide(color: colors.borderHairline, width: 1),
-    );
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: KharchaTypography.labelMeta.copyWith(
-        color: colors.textSecondary,
-      ),
-      hintStyle: KharchaTypography.bodyDefault.copyWith(
-        color: colors.textTertiary,
-      ),
-      filled: true,
-      fillColor: colors.surfaceSubtle,
-      prefixIcon: Icon(prefixIcon, size: 18, color: colors.textSecondary),
-      suffixIcon: suffixIcon,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: KharchaSpacing.s20,
-        vertical: KharchaSpacing.s16,
-      ),
-      border: border,
-      enabledBorder: border,
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(28),
-        borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final isDark = context.isDarkOled;
-    final backdropColor = isDark ? colors.bgCanvas : colors.brandPrimary;
-    final onBackdropPrimary =
-        isDark ? colors.textPrimary : colors.brandOnPrimary;
-    final onBackdropSecondary = isDark
-        ? colors.textSecondary
-        : colors.brandOnPrimary.withValues(alpha: 0.84);
 
     return Scaffold(
-      backgroundColor: backdropColor,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: _BackdropArchitecturalAccent(
-                isDark: isDark,
-                colors: colors,
-              ),
-            ),
-          ),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s20,
-                  vertical: KharchaSpacing.s12,
+      backgroundColor: colors.bgCanvas,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder:
+              (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  KharchaSpacing.s24,
+                  KharchaSpacing.s16,
+                  KharchaSpacing.s24,
+                  KharchaSpacing.s24,
                 ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       maxWidth: 420,
-                      minHeight: constraints.maxHeight - KharchaSpacing.s12 * 2,
+                      minHeight:
+                          constraints.maxHeight -
+                          (KharchaSpacing.s32 + KharchaSpacing.s8),
                     ),
-                    child: IntrinsicHeight(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Spacer(),
-                          const SizedBox(height: KharchaSpacing.s8),
-
-                          // 1. Centered Floating Rounded Card
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: KharchaSpacing.s24,
-                              vertical: 28,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? colors.surfaceElevated
-                                  : colors.surfacePrimary,
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: isDark
-                                    ? colors.borderHairline
-                                    : colors.brandOnPrimary
-                                        .withValues(alpha: 0.14),
-                                width: 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Wordmark as a stamp, not a branded card.
+                        Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  KharchaRadius.squircle,
+                                ),
+                                border: Border.all(
+                                  color: colors.borderHairline,
+                                  width: 1,
+                                ),
                               ),
-                              boxShadow: isDark
-                                  ? null
-                                  : [
-                                      BoxShadow(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.16),
-                                        blurRadius: 32,
-                                        offset: const Offset(0, 14),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.menu_book_outlined,
+                                size: 17,
+                                color: colors.brandPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: KharchaSpacing.s12),
+                            Text(
+                              'Kharcha App',
+                              style: KharchaTypography.titleCard.copyWith(
+                                color: colors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: KharchaSpacing.s48),
+
+                        Text(
+                          'Your money,\nin plain sight.',
+                          style: KharchaTypography.displaySerif.copyWith(
+                            color: colors.textPrimary,
+                            fontSize: 42,
+                          ),
+                        ),
+                        const SizedBox(height: KharchaSpacing.s12),
+                        Text(
+                          'Every UPI alert parsed on this device.',
+                          style: KharchaTypography.bodyDefault.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: KharchaSpacing.s32),
+
+                        TextField(
+                          controller: _emailController,
+                          enabled: !_isLoading,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.next,
+                          style: KharchaTypography.bodyDefault.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                          decoration: _hairlineField(
+                            colors,
+                            label: 'Email',
+                            hint: 'example@gmail.com',
+                            prefixIcon: Icons.mail_outline_rounded,
+                          ),
+                        ),
+                        const SizedBox(height: KharchaSpacing.s8),
+                        TextField(
+                          controller: _passwordController,
+                          enabled: !_isLoading,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _handleEmailSubmit(),
+                          style: KharchaTypography.bodyDefault.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                          decoration: _hairlineField(
+                            colors,
+                            label: 'Password',
+                            hint: 'Enter your password',
+                            prefixIcon: Icons.lock_outline_rounded,
+                            suffixIcon: IconButton(
+                              onPressed:
+                                  () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                              tooltip:
+                                  _obscurePassword
+                                      ? 'Show password'
+                                      : 'Hide password',
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                size: 18,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: KharchaSpacing.s8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap:
+                                    _isLoading
+                                        ? null
+                                        : () {
+                                          HapticFeedback.selectionClick();
+                                          setState(
+                                            () => _rememberMe = !_rememberMe,
+                                          );
+                                        },
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: Checkbox(
+                                          value: _rememberMe,
+                                          onChanged:
+                                              _isLoading
+                                                  ? null
+                                                  : (value) {
+                                                    HapticFeedback.selectionClick();
+                                                    setState(
+                                                      () =>
+                                                          _rememberMe =
+                                                              value ?? false,
+                                                    );
+                                                  },
+                                          activeColor: colors.brandPrimary,
+                                          checkColor: colors.brandOnPrimary,
+                                          side: BorderSide(
+                                            color: colors.borderHairline,
+                                            width: 1.2,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                          ),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                      ),
+                                      const SizedBox(width: KharchaSpacing.s8),
+                                      Flexible(
+                                        child: Text(
+                                          'Remember me',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: KharchaTypography.labelMeta
+                                              .copyWith(
+                                                color: colors.textSecondary,
+                                              ),
+                                        ),
                                       ),
                                     ],
+                                  ),
+                                ),
+                              ),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Top Brand Header (centered emerald mark + title)
-                                Center(
-                                  child: Container(
-                                    width: 48,
-                                    height: 48,
-                                    decoration: BoxDecoration(
-                                      color: colors.brandTint,
-                                      borderRadius: BorderRadius.circular(
-                                        KharchaRadius.groupedList,
-                                      ),
-                                      border: Border.all(
-                                        color: colors.brandPrimary
-                                            .withValues(alpha: 0.24),
-                                        width: 1,
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Icon(
-                                      Icons.account_balance_wallet_rounded,
-                                      color: colors.brandPrimary,
-                                      size: 24,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: KharchaSpacing.s12),
-                                Text(
-                                  'Kharcha App',
-                                  textAlign: TextAlign.center,
-                                  style: KharchaTypography.displayHero.copyWith(
-                                    fontSize: 24,
-                                    height: 30 / 24,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: KharchaSpacing.s24),
-
-                                // Pill Inputs
-                                TextField(
-                                  controller: _emailController,
-                                  enabled: !_isLoading,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autocorrect: false,
-                                  textInputAction: TextInputAction.next,
-                                  style: KharchaTypography.bodyDefault.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                  decoration: _inputDecoration(
-                                    colors,
-                                    label: 'Email',
-                                    hint: 'example@gmail.com',
-                                    prefixIcon: Icons.mail_outline_rounded,
-                                  ),
-                                ),
-                                const SizedBox(height: KharchaSpacing.s12),
-                                TextField(
-                                  controller: _passwordController,
-                                  enabled: !_isLoading,
-                                  obscureText: _obscurePassword,
-                                  textInputAction: TextInputAction.done,
-                                  onSubmitted: (_) => _handleEmailSubmit(),
-                                  style: KharchaTypography.bodyDefault.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                  decoration: _inputDecoration(
-                                    colors,
-                                    label: 'Password',
-                                    hint: 'Enter your password',
-                                    prefixIcon: Icons.lock_outline_rounded,
-                                    suffixIcon: IconButton(
-                                      onPressed: () => setState(
-                                        () => _obscurePassword =
-                                            !_obscurePassword,
-                                      ),
-                                      tooltip: _obscurePassword
-                                          ? 'Show password'
-                                          : 'Hide password',
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                        size: 18,
-                                        color: colors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                                // Remember & Forgot Row
-                                const SizedBox(height: KharchaSpacing.s12),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Flexible(
-                                      child: InkWell(
-                                        onTap: _isLoading
-                                            ? null
-                                            : () {
-                                                HapticFeedback.selectionClick();
-                                                setState(
-                                                  () => _rememberMe =
-                                                      !_rememberMe,
-                                                );
-                                              },
-                                        borderRadius: BorderRadius.circular(
-                                          KharchaRadius.squircle,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: KharchaSpacing.s4,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              SizedBox(
-                                                width: 22,
-                                                height: 22,
-                                                child: Checkbox(
-                                                  value: _rememberMe,
-                                                  onChanged: _isLoading
-                                                      ? null
-                                                      : (value) {
-                                                          HapticFeedback
-                                                              .selectionClick();
-                                                          setState(
-                                                            () => _rememberMe =
-                                                                value ?? false,
-                                                          );
-                                                        },
-                                                  activeColor:
-                                                      colors.brandPrimary,
-                                                  checkColor:
-                                                      colors.brandOnPrimary,
-                                                  side: BorderSide(
-                                                    color:
-                                                        colors.borderHairline,
-                                                    width: 1.5,
-                                                  ),
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                      5,
-                                                    ),
-                                                  ),
-                                                  materialTapTargetSize:
-                                                      MaterialTapTargetSize
-                                                          .shrinkWrap,
-                                                  visualDensity:
-                                                      VisualDensity.compact,
-                                                ),
-                                              ),
-                                              const SizedBox(
-                                                width: KharchaSpacing.s8,
-                                              ),
-                                              Flexible(
-                                                child: Text(
-                                                  'Remember me',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: KharchaTypography
-                                                      .labelMeta
-                                                      .copyWith(
-                                                    color: colors.textSecondary,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: KharchaSpacing.s8),
-                                    TextButton(
-                                      onPressed: _isLoading
-                                          ? null
-                                          : _openForgotPasswordSheet,
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: colors.brandPrimary,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: KharchaSpacing.s8,
-                                          vertical: KharchaSpacing.s4,
-                                        ),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      child: Text(
-                                        'Forgot password?',
-                                        style: KharchaTypography.labelMeta
-                                            .copyWith(
-                                          color: colors.brandPrimary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                // Inline Error Banner
-                                if (_errorMessage != null) ...[
-                                  const SizedBox(height: KharchaSpacing.s12),
-                                  _InlineErrorBanner(message: _errorMessage!),
-                                ],
-
-                                const SizedBox(height: KharchaSpacing.s20),
-
-                                // Primary Pill CTA
-                                Center(
-                                  child: SizedBox(
-                                    height: 50,
-                                    child: FilledButton(
-                                      onPressed: _isLoading
-                                          ? null
-                                          : _handleEmailSubmit,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: colors.brandPrimary,
-                                        foregroundColor: colors.brandOnPrimary,
-                                        minimumSize: const Size(220, 50),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: KharchaSpacing.s32,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            KharchaRadius.pill,
-                                          ),
-                                        ),
-                                        textStyle: KharchaTypography.titleCard,
-                                      ),
-                                      child: _isLoading
-                                          ? SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2.2,
-                                                color: colors.brandOnPrimary,
-                                              ),
-                                            )
-                                          : const Text('Sign In'),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(height: KharchaSpacing.s16),
-
-                          // 2. Below the Card (on the deep backdrop)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Divider(
-                                  color: onBackdropSecondary.withValues(
-                                    alpha: 0.32,
-                                  ),
-                                  thickness: 1,
-                                  height: 1,
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: KharchaSpacing.s12,
-                                ),
-                                child: Text(
-                                  'or',
-                                  style: KharchaTypography.labelMeta.copyWith(
-                                    color: onBackdropSecondary,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Divider(
-                                  color: onBackdropSecondary.withValues(
-                                    alpha: 0.32,
-                                  ),
-                                  thickness: 1,
-                                  height: 1,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: KharchaSpacing.s12),
-
-                          _GoogleContinueButton(
-                            isLoading: _isLoading,
-                            onPressed: _handleGoogleSignIn,
-                            labelColor: onBackdropPrimary,
-                          ),
-
-                          const Spacer(),
-                          const SizedBox(height: KharchaSpacing.s16),
-
-                          // Guest CTA + offline trust caption
-                          Center(
-                            child: TextButton(
+                            TextButton(
                               onPressed:
-                                  _isLoading ? null : _handleContinueAsGuest,
+                                  _isLoading ? null : _openForgotPasswordSheet,
                               style: TextButton.styleFrom(
-                                foregroundColor: onBackdropPrimary,
+                                foregroundColor: colors.textSecondary,
+                                minimumSize: const Size(48, 48),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: KharchaSpacing.s16,
-                                  vertical: KharchaSpacing.s8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    KharchaRadius.pill,
-                                  ),
+                                  horizontal: KharchaSpacing.s8,
                                 ),
                               ),
                               child: Text(
-                                'Continue without an account',
+                                'Forgot password?',
                                 style: KharchaTypography.labelMeta.copyWith(
-                                  color: onBackdropPrimary,
-                                  fontWeight: FontWeight.w600,
+                                  color: colors.textSecondary,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: colors.borderHairline,
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: KharchaSpacing.s4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.lock_outline_rounded,
-                                size: 12,
-                                color: onBackdropSecondary,
+                          ],
+                        ),
+
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: KharchaSpacing.s12),
+                          _InlineErrorBanner(message: _errorMessage!),
+                        ],
+
+                        const SizedBox(height: KharchaSpacing.s16),
+                        LedgerButton(
+                          label: _isLoading ? 'Signing in…' : 'Sign In',
+                          onTap: _isLoading ? null : _handleEmailSubmit,
+                        ),
+
+                        const SizedBox(height: KharchaSpacing.s24),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                height: 0.75,
+                                color: colors.borderHairline,
                               ),
-                              const SizedBox(width: KharchaSpacing.s4),
-                              Flexible(
-                                child: Text(
-                                  '100% offline • Zero cloud telemetry',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: KharchaTypography.labelMeta.copyWith(
-                                    color: onBackdropSecondary,
-                                  ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: KharchaSpacing.s12,
+                              ),
+                              child: Text(
+                                'or',
+                                style: KharchaTypography.labelCaps.copyWith(
+                                  color: colors.textTertiary,
                                 ),
                               ),
-                            ],
+                            ),
+                            Expanded(
+                              child: Container(
+                                height: 0.75,
+                                color: colors.borderHairline,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: KharchaSpacing.s16),
+                        _GoogleContinueButton(
+                          isLoading: _isLoading,
+                          onPressed: _handleGoogleSignIn,
+                        ),
+                        const SizedBox(height: KharchaSpacing.s16),
+                        Center(
+                          child: TextButton(
+                            onPressed:
+                                _isLoading ? null : _handleContinueAsGuest,
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.textSecondary,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            child: Text(
+                              'Continue without an account',
+                              style: KharchaTypography.labelMeta.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: KharchaSpacing.s8),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: KharchaSpacing.s24),
+                        Center(
+                          child: Text(
+                            '100% ON-DEVICE · NO CLOUD',
+                            textAlign: TextAlign.center,
+                            style: KharchaTypography.labelCaps.copyWith(
+                              color: colors.textTertiary,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+InputDecoration _hairlineField(
+  KharchaColors colors, {
+  required String label,
+  required String hint,
+  required IconData prefixIcon,
+  Widget? suffixIcon,
+}) {
+  final border = UnderlineInputBorder(
+    borderSide: BorderSide(color: colors.borderHairline, width: 1),
+  );
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    labelStyle: KharchaTypography.labelCaps.copyWith(
+      color: colors.textTertiary,
+      letterSpacing: 0.5,
+    ),
+    floatingLabelStyle: KharchaTypography.labelCaps.copyWith(
+      color: colors.textSecondary,
+      letterSpacing: 0.5,
+    ),
+    hintStyle: KharchaTypography.bodyDefault.copyWith(
+      color: colors.textTertiary,
+    ),
+    filled: false,
+    prefixIcon: Icon(prefixIcon, size: 18, color: colors.textSecondary),
+    prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 48),
+    suffixIcon: suffixIcon,
+    contentPadding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
+    border: border,
+    enabledBorder: border,
+    focusedBorder: UnderlineInputBorder(
+      borderSide: BorderSide(color: colors.brandPrimary, width: 1.5),
+    ),
+  );
 }
 
 class _ResetPasswordSheet extends StatefulWidget {
@@ -742,26 +613,19 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
     final colors = KharchaColors.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(KharchaRadius.button),
-      borderSide: BorderSide(color: colors.borderHairline, width: 1),
-    );
-
     return Container(
       padding: EdgeInsets.fromLTRB(
         KharchaSpacing.s24,
-        KharchaSpacing.s16,
+        KharchaSpacing.s8,
         KharchaSpacing.s24,
         KharchaSpacing.s24 + bottomInset,
       ),
       decoration: BoxDecoration(
-        color: colors.surfacePrimary,
+        color: colors.surfaceElevated,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(KharchaRadius.bottomSheet),
         ),
-        border: Border(
-          top: BorderSide(color: colors.borderHairline, width: 1),
-        ),
+        border: Border.all(color: colors.borderHairline, width: 1),
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -770,24 +634,23 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
           children: [
             Center(
               child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.borderHairline,
-                  borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                ),
+                width: 32,
+                height: 2,
+                color: colors.borderHairline,
               ),
             ),
             const SizedBox(height: KharchaSpacing.s16),
             Text(
               'Reset Local Password',
-              style: KharchaTypography.titleSection.copyWith(
+              style: KharchaTypography.displaySerif.copyWith(
                 color: colors.textPrimary,
+                fontSize: 26,
               ),
             ),
             const SizedBox(height: KharchaSpacing.s8),
             Text(
-              'Kharcha App stores your account offline on this device. Enter your registered email and a new password to reset it locally.',
+              'Your account lives offline on this device. Enter your registered '
+              'email and a new password to reset it locally.',
               style: KharchaTypography.bodyDefault.copyWith(
                 color: colors.textSecondary,
               ),
@@ -806,31 +669,14 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
               style: KharchaTypography.bodyDefault.copyWith(
                 color: colors.textPrimary,
               ),
-              decoration: InputDecoration(
-                labelText: 'Account Email',
-                hintText: 'example@gmail.com',
-                labelStyle: KharchaTypography.labelMeta.copyWith(
-                  color: colors.textSecondary,
-                ),
-                hintStyle: KharchaTypography.bodyDefault.copyWith(
-                  color: colors.textTertiary,
-                ),
-                filled: true,
-                fillColor: colors.surfaceSubtle,
-                prefixIcon: Icon(
-                  Icons.mail_outline_rounded,
-                  size: 18,
-                  color: colors.textSecondary,
-                ),
-                border: border,
-                enabledBorder: border,
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
-                ),
+              decoration: _hairlineField(
+                colors,
+                label: 'Account Email',
+                hint: 'example@gmail.com',
+                prefixIcon: Icons.mail_outline_rounded,
               ),
             ),
-            const SizedBox(height: KharchaSpacing.s12),
+            const SizedBox(height: KharchaSpacing.s8),
             TextField(
               controller: _newPasswordController,
               enabled: !_submitting,
@@ -840,22 +686,11 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
               style: KharchaTypography.bodyDefault.copyWith(
                 color: colors.textPrimary,
               ),
-              decoration: InputDecoration(
-                labelText: 'New Password',
-                hintText: 'At least 6 characters',
-                labelStyle: KharchaTypography.labelMeta.copyWith(
-                  color: colors.textSecondary,
-                ),
-                hintStyle: KharchaTypography.bodyDefault.copyWith(
-                  color: colors.textTertiary,
-                ),
-                filled: true,
-                fillColor: colors.surfaceSubtle,
-                prefixIcon: Icon(
-                  Icons.lock_outline_rounded,
-                  size: 18,
-                  color: colors.textSecondary,
-                ),
+              decoration: _hairlineField(
+                colors,
+                label: 'New Password',
+                hint: 'At least 6 characters',
+                prefixIcon: Icons.lock_outline_rounded,
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _obscure = !_obscure),
                   icon: Icon(
@@ -866,38 +701,12 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
                     color: colors.textSecondary,
                   ),
                 ),
-                border: border,
-                enabledBorder: border,
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(KharchaRadius.button),
-                  borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
-                ),
               ),
             ),
-            const SizedBox(height: KharchaSpacing.s20),
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                onPressed: _submitting ? null : _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.brandPrimary,
-                  foregroundColor: colors.brandOnPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                  ),
-                  textStyle: KharchaTypography.titleCard,
-                ),
-                child: _submitting
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: colors.brandOnPrimary,
-                        ),
-                      )
-                    : const Text('Update Password'),
-              ),
+            const SizedBox(height: KharchaSpacing.s24),
+            LedgerButton(
+              label: _submitting ? 'Updating…' : 'Update Password',
+              onTap: _submitting ? null : _submit,
             ),
           ],
         ),
@@ -909,83 +718,59 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
 class _GoogleContinueButton extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onPressed;
-  final Color labelColor;
 
   const _GoogleContinueButton({
     required this.isLoading,
     required this.onPressed,
-    required this.labelColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final isDark = context.isDarkOled;
 
-    return Center(
-      child: Semantics(
-        label: 'Continue with Google',
-        button: true,
-        child: Tooltip(
-          message: 'Continue with Google',
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: isLoading ? null : onPressed,
-              borderRadius: BorderRadius.circular(KharchaRadius.groupedList),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s16,
-                  vertical: KharchaSpacing.s4,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? colors.surfaceElevated
-                            : colors.surfacePrimary,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isDark
-                              ? colors.borderHairline
-                              : colors.brandOnPrimary.withValues(alpha: 0.25),
-                          width: 1,
-                        ),
-                        boxShadow: isDark
-                            ? null
-                            : [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.14),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 5),
-                                ),
-                              ],
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'G',
-                        style: KharchaTypography.titleSection.copyWith(
-                          color: colors.brandPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
+    return Semantics(
+      label: 'Continue with Google',
+      button: true,
+      child: Tooltip(
+        message: 'Continue with Google',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: isLoading ? null : onPressed,
+            borderRadius: BorderRadius.circular(KharchaRadius.button),
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(KharchaRadius.button),
+                border: Border.all(color: colors.borderHairline, width: 1),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: colors.borderHairline),
+                    ),
+                    child: Text(
+                      'G',
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.brandPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: KharchaSpacing.s8),
-                    Text(
-                      'Continue with Google',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KharchaTypography.labelMeta.copyWith(
-                        color: labelColor,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  ),
+                  const SizedBox(width: KharchaSpacing.s12),
+                  Text(
+                    'Continue with Google',
+                    style: KharchaTypography.titleCard.copyWith(
+                      color: colors.textPrimary,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1009,10 +794,9 @@ class _InlineErrorBanner extends StatelessWidget {
         vertical: KharchaSpacing.s12,
       ),
       decoration: BoxDecoration(
-        color: colors.semanticDebitAlert.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(KharchaRadius.squircle),
         border: Border.all(
-          color: colors.semanticDebitAlert.withValues(alpha: 0.3),
+          color: colors.semanticDebitAlert.withValues(alpha: 0.45),
           width: 1,
         ),
       ),
@@ -1035,74 +819,6 @@ class _InlineErrorBanner extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _BackdropArchitecturalAccent extends StatelessWidget {
-  final bool isDark;
-  final KharchaColors colors;
-
-  const _BackdropArchitecturalAccent({
-    required this.isDark,
-    required this.colors,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ringColor = isDark
-        ? colors.brandPrimary.withValues(alpha: 0.08)
-        : colors.brandOnPrimary.withValues(alpha: 0.08);
-    final glowColor = isDark
-        ? colors.brandPrimary.withValues(alpha: 0.10)
-        : colors.brandOnPrimary.withValues(alpha: 0.09);
-
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        OverflowBox(
-          maxWidth: 540,
-          maxHeight: 540,
-          child: Container(
-            width: 540,
-            height: 540,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  glowColor,
-                  glowColor.withValues(alpha: 0),
-                ],
-                stops: const [0.0, 0.72],
-              ),
-            ),
-          ),
-        ),
-        OverflowBox(
-          maxWidth: 460,
-          maxHeight: 460,
-          child: Container(
-            width: 460,
-            height: 460,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: ringColor, width: 1),
-            ),
-          ),
-        ),
-        OverflowBox(
-          maxWidth: 340,
-          maxHeight: 340,
-          child: Container(
-            width: 340,
-            height: 340,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: ringColor, width: 1),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

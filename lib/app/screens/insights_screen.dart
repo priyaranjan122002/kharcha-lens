@@ -6,26 +6,21 @@ import '../data/repositories/transaction_repository.dart';
 import '../providers/app_providers.dart';
 import '../theme/category_palette.dart';
 import '../theme/kharchalens_theme.dart';
+import '../theme/passbook.dart';
 import '../widgets/category_breakdown_card.dart';
 import '../widgets/category_budget_dialog.dart';
 import '../widgets/rupee_amount_text.dart';
 import '../widgets/shareable_month_card.dart';
 
-/// Insights & Recurring screen for KharchaLens v1.
+/// Insights & Recurring, kept as a set of ledger sections.
 ///
-/// Displays:
-/// - Period header with month switcher (`selectedPeriodProvider`)
-/// - Category spend breakdown (`categoryBreakdownProvider`)
-/// - Top merchants (`topMerchantsProvider`)
-/// - Detected recurring subscriptions (`recurringSubscriptionsProvider`)
-/// - Upcoming bank e-mandates (`upcomingMandatesProvider`) with dismiss action
+/// Period is an underline tab row; no pills. Spend is one 100% rule, legend
+/// rows, then 2dp category bars. Merchants, subscriptions and mandates are
+/// ruled rows, never cards inside cards.
 class InsightsScreen extends ConsumerWidget {
   final ValueChanged<String>? onCategoryTap;
 
-  const InsightsScreen({
-    super.key,
-    this.onCategoryTap,
-  });
+  const InsightsScreen({super.key, this.onCategoryTap});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,123 +34,131 @@ class InsightsScreen extends ConsumerWidget {
     final recurring = ref.watch(recurringSubscriptionsProvider);
     final mandates = ref.watch(upcomingMandatesProvider);
 
-    final categoryBudgets = budgets
-        .where((b) => b.category != 'ALL' && b.limitPaise > 0)
-        .toList();
+    final categoryBudgets =
+        budgets.where((b) => b.category != 'ALL' && b.limitPaise > 0).toList();
     final spentByCategory = <String, int>{
       for (final item in breakdown) item.category: item.totalPaise,
     };
 
-    final categoryItems = breakdown
-        .map(
-          (e) => CategorySpendItem(
-            category: e.category,
-            amountPaise: e.totalPaise,
-          ),
-        )
-        .toList();
+    final categoryItems =
+        breakdown
+            .map(
+              (e) => CategorySpendItem(
+                category: e.category,
+                amountPaise: e.totalPaise,
+              ),
+            )
+            .toList();
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Insights & Recurring'),
-        actions: [
-          IconButton(
-            tooltip: 'Share Month',
-            icon: const Icon(
-              Icons.ios_share_rounded,
-              size: 20,
-            ),
-            onPressed: () {
-              ShareableMonthCard.showPreviewSheet(
-                context,
-                year: period.year,
-                month: period.month,
-                totalSpendPaise: summary.totalSpendPaise,
-                transactionCount: summary.transactionCount,
-                categories: breakdown,
-                masked: masked,
-              );
-            },
-          ),
-          IconButton(
-            tooltip: masked ? 'Show amounts' : 'Hide amounts',
-            icon: Icon(
-              masked ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-              size: 20,
-            ),
-            onPressed: () => ref.read(privacyMaskProvider.notifier).toggle(),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             KharchaSpacing.s16,
-            KharchaSpacing.s8,
+            KharchaSpacing.s12,
             KharchaSpacing.s16,
             KharchaSpacing.s32,
           ),
           children: [
-            _PeriodSwitcherHeader(
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'INSIGHTS · RECURRING',
+                    style: KharchaTypography.labelCaps.copyWith(
+                      color: colors.textTertiary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Share Month',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.ios_share_rounded,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () {
+                    ShareableMonthCard.showPreviewSheet(
+                      context,
+                      year: period.year,
+                      month: period.month,
+                      totalSpendPaise: summary.totalSpendPaise,
+                      transactionCount: summary.transactionCount,
+                      categories: breakdown,
+                      masked: masked,
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: masked ? 'Show amounts' : 'Hide amounts',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    masked
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed:
+                      () => ref.read(privacyMaskProvider.notifier).toggle(),
+                ),
+              ],
+            ),
+            const SizedBox(height: KharchaSpacing.s4),
+            _PeriodTabs(
               year: period.year,
               month: period.month,
-              onPrevious: () =>
-                  ref.read(selectedPeriodProvider.notifier).previousMonth(),
-              onNext: () =>
-                  ref.read(selectedPeriodProvider.notifier).nextMonth(),
+              onSelect:
+                  (year, month) => ref
+                      .read(selectedPeriodProvider.notifier)
+                      .setPeriod(year, month),
             ),
-            const SizedBox(height: KharchaSpacing.s16),
+            const SizedBox(height: KharchaSpacing.s20),
 
-            // Category Breakdown
             CategoryBreakdownCard(
+              title: 'Where it went',
               items: categoryItems,
               masked: masked,
-              onCategoryTap: onCategoryTap == null
-                  ? null
-                  : (item) => onCategoryTap!(item.category),
+              onCategoryTap:
+                  onCategoryTap == null
+                      ? null
+                      : (item) => onCategoryTap!(item.category),
             ),
-            const SizedBox(height: KharchaSpacing.s16),
+            const SizedBox(height: KharchaSpacing.s20),
 
-            // Per-Category Monthly Budgets
-            _CategoryBudgetsCard(
+            _CategoryBudgetsSection(
               budgets: categoryBudgets,
               spentByCategory: spentByCategory,
               masked: masked,
-              onAdd: () => showCategoryBudgetDialog(
-                context,
-                repo: ref.read(repositoryProvider),
-                period: period,
-              ),
-              onEdit: (budget) => showCategoryBudgetDialog(
-                context,
-                repo: ref.read(repositoryProvider),
-                period: period,
-                existing: budget,
-              ),
+              onAdd:
+                  () => showCategoryBudgetDialog(
+                    context,
+                    repo: ref.read(repositoryProvider),
+                    period: period,
+                  ),
+              onEdit:
+                  (budget) => showCategoryBudgetDialog(
+                    context,
+                    repo: ref.read(repositoryProvider),
+                    period: period,
+                    existing: budget,
+                  ),
             ),
-            const SizedBox(height: KharchaSpacing.s16),
+            const SizedBox(height: KharchaSpacing.s20),
 
-            // Top Merchants
-            _TopMerchantsCard(
-              merchants: topMerchants,
-              masked: masked,
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
+            _TopMerchantsSection(merchants: topMerchants, masked: masked),
+            const SizedBox(height: KharchaSpacing.s20),
 
-            // Recurring & Subscriptions
-            _RecurringSubscriptionsCard(
-              subscriptions: recurring,
-              masked: masked,
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
+            _RecurringSection(subscriptions: recurring, masked: masked),
+            const SizedBox(height: KharchaSpacing.s20),
 
-            // Upcoming Bills & Mandates
-            _UpcomingMandatesCard(
+            _MandatesSection(
               mandates: mandates,
               masked: masked,
-              onDismiss: (id) =>
-                  ref.read(repositoryProvider).dismissMandate(id),
+              onDismiss:
+                  (id) => ref.read(repositoryProvider).dismissMandate(id),
             ),
           ],
         ),
@@ -164,72 +167,113 @@ class InsightsScreen extends ConsumerWidget {
   }
 }
 
-class _PeriodSwitcherHeader extends StatelessWidget {
+// ---------------------------------------------------------------------------
+// Period tabs
+// ---------------------------------------------------------------------------
+
+class _PeriodTabs extends StatelessWidget {
   final int year;
   final int month;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
+  final void Function(int year, int month) onSelect;
 
-  const _PeriodSwitcherHeader({
+  const _PeriodTabs({
     required this.year,
     required this.month,
-    required this.onPrevious,
-    required this.onNext,
+    required this.onSelect,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.groupedList,
+    final now = DateTime.now();
+    final options = <(int, int)>[];
+    for (var i = 5; i >= 0; i--) {
+      final dt = DateTime(now.year, now.month - i, 1);
+      options.add((dt.year, dt.month));
+    }
+    if (!options.any((o) => o.$1 == year && o.$2 == month)) {
+      options.add((year, month));
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: colors.borderHairline, width: 0.75),
+        ),
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: KharchaSpacing.s12,
-        vertical: KharchaSpacing.s8,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Previous month',
-            onPressed: onPrevious,
-            icon: Icon(
-              Icons.chevron_left_rounded,
-              color: colors.textPrimary,
-            ),
-          ),
-          Expanded(
-            child: Text(
-              _formatMonthYear(year, month),
-              textAlign: TextAlign.center,
-              style: KharchaTypography.titleCard.copyWith(
-                color: colors.textPrimary,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final option in options)
+              _PeriodTab(
+                label:
+                    '${_shortMonthNames[option.$2 - 1].toUpperCase()} ${(option.$1 % 100).toString().padLeft(2, '0')}',
+                active: option.$1 == year && option.$2 == month,
+                onTap: () => onSelect(option.$1, option.$2),
               ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Next month',
-            onPressed: onNext,
-            icon: Icon(
-              Icons.chevron_right_rounded,
-              color: colors.textPrimary,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _CategoryBudgetsCard extends StatelessWidget {
+class _PeriodTab extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _PeriodTab({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: active ? colors.accentMargin : Colors.transparent,
+                width: 2,
+              ),
+            ),
+          ),
+          child: Text(
+            label,
+            style: KharchaTypography.labelCaps.copyWith(
+              color: active ? colors.textPrimary : colors.textTertiary,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Category budgets
+// ---------------------------------------------------------------------------
+
+class _CategoryBudgetsSection extends StatelessWidget {
   final List<BudgetRecord> budgets;
   final Map<String, int> spentByCategory;
   final bool masked;
   final VoidCallback onAdd;
   final ValueChanged<BudgetRecord> onEdit;
 
-  const _CategoryBudgetsCard({
+  const _CategoryBudgetsSection({
     required this.budgets,
     required this.spentByCategory,
     required this.masked,
@@ -240,82 +284,67 @@ class _CategoryBudgetsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Category Budgets',
-                  style: KharchaTypography.titleSection.copyWith(
-                    color: colors.textPrimary,
-                  ),
+    return LedgerSection(
+      label: 'CATEGORY LIMITS',
+      action: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onAdd,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '+ ADD',
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.brandPrimary,
                 ),
               ),
-              TextButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add'),
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.brandPrimary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KharchaSpacing.s8,
-                    vertical: KharchaSpacing.s4,
-                  ),
-                  minimumSize: const Size(44, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: KharchaSpacing.s12),
-          if (budgets.isEmpty)
-            const _CardEmptyState(
-              icon: Icons.pie_chart_outline_rounded,
-              message:
-                  'No category budgets set for this month. Tap "Add" to cap a category.',
-            )
-          else
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < budgets.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      color: colors.borderHairline,
-                    ),
-                  _CategoryBudgetProgressRow(
-                    budget: budgets[i],
-                    spentPaise: spentByCategory[budgets[i].category] ?? 0,
-                    masked: masked,
-                    onTap: () => onEdit(budgets[i]),
-                  ),
-                ],
-              ],
             ),
-        ],
+          ),
+        ),
       ),
+      children: [
+        if (budgets.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s16,
+              vertical: KharchaSpacing.s12,
+            ),
+            child: Text(
+              'NO CATEGORY LIMITS FOR THIS MONTH.',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+                letterSpacing: 0.3,
+              ),
+            ),
+          )
+        else
+          for (var i = 0; i < budgets.length; i++) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: KharchaSpacing.s16),
+                child: LedgerRule(color: colors.borderHairline),
+              ),
+            _CategoryBudgetRow(
+              budget: budgets[i],
+              spentPaise: spentByCategory[budgets[i].category] ?? 0,
+              masked: masked,
+              onTap: () => onEdit(budgets[i]),
+            ),
+          ],
+      ],
     );
   }
 }
 
-class _CategoryBudgetProgressRow extends StatelessWidget {
+class _CategoryBudgetRow extends StatelessWidget {
   final BudgetRecord budget;
   final int spentPaise;
   final bool masked;
   final VoidCallback onTap;
 
-  const _CategoryBudgetProgressRow({
+  const _CategoryBudgetRow({
     required this.budget,
     required this.spentPaise,
     required this.masked,
@@ -327,304 +356,35 @@ class _CategoryBudgetProgressRow extends StatelessWidget {
     final colors = KharchaColors.of(context);
     final meta = CategoryPalette.of(budget.category);
     final isOver = spentPaise > budget.limitPaise;
-    final progress = budget.limitPaise > 0
-        ? (spentPaise / budget.limitPaise).clamp(0.0, 1.0)
-        : 0.0;
+    final progress =
+        budget.limitPaise > 0
+            ? (spentPaise / budget.limitPaise).clamp(0.0, 1.0)
+            : 0.0;
     final barColor = isOver ? colors.semanticDebitAlert : meta.color(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: meta.color(context).withValues(alpha: 0.14),
-                    borderRadius:
-                        BorderRadius.circular(KharchaRadius.squircle),
-                  ),
-                  child: Icon(
-                    meta.icon,
-                    size: 16,
-                    color: meta.color(context),
-                  ),
-                ),
-                const SizedBox(width: KharchaSpacing.s12),
-                Expanded(
-                  child: Text(
-                    budget.category,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KharchaTypography.bodyDefault.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                RupeeAmountText(
-                  paise: spentPaise,
-                  masked: masked,
-                  color: isOver ? colors.semanticDebitAlert : colors.textPrimary,
-                  style: KharchaTypography.labelMeta.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  ' / ',
-                  style: KharchaTypography.labelMeta.copyWith(
-                    color: colors.textTertiary,
-                  ),
-                ),
-                RupeeAmountText(
-                  paise: budget.limitPaise,
-                  masked: masked,
-                  color: colors.textSecondary,
-                  style: KharchaTypography.labelMeta,
-                ),
-              ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s16,
+              vertical: KharchaSpacing.s8,
             ),
-            const SizedBox(height: KharchaSpacing.s8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(KharchaRadius.pill),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                backgroundColor: colors.surfaceSubtle,
-                valueColor: AlwaysStoppedAnimation<Color>(barColor),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TopMerchantsCard extends StatelessWidget {
-  final List<TopMerchantItem> merchants;
-  final bool masked;
-
-  const _TopMerchantsCard({
-    required this.merchants,
-    required this.masked,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Top Merchants',
-            style: KharchaTypography.titleSection.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: KharchaSpacing.s12),
-          if (merchants.isEmpty)
-            const _CardEmptyState(
-              icon: Icons.storefront_outlined,
-              message: 'No merchant spend recorded for this month yet.',
-            )
-          else
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < merchants.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      color: colors.borderHairline,
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: KharchaSpacing.s12,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceSubtle,
-                            borderRadius:
-                                BorderRadius.circular(KharchaRadius.squircle),
-                          ),
-                          child: Text(
-                            '${i + 1}',
-                            style: KharchaTypography.labelMeta.copyWith(
-                              color: colors.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: KharchaSpacing.s12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                merchants[i].merchant,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: KharchaTypography.bodyDefault.copyWith(
-                                  color: colors.textPrimary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${merchants[i].transactionCount} '
-                                '${merchants[i].transactionCount == 1 ? 'txn' : 'txns'}',
-                                style: KharchaTypography.labelMeta.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: KharchaSpacing.s12),
-                        RupeeAmountText(
-                          paise: merchants[i].totalPaise,
-                          masked: masked,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecurringSubscriptionsCard extends StatelessWidget {
-  final List<RecurringSubscription> subscriptions;
-  final bool masked;
-
-  const _RecurringSubscriptionsCard({
-    required this.subscriptions,
-    required this.masked,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Recurring & Subscriptions',
-            style: KharchaTypography.titleSection.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: KharchaSpacing.s12),
-          if (subscriptions.isEmpty)
-            const _CardEmptyState(
-              icon: Icons.autorenew_rounded,
-              message:
-                  'No repeating subscriptions detected yet. Patterns appear after 2+ matching charges.',
-            )
-          else
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < subscriptions.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      color: colors.borderHairline,
-                    ),
-                  _SubscriptionRow(
-                    subscription: subscriptions[i],
-                    masked: masked,
-                  ),
-                ],
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SubscriptionRow extends StatelessWidget {
-  final RecurringSubscription subscription;
-  final bool masked;
-
-  const _SubscriptionRow({
-    required this.subscription,
-    required this.masked,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    final cadenceLabel = switch (subscription.cadence) {
-      Cadence.weekly => 'Weekly',
-      Cadence.monthly => 'Monthly',
-      Cadence.yearly => 'Yearly',
-    };
-    final nextDate = _formatDateFromMs(subscription.nextExpectedMs);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.brandTint,
-              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-            ),
-            child: Icon(
-              Icons.repeat_rounded,
-              size: 18,
-              color: colors.brandPrimary,
-            ),
-          ),
-          const SizedBox(width: KharchaSpacing.s12),
-          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Row(
                   children: [
-                    Flexible(
+                    Icon(meta.icon, size: 15, color: meta.color(context)),
+                    const SizedBox(width: KharchaSpacing.s8),
+                    Expanded(
                       child: Text(
-                        subscription.merchant,
+                        budget.category,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: KharchaTypography.bodyDefault.copyWith(
@@ -634,51 +394,190 @@ class _SubscriptionRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: KharchaSpacing.s8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KharchaSpacing.s8,
-                        vertical: 2,
+                    RupeeAmountText(
+                      paise: spentPaise,
+                      masked: masked,
+                      color:
+                          isOver
+                              ? colors.semanticDebitAlert
+                              : colors.textPrimary,
+                      style: KharchaTypography.amountRow.copyWith(
+                        fontSize: 13,
+                        color:
+                            isOver
+                                ? colors.semanticDebitAlert
+                                : colors.textPrimary,
                       ),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                    ),
+                    Text(
+                      ' / ',
+                      style: KharchaTypography.labelCaps.copyWith(
+                        color: colors.textTertiary,
+                        fontSize: 9,
                       ),
-                      child: Text(
-                        cadenceLabel,
-                        style: KharchaTypography.labelCaps.copyWith(
-                          color: colors.textSecondary,
-                        ),
+                    ),
+                    RupeeAmountText(
+                      paise: budget.limitPaise,
+                      masked: masked,
+                      style: KharchaTypography.amountRow.copyWith(
+                        fontSize: 12,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Next expected: $nextDate',
-                  style: KharchaTypography.labelMeta.copyWith(
-                    color: colors.textSecondary,
+                const SizedBox(height: KharchaSpacing.s8),
+                SizedBox(
+                  height: 2,
+                  width: double.infinity,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: ColoredBox(color: colors.surfaceSubtle),
+                      ),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: 0, end: progress),
+                        duration:
+                            reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 240),
+                        curve: KharchaMotion.out,
+                        builder: (context, value, _) {
+                          return FractionallySizedBox(
+                            widthFactor: value.clamp(0.0, 1.0),
+                            heightFactor: 1,
+                            child: ColoredBox(color: barColor),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: KharchaSpacing.s12),
-          RupeeAmountText(
-            paise: subscription.amountPaise,
-            masked: masked,
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _UpcomingMandatesCard extends StatelessWidget {
+// ---------------------------------------------------------------------------
+// Top merchants
+// ---------------------------------------------------------------------------
+
+class _TopMerchantsSection extends StatelessWidget {
+  final List<TopMerchantItem> merchants;
+  final bool masked;
+
+  const _TopMerchantsSection({required this.merchants, required this.masked});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return LedgerSection(
+      label: 'TOP MERCHANTS',
+      children: [
+        if (merchants.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s16,
+              vertical: KharchaSpacing.s12,
+            ),
+            child: Text(
+              'NO MERCHANT SPEND RECORDED YET.',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+                letterSpacing: 0.3,
+              ),
+            ),
+          )
+        else
+          for (var i = 0; i < merchants.length; i++)
+            LedgerRow(
+              gutter: (i + 1).toString().padLeft(2, '0'),
+              title: merchants[i].merchant,
+              subtitle:
+                  '${merchants[i].transactionCount} ${merchants[i].transactionCount == 1 ? 'TRANSACTION' : 'TRANSACTIONS'}',
+              trailing: RupeeAmountText(
+                paise: merchants[i].totalPaise,
+                masked: masked,
+                style: KharchaTypography.amountRow.copyWith(
+                  color: colors.textPrimary,
+                ),
+              ),
+              showRule: i != merchants.length - 1,
+            ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Recurring subscriptions
+// ---------------------------------------------------------------------------
+
+class _RecurringSection extends StatelessWidget {
+  final List<RecurringSubscription> subscriptions;
+  final bool masked;
+
+  const _RecurringSection({required this.subscriptions, required this.masked});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return LedgerSection(
+      label: 'RECURRING · SUBSCRIPTIONS',
+      children: [
+        if (subscriptions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s16,
+              vertical: KharchaSpacing.s12,
+            ),
+            child: Text(
+              'NO REPEATING CHARGE DETECTED YET.',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+                letterSpacing: 0.3,
+              ),
+            ),
+          )
+        else
+          for (var i = 0; i < subscriptions.length; i++)
+            LedgerRow(
+              gutter: switch (subscriptions[i].cadence) {
+                Cadence.weekly => 'WK',
+                Cadence.monthly => 'MO',
+                Cadence.yearly => 'YR',
+              },
+              title: subscriptions[i].merchant,
+              subtitle:
+                  'NEXT ${_formatDateFromMs(subscriptions[i].nextExpectedMs).toUpperCase()}',
+              trailing: RupeeAmountText(
+                paise: subscriptions[i].amountPaise,
+                masked: masked,
+                style: KharchaTypography.amountRow.copyWith(
+                  color: colors.textPrimary,
+                ),
+              ),
+              showRule: i != subscriptions.length - 1,
+            ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Upcoming mandates
+// ---------------------------------------------------------------------------
+
+class _MandatesSection extends StatelessWidget {
   final List<UpcomingMandateRecord> mandates;
   final bool masked;
   final ValueChanged<String> onDismiss;
 
-  const _UpcomingMandatesCard({
+  const _MandatesSection({
     required this.mandates,
     required this.masked,
     required this.onDismiss,
@@ -687,186 +586,64 @@ class _UpcomingMandatesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Upcoming Bills & Mandates',
-            style: KharchaTypography.titleSection.copyWith(
-              color: colors.textPrimary,
+    return LedgerSection(
+      label: 'UPCOMING · MANDATES',
+      children: [
+        if (mandates.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s16,
+              vertical: KharchaSpacing.s12,
             ),
-          ),
-          const SizedBox(height: KharchaSpacing.s12),
-          if (mandates.isEmpty)
-            const _CardEmptyState(
-              icon: Icons.event_available_outlined,
-              message: 'No upcoming bank e-mandates or auto-debit alerts.',
-            )
-          else
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < mandates.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      color: colors.borderHairline,
-                    ),
-                  _MandateRow(
-                    mandate: mandates[i],
-                    masked: masked,
-                    onDismiss: () => onDismiss(mandates[i].id),
-                  ),
-                ],
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MandateRow extends StatelessWidget {
-  final UpcomingMandateRecord mandate;
-  final bool masked;
-  final VoidCallback onDismiss;
-
-  const _MandateRow({
-    required this.mandate,
-    required this.masked,
-    required this.onDismiss,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    final metaParts = <String>[
-      if (mandate.dueDateText != null && mandate.dueDateText!.trim().isNotEmpty)
-        'Due ${mandate.dueDateText!.trim()}',
-      if (mandate.bankName != null && mandate.bankName!.trim().isNotEmpty)
-        mandate.bankName!.trim(),
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-            ),
-            child: Icon(
-              Icons.notifications_active_outlined,
-              size: 18,
-              color: colors.semanticWarning,
-            ),
-          ),
-          const SizedBox(width: KharchaSpacing.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  mandate.merchant,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KharchaTypography.bodyDefault.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                if (metaParts.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    metaParts.join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: KharchaSpacing.s8),
-          RupeeAmountText(
-            paise: mandate.amountPaise,
-            masked: masked,
-          ),
-          IconButton(
-            tooltip: 'Dismiss',
-            icon: Icon(
-              Icons.close_rounded,
-              size: 18,
-              color: colors.textTertiary,
-            ),
-            onPressed: onDismiss,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CardEmptyState extends StatelessWidget {
-  final IconData icon;
-  final String message;
-
-  const _CardEmptyState({
-    required this.icon,
-    required this.message,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: colors.textTertiary),
-          const SizedBox(width: KharchaSpacing.s12),
-          Expanded(
             child: Text(
-              message,
-              style: KharchaTypography.bodyDefault.copyWith(
-                color: colors.textSecondary,
+              'NO AUTO-DEBIT ALERTS ON THIS PAGE.',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+                letterSpacing: 0.3,
               ),
             ),
-          ),
-        ],
-      ),
+          )
+        else
+          for (var i = 0; i < mandates.length; i++)
+            LedgerRow(
+              gutter: 'DUE',
+              title: mandates[i].merchant,
+              subtitle: [
+                if (mandates[i].dueDateText != null &&
+                    mandates[i].dueDateText!.trim().isNotEmpty)
+                  mandates[i].dueDateText!.trim(),
+                if (mandates[i].bankName != null &&
+                    mandates[i].bankName!.trim().isNotEmpty)
+                  mandates[i].bankName!.trim(),
+              ].join(' · '),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RupeeAmountText(
+                    paise: mandates[i].amountPaise,
+                    masked: masked,
+                    style: KharchaTypography.amountRow.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: colors.textTertiary,
+                    ),
+                    onPressed: () => onDismiss(mandates[i].id),
+                  ),
+                ],
+              ),
+              showRule: i != mandates.length - 1,
+            ),
+      ],
     );
   }
 }
-
-const List<String> _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 const List<String> _shortMonthNames = [
   'Jan',
@@ -882,11 +659,6 @@ const List<String> _shortMonthNames = [
   'Nov',
   'Dec',
 ];
-
-String _formatMonthYear(int year, int month) {
-  final safeMonth = month.clamp(1, 12);
-  return '${_monthNames[safeMonth - 1]} $year';
-}
 
 String _formatDateFromMs(int ms) {
   final dt = DateTime.fromMillisecondsSinceEpoch(ms);

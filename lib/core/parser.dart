@@ -1,5 +1,6 @@
 /// UPI/bank payment parsing from notification/SMS text. Rule-based, no AI.
 /// Covers UPI apps, bank apps, and messaging apps (amount + payment keyword).
+library;
 
 import 'dart:convert';
 

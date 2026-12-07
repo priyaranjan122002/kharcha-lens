@@ -5,15 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
 import '../theme/kharchalens_theme.dart';
+import '../theme/passbook.dart';
 import '../widgets/profile_details_sheet.dart';
 import '../widgets/user_avatar_badge.dart';
 import 'settings_screen.dart';
 
 /// Unified Profile & Settings tab for KharchaLens.
 ///
-/// Displays the active user's avatar, display name, email, auth provider pill,
-/// edit profile action, all local settings sections, and a bottom sign-out
-/// action.
+/// Shows the identity stamp — avatar, name, mono account refs — above the
+/// paper settings sections, and a plain-text sign-out at the foot of the page.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -24,65 +24,81 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Profile'),
-      ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          KharchaSpacing.s16,
-          KharchaSpacing.s8,
-          KharchaSpacing.s16,
-          KharchaSpacing.s32 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          _ProfileHeaderCard(
-            user: authUser,
-            onEditProfile: authUser == null
-                ? null
-                : () {
-                    HapticFeedback.selectionClick();
-                    ProfileDetailsSheet.show(context);
-                  },
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            0,
+            0,
+            0,
+            KharchaSpacing.s32 + MediaQuery.paddingOf(context).bottom,
           ),
-          const SizedBox(height: KharchaSpacing.s24),
-          const SettingsSectionsContent(),
-          if (authUser != null) ...[
-            const SizedBox(height: KharchaSpacing.s24),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  HapticFeedback.mediumImpact();
-                  await ref.read(authUserProvider.notifier).signOut();
-                },
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Sign Out'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.semanticDebitAlert,
-                  backgroundColor:
-                      colors.semanticDebitAlert.withValues(alpha: 0.08),
-                  side: BorderSide(
-                    color: colors.semanticDebitAlert.withValues(alpha: 0.35),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KharchaRadius.button),
+          children: [
+            const PassbookHeader(eyebrow: 'PROFILE', title: 'You'),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s16,
+              ),
+              child: _ProfileIdentity(
+                user: authUser,
+                onEditProfile: authUser == null
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        ProfileDetailsSheet.show(context);
+                      },
+              ),
+            ),
+            const SizedBox(height: KharchaSpacing.s16),
+            const Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s16,
+              ),
+              child: SettingsSectionsContent(),
+            ),
+            if (authUser != null) ...[
+              const SizedBox(height: KharchaSpacing.s16),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s16,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      HapticFeedback.mediumImpact();
+                      await ref.read(authUserProvider.notifier).signOut();
+                    },
+                    icon: const Icon(Icons.logout_rounded, size: 16),
+                    label: Text(
+                      'Sign out',
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.semanticDebitAlert,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.semanticDebitAlert,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KharchaSpacing.s8,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-class _ProfileHeaderCard extends StatelessWidget {
+class _ProfileIdentity extends StatelessWidget {
   final AuthUser? user;
   final VoidCallback? onEditProfile;
 
-  const _ProfileHeaderCard({
+  const _ProfileIdentity({
     required this.user,
     required this.onEditProfile,
   });
@@ -95,14 +111,6 @@ class _ProfileHeaderCard extends StatelessWidget {
     };
   }
 
-  IconData _providerIcon(AuthProviderType? type) {
-    return switch (type) {
-      AuthProviderType.google => Icons.verified_user_outlined,
-      AuthProviderType.email => Icons.mail_outline_rounded,
-      AuthProviderType.guest || null => Icons.offline_bolt_outlined,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
@@ -111,106 +119,72 @@ class _ProfileHeaderCard extends StatelessWidget {
         : 'Offline Guest';
     final email = user?.email?.trim();
 
-    return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.groupedList,
-      ),
-      padding: const EdgeInsets.all(KharchaSpacing.s16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              UserAvatarBadge(
-                user: user,
-                size: 64,
-                onTap: onEditProfile,
-              ),
-              const SizedBox(width: KharchaSpacing.s16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KharchaTypography.titleSection.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    if (email != null && email.isNotEmpty) ...[
-                      const SizedBox(height: KharchaSpacing.s4),
-                      Text(
-                        email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KharchaTypography.bodyDefault.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: KharchaSpacing.s8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KharchaSpacing.s12,
-                        vertical: KharchaSpacing.s4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.brandTint,
-                        borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _providerIcon(user?.providerType),
-                            size: 13,
-                            color: colors.brandPrimary,
-                          ),
-                          const SizedBox(width: KharchaSpacing.s4),
-                          Text(
-                            _providerLabel(user?.providerType),
-                            style: KharchaTypography.labelMeta.copyWith(
-                              color: colors.brandPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (onEditProfile != null) ...[
-            const SizedBox(height: KharchaSpacing.s16),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: colors.borderHairline,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            UserAvatarBadge(
+              user: user,
+              size: 64,
+              onTap: onEditProfile,
             ),
-            const SizedBox(height: KharchaSpacing.s12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: onEditProfile,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Edit Profile'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.textPrimary,
-                  side: BorderSide(color: colors.borderHairline),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KharchaRadius.button),
+            const SizedBox(width: KharchaSpacing.s16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: KharchaTypography.titleSection.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: KharchaSpacing.s4),
+                  if (email != null && email.isNotEmpty)
+                    MonoRef(value: email)
+                  else
+                    MonoRef(
+                      value: _providerLabel(user?.providerType).toUpperCase(),
+                    ),
+                  const SizedBox(height: KharchaSpacing.s4),
+                  MonoRef(
+                    value: 'ID ${user?.uid ?? 'LOCAL'}',
+                    color: colors.textTertiary,
+                  ),
+                ],
               ),
             ),
           ],
+        ),
+        if (onEditProfile != null) ...[
+          const SizedBox(height: KharchaSpacing.s8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: onEditProfile,
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: Text(
+                'Edit profile',
+                style: KharchaTypography.titleCard.copyWith(
+                  color: colors.brandPrimary,
+                ),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: colors.brandPrimary,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s8,
+                ),
+              ),
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }

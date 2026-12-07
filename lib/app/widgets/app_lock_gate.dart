@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/app_providers.dart';
 import '../theme/kharchalens_theme.dart';
+import '../theme/passbook.dart';
 
 /// Wraps [child] (typically `AppShell`) with an offline Biometric / 4-digit PIN
-/// lock screen whenever [appLockEnabledProvider] is `true`.
+/// lock page whenever [appLockEnabledProvider] is `true`.
 class AppLockGate extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -150,63 +151,55 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: colors.brandTint,
-                      borderRadius:
-                          BorderRadius.circular(KharchaRadius.groupedList),
-                      border: Border.all(
-                        color: colors.brandPrimary.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.lock_outline_rounded,
-                      size: 28,
-                      color: colors.brandPrimary,
+                  Text(
+                    'KHARCHALENS',
+                    textAlign: TextAlign.center,
+                    style: KharchaTypography.labelCaps.copyWith(
+                      color: colors.textTertiary,
                     ),
                   ),
-                  const SizedBox(height: KharchaSpacing.s20),
+                  const SizedBox(height: KharchaSpacing.s8),
                   Text(
-                    'KharchaLens Locked',
-                    style: KharchaTypography.titleSection.copyWith(
+                    'Locked',
+                    textAlign: TextAlign.center,
+                    style: KharchaTypography.displaySerif.copyWith(
                       color: colors.textPrimary,
+                      fontSize: 44,
                     ),
                   ),
                   const SizedBox(height: KharchaSpacing.s8),
                   Text(
                     hasPin
-                        ? 'Enter your 4-digit PIN to unlock'
-                        : 'Authenticate with biometrics to unlock',
+                        ? 'Enter your 4-digit PIN to open the ledger.'
+                        : 'Authenticate to open the ledger.',
                     textAlign: TextAlign.center,
                     style: KharchaTypography.bodyDefault.copyWith(
                       color: colors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: KharchaSpacing.s24),
+                  const SizedBox(height: KharchaSpacing.s32),
                   if (hasPin) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(4, (index) {
+                      children: List.generate(6, (index) {
                         final filled = index < _enteredPin.length;
                         return Container(
                           margin: const EdgeInsets.symmetric(
                             horizontal: KharchaSpacing.s8,
                           ),
-                          width: 14,
-                          height: 14,
+                          width: 12,
+                          height: 12,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: filled
-                                ? colors.brandPrimary
-                                : Colors.transparent,
+                            color:
+                                filled ? colors.brandPrimary : Colors.transparent,
                             border: Border.all(
                               color: filled
                                   ? colors.brandPrimary
                                   : colors.borderHairline,
-                              width: 1.5,
+                              width: 1,
                             ),
                           ),
                         );
@@ -218,6 +211,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                       child: _errorMessage != null
                           ? Text(
                               _errorMessage!,
+                              textAlign: TextAlign.center,
                               style: KharchaTypography.labelMeta.copyWith(
                                 color: colors.semanticDebitAlert,
                               ),
@@ -232,21 +226,20 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                           ? _checkAndPromptBiometrics
                           : null,
                     ),
-                  ] else ...[
-                    FilledButton.icon(
-                      onPressed: () async {
+                  ] else
+                    LedgerButton(
+                      label: _biometricAvailable
+                          ? 'Unlock with biometrics'
+                          : 'Unlock',
+                      icon: Icons.fingerprint_rounded,
+                      onTap: () async {
                         if (_biometricAvailable) {
                           await _checkAndPromptBiometrics();
                         } else {
                           setState(() => _isUnlocked = true);
                         }
                       },
-                      icon: const Icon(Icons.fingerprint_rounded),
-                      label: Text(
-                        _biometricAvailable ? 'Unlock with Biometrics' : 'Unlock',
-                      ),
                     ),
-                  ],
                 ],
               ),
             ),
@@ -297,16 +290,16 @@ class _PinKeypad extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             SizedBox(
-              width: 68,
+              width: 64,
               height: 56,
               child: onBiometricTap != null
                   ? IconButton(
-                      tooltip: 'Use Biometrics',
+                      tooltip: 'Use biometrics',
                       onPressed: onBiometricTap,
                       icon: Icon(
                         Icons.fingerprint_rounded,
                         color: colors.brandPrimary,
-                        size: 28,
+                        size: 24,
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -316,7 +309,7 @@ class _PinKeypad extends StatelessWidget {
               onTap: () => onDigitTap('0'),
             ),
             SizedBox(
-              width: 68,
+              width: 64,
               height: 56,
               child: IconButton(
                 tooltip: 'Backspace',
@@ -324,7 +317,7 @@ class _PinKeypad extends StatelessWidget {
                 icon: Icon(
                   Icons.backspace_outlined,
                   color: colors.textSecondary,
-                  size: 22,
+                  size: 20,
                 ),
               ),
             ),
@@ -350,21 +343,21 @@ class _KeypadButton extends StatelessWidget {
     return Material(
       color: colors.surfacePrimary,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KharchaRadius.groupedList),
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
         side: BorderSide(color: colors.borderHairline, width: 1),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(KharchaRadius.groupedList),
+        borderRadius: BorderRadius.circular(KharchaRadius.button),
         child: SizedBox(
-          width: 68,
+          width: 64,
           height: 56,
           child: Center(
             child: Text(
               label,
-              style: KharchaTypography.titleSection.copyWith(
+              style: KharchaTypography.amountRow.copyWith(
                 color: colors.textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
+                fontSize: 20,
               ),
             ),
           ),

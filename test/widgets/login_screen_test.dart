@@ -73,7 +73,7 @@ void main() {
           final guestCta = find.text('Continue without an account');
           expect(guestCta, findsOneWidget);
           expect(
-            find.text('100% offline • Zero cloud telemetry'),
+            find.text('100% ON-DEVICE · NO CLOUD'),
             findsOneWidget,
           );
 
@@ -117,6 +117,8 @@ void main() {
           'secret123',
         );
 
+        await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
 
@@ -149,6 +151,8 @@ void main() {
           find.widgetWithText(TextField, 'Password'),
           'wrongpass',
         );
+        await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
         expect(
@@ -162,6 +166,8 @@ void main() {
           find.widgetWithText(TextField, 'Password'),
           'secret123',
         );
+        await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
         expect(authCount, 2);
@@ -175,6 +181,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Submit empty form -> inline error banner
+        await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
         expect(find.text('Please enter a valid email address.'), findsOneWidget);
@@ -188,7 +196,11 @@ void main() {
           find.widgetWithText(TextField, 'Password'),
           'secret123',
         );
+        await tester.ensureVisible(find.text('Remember me'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Remember me'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
@@ -241,6 +253,8 @@ void main() {
           find.widgetWithText(TextField, 'New Password'),
           'newPass456',
         );
+        await tester.ensureVisible(find.widgetWithText(FilledButton, 'Update Password'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Update Password'));
         await tester.pumpAndSettle();
 
@@ -253,6 +267,8 @@ void main() {
           find.widgetWithText(TextField, 'Password'),
           'newPass456',
         );
+        await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
 

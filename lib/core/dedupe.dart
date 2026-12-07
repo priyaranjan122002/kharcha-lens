@@ -9,6 +9,7 @@
 ///    row. Two rows with valid but DISTINCT refs are genuine back-to-back
 ///    payments -> insert. Otherwise, if the clocks drift <= 300 s -> skip; if
 ///    we carry a ref the stored row lacks, backfill it onto that row.
+library;
 
 /// +/-5 min cross-channel window, millis.
 const int windowMs = 5 * 60 * 1000;

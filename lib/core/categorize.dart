@@ -3,6 +3,7 @@
 /// Match is a word-boundary substring on normalized strings, which doubles as
 /// the fuzzy match: "Zomato", "ZOMATO-UB", "zomato order" all hit "zomato",
 /// but never inside "buzzomatic".
+library;
 
 /// Minimal rule row (callers map their storage rows onto this).
 class Rule {

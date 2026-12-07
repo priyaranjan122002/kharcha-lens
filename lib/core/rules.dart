@@ -1,5 +1,6 @@
 /// Smart Rules Engine: condition -> action rules for auto-categorization
 /// and merchant normalization.
+library;
 
 /// Condition to match against a merchant name (case-insensitive).
 sealed class RuleCondition {

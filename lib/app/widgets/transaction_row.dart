@@ -4,11 +4,11 @@ import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/theme/merchant_badges.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 
-/// Apple-grade 3-zone transaction row (`64dp+` height).
+/// A single line of the ledger.
 ///
-/// 1. Leading: `40x40dp` `12dp`-radius squircle with 14% category tint & icon.
-/// 2. Center: Cleaned merchant name + `Category • Payment Rail`.
-/// 3. Trailing: Right-aligned [RupeeAmountText] + optional `Review` pill.
+/// No padded icon tile, no card per transaction: a small category glyph, the
+/// particulars, and a right-aligned mono figure. When [dateLabel] is provided
+/// the row grows the fixed date gutter and the red margin rail.
 class TransactionRow extends StatelessWidget {
   final String merchant;
   final String category;
@@ -18,6 +18,7 @@ class TransactionRow extends StatelessWidget {
   final bool needsReview;
   final bool masked;
   final bool showDivider;
+  final String? dateLabel;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -30,7 +31,8 @@ class TransactionRow extends StatelessWidget {
     this.isIncome = false,
     this.needsReview = false,
     this.masked = false,
-    this.showDivider = false,
+    this.showDivider = true,
+    this.dateLabel,
     this.onTap,
     this.onLongPress,
   });
@@ -98,40 +100,46 @@ class TransactionRow extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             onLongPress: onLongPress,
-            highlightColor: colors.textPrimary.withValues(alpha: 0.04),
-            splashColor: colors.textPrimary.withValues(alpha: 0.04),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s16,
-                  vertical: KharchaSpacing.s12,
-                ),
-                child: Row(
-                  children: [
-                    // Zone 1: 40x40 12dp squircle with 14% merchant/category tint
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: leadingColor.withValues(alpha: 0.14),
-                        borderRadius:
-                            BorderRadius.circular(KharchaRadius.squircle),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        leadingIcon,
-                        size: 20,
-                        color: leadingColor,
+              constraints:
+                  const BoxConstraints(minHeight: KharchaSpacing.ledgerRow),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (dateLabel != null) ...[
+                    SizedBox(
+                      width: 44,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Text(
+                          dateLabel!,
+                          textAlign: TextAlign.right,
+                          style: KharchaTypography.labelCaps.copyWith(
+                            color: colors.textTertiary,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
                       ),
                     ),
+                    Container(
+                      width: 1,
+                      height: 30,
+                      color: colors.accentMargin.withValues(alpha: 0.55),
+                    ),
                     const SizedBox(width: KharchaSpacing.s12),
+                  ] else
+                    const SizedBox(width: KharchaSpacing.s16),
 
-                    // Zone 2: Merchant + Category • Payment Rail
-                    Expanded(
+                  // A glyph, not a tile: colour carries the category.
+                  Icon(leadingIcon, size: 17, color: leadingColor),
+                  const SizedBox(width: 10),
+
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             merchant,
@@ -141,85 +149,73 @@ class TransactionRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  subtitle,
-                                  style: KharchaTypography.labelMeta.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                          const SizedBox(height: 1),
+                          Text(
+                            subtitle,
+                            style: KharchaTypography.labelMeta.copyWith(
+                              color: colors.textSecondary,
+                              fontSize: 11.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: KharchaSpacing.s12),
+                  ),
+                  const SizedBox(width: KharchaSpacing.s12),
 
-                    // Zone 3: Right-aligned amount + optional Review pill
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        RupeeAmountText(
-                          paise: amountPaise,
-                          isIncome: isIncome,
-                          masked: masked,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      RupeeAmountText(
+                        paise: amountPaise,
+                        isIncome: isIncome,
+                        masked: masked,
+                        style: KharchaTypography.amountRow.copyWith(
+                          fontSize: 15,
+                          color: isIncome
+                              ? colors.semanticCredit
+                              : colors.textPrimary,
                         ),
-                        if (needsReview) ...[
-                          const SizedBox(height: KharchaSpacing.s4),
-                          _ReviewPill(color: colors.semanticWarning),
-                        ],
+                      ),
+                      if (needsReview) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'NEEDS YOU',
+                          style: KharchaTypography.labelCaps.copyWith(
+                            color: colors.semanticWarning,
+                            fontSize: 9,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
                       ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                  const SizedBox(width: KharchaSpacing.s16),
+                ],
               ),
             ),
           ),
         ),
         if (showDivider)
-          Divider(
-            height: 1,
-            thickness: 1,
-            indent: 68, // 16dp horizontal padding + 40dp avatar + 12dp gap
-            color: colors.borderHairline,
+          Padding(
+            padding: EdgeInsets.only(left: dateLabel != null ? 56 : 16),
+            child: const _RowRule(),
           ),
       ],
     );
   }
 }
 
-class _ReviewPill extends StatelessWidget {
-  final Color color;
-
-  const _ReviewPill({required this.color});
+/// Local copy of the hairline so this row has no dependency on passbook.dart.
+class _RowRule extends StatelessWidget {
+  const _RowRule();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KharchaSpacing.s8,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(KharchaRadius.pill),
-      ),
-      child: Text(
-        'Review',
-        style: KharchaTypography.labelCaps.copyWith(
-          color: color,
-          fontSize: 10,
-          height: 1.2,
-          letterSpacing: 0.3,
-        ),
-      ),
-    );
+    final colors = KharchaColors.of(context);
+    return Container(height: 0.75, color: colors.borderHairline);
   }
 }

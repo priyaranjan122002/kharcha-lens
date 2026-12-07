@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:kharcha_lens/app/theme/category_palette.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
+import 'package:kharcha_lens/app/theme/passbook.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 
 /// Single data point on the [SpendSparklineCard] curve.
@@ -11,14 +13,21 @@ class SparklinePoint {
   final String label;
   final int amountPaise;
 
-  const SparklinePoint({
-    required this.label,
-    required this.amountPaise,
-  });
+  const SparklinePoint({required this.label, required this.amountPaise});
 }
 
-/// Hero Spend Card (`20dp` radius) with period switcher, privacy eye-toggle,
-/// `displayHero` figure, delta pill, and interactive touch-scrubbing sparkline.
+/// One slice of the hero's 100% segmented bar.
+@immutable
+class SparklineSegment {
+  final String category;
+  final int amountPaise;
+
+  const SparklineSegment({required this.category, required this.amountPaise});
+}
+
+/// The one paper hero on Pulse: a mono eyebrow, the safe-to-spend figure, a
+/// 100% segmented bar, a 7-day ink sparkline (flat 8% fill), and the privacy
+/// toggle. Paper, hairline, 10dp corners — never a glass card.
 class SpendSparklineCard extends StatefulWidget {
   final String periodLabel;
   final String periodChipLabel;
@@ -29,6 +38,18 @@ class SpendSparklineCard extends StatefulWidget {
   final bool? isMasked;
   final VoidCallback? onPeriodTap;
   final VoidCallback? onTogglePrivacy;
+
+  /// Optional category slices for the segmented bar (top 4 + Other).
+  final List<SparklineSegment> segments;
+
+  /// Mono eyebrow over the figure ("Safe to spend" / "Spent this month").
+  final String heroLabel;
+
+  /// Small mono hint below the figure (e.g. tap to set a budget).
+  final String? heroCaption;
+
+  /// Tapping the figure opens the budget editor.
+  final VoidCallback? onHeroTap;
 
   const SpendSparklineCard({
     super.key,
@@ -41,6 +62,10 @@ class SpendSparklineCard extends StatefulWidget {
     this.isMasked,
     this.onPeriodTap,
     this.onTogglePrivacy,
+    this.segments = const [],
+    this.heroLabel = 'Safe to spend',
+    this.heroCaption,
+    this.onHeroTap,
   });
 
   @override
@@ -66,9 +91,10 @@ class _SpendSparklineCardState extends State<SpendSparklineCard> {
     if (widget.points.isEmpty || width <= 0) return;
     final count = widget.points.length;
     final clamped = dx.clamp(0.0, width);
-    final nextIndex = count == 1
-        ? 0
-        : ((clamped / width) * (count - 1)).round().clamp(0, count - 1);
+    final nextIndex =
+        count == 1
+            ? 0
+            : ((clamped / width) * (count - 1)).round().clamp(0, count - 1);
 
     if (nextIndex != _scrubIndex) {
       HapticFeedback.selectionClick();
@@ -85,128 +111,156 @@ class _SpendSparklineCardState extends State<SpendSparklineCard> {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final activePoint = (_scrubIndex != null &&
-            _scrubIndex! >= 0 &&
-            _scrubIndex! < widget.points.length)
-        ? widget.points[_scrubIndex!]
-        : null;
-
+    final activePoint =
+        (_scrubIndex != null &&
+                _scrubIndex! >= 0 &&
+                _scrubIndex! < widget.points.length)
+            ? widget.points[_scrubIndex!]
+            : null;
     final displayPaise =
         activePoint != null ? activePoint.amountPaise : widget.totalPaise;
     final headerText =
         activePoint != null ? activePoint.label : widget.periodLabel;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Container(
-      decoration: KharchaTheme.cardDecoration(
-        context,
-        radius: KharchaRadius.heroCard,
+      decoration: KharchaTheme.cardDecoration(context),
+      padding: const EdgeInsets.fromLTRB(
+        KharchaSpacing.s20,
+        KharchaSpacing.s16,
+        KharchaSpacing.s12,
+        KharchaSpacing.s20,
       ),
-      padding: const EdgeInsets.all(KharchaSpacing.s20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header Row: Period label + Period Switcher Pill + Privacy Eye Toggle
+          // Eyebrow + period switcher + privacy toggle.
           Row(
             children: [
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 160),
-                  layoutBuilder: (currentChild, previousChildren) => Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      ...previousChildren,
-                      if (currentChild != null) currentChild,
-                    ],
+                child: Text(
+                  widget.heroLabel,
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.textTertiary,
                   ),
-                  child: Text(
-                    headerText,
-                    key: ValueKey(headerText),
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: KharchaSpacing.s8),
-              _PeriodSwitcherPill(
+              _PeriodSwitcherButton(
                 label: widget.periodChipLabel,
                 onTap: widget.onPeriodTap,
               ),
-              const SizedBox(width: KharchaSpacing.s4),
               _PrivacyToggleButton(
                 masked: _effectiveMasked,
                 onTap: _handleTogglePrivacy,
               ),
             ],
           ),
-          const SizedBox(height: KharchaSpacing.s8),
+          const SizedBox(height: KharchaSpacing.s12),
 
-          // Primary Figure + Delta Pill
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Flexible(
-                child: (activePoint == null && !_effectiveMasked)
-                    ? TweenAnimationBuilder<int>(
-                        tween: IntTween(begin: displayPaise, end: displayPaise),
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, animatedPaise, _) {
-                          return RupeeAmountText(
-                            paise: animatedPaise,
-                            masked: false,
-                            style: KharchaTypography.displayHero,
-                            textAlign: TextAlign.start,
-                          );
-                        },
-                      )
-                    : RupeeAmountText(
-                        paise: displayPaise,
-                        masked: _effectiveMasked,
-                        style: KharchaTypography.displayHero,
-                        textAlign: TextAlign.start,
-                      ),
+          // The one hero figure. Rolls once on change; never bounces.
+          Pressable(
+            onTap: widget.onHeroTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child:
+                    _effectiveMasked
+                        ? RupeeAmountText(
+                          paise: displayPaise,
+                          masked: true,
+                          style: KharchaTypography.moneyHero,
+                          textAlign: TextAlign.start,
+                        )
+                        : TweenAnimationBuilder<int>(
+                          tween: IntTween(begin: 0, end: displayPaise),
+                          duration:
+                              reduceMotion || activePoint != null
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 300),
+                          curve: KharchaMotion.out,
+                          builder: (context, animatedPaise, _) {
+                            return RupeeAmountText(
+                              paise: animatedPaise,
+                              masked: false,
+                              style: KharchaTypography.moneyHero,
+                              textAlign: TextAlign.start,
+                            );
+                          },
+                        ),
               ),
-              if (widget.deltaPercent != null &&
-                  activePoint == null &&
-                  !_effectiveMasked) ...[
-                const SizedBox(width: KharchaSpacing.s12),
-                _DeltaPill(
-                  percent: widget.deltaPercent!,
-                  comparisonLabel: widget.deltaComparisonLabel,
-                ),
-              ],
-            ],
+            ),
           ),
+
+          if (widget.deltaPercent != null &&
+              activePoint == null &&
+              !_effectiveMasked) ...[
+            const SizedBox(height: KharchaSpacing.s4),
+            _DeltaLine(
+              percent: widget.deltaPercent!,
+              comparisonLabel: widget.deltaComparisonLabel,
+            ),
+          ],
+
           const SizedBox(height: KharchaSpacing.s16),
 
-          // Calm Area Sparkline (72dp height) with horizontal touch scrubbing
+          // 100% segmented bar: 6dp rule, 2dp paper gaps, square-ish ends.
+          _SegmentedBar(segments: widget.segments),
+          const SizedBox(height: KharchaSpacing.s16),
+
+          // 7-day sparkline: 2dp ink stroke, flat 8% fill, no gradient.
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  headerText,
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.textTertiary,
+                    fontSize: 9,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (activePoint != null)
+                RupeeAmountText(
+                  paise: activePoint.amountPaise,
+                  masked: _effectiveMasked,
+                  style: KharchaTypography.amountRow.copyWith(
+                    color: colors.textPrimary,
+                    fontSize: 12,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: KharchaSpacing.s4),
           SizedBox(
-            height: 72,
+            height: 64,
             width: double.infinity,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart: (d) =>
-                      _updateScrub(d.localPosition.dx, width),
-                  onHorizontalDragUpdate: (d) =>
-                      _updateScrub(d.localPosition.dx, width),
+                  onHorizontalDragStart:
+                      (d) => _updateScrub(d.localPosition.dx, width),
+                  onHorizontalDragUpdate:
+                      (d) => _updateScrub(d.localPosition.dx, width),
                   onHorizontalDragEnd: (_) => _clearScrub(),
                   onHorizontalDragCancel: _clearScrub,
                   child: RepaintBoundary(
                     child: CustomPaint(
-                      size: Size(width, 72),
+                      size: Size(width, 64),
                       painter: _SparklinePainter(
                         points: widget.points,
                         scrubIndex: _scrubIndex,
                         strokeColor: colors.brandPrimary,
-                        crosshairColor:
-                            colors.textTertiary.withValues(alpha: 0.45),
+                        crosshairColor: colors.textTertiary.withValues(
+                          alpha: 0.4,
+                        ),
                         surfaceColor: colors.surfacePrimary,
                       ),
                     ),
@@ -215,59 +269,50 @@ class _SpendSparklineCardState extends State<SpendSparklineCard> {
               },
             ),
           ),
+
+          if (widget.heroCaption != null) ...[
+            const SizedBox(height: KharchaSpacing.s8),
+            MonoRef(value: widget.heroCaption!),
+          ],
         ],
       ),
     );
   }
 }
 
-class _PeriodSwitcherPill extends StatelessWidget {
+class _PeriodSwitcherButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
 
-  const _PeriodSwitcherPill({required this.label, this.onTap});
+  const _PeriodSwitcherButton({required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(KharchaRadius.pill),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(KharchaRadius.pill),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          child: Center(
-            widthFactor: 1.0,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 32),
-              padding: const EdgeInsets.symmetric(
-                horizontal: KharchaSpacing.s12,
-                vertical: KharchaSpacing.s4,
-              ),
-              decoration: BoxDecoration(
-                color: colors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                border: Border.all(color: colors.borderHairline, width: 1),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 16,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: KharchaTypography.labelCaps.copyWith(
                     color: colors.textSecondary,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: colors.textTertiary,
+                ),
+              ],
             ),
           ),
         ),
@@ -292,11 +337,13 @@ class _PrivacyToggleButton extends StatelessWidget {
         label: masked ? 'Show amounts' : 'Hide amounts',
         child: InkResponse(
           onTap: onTap,
-          radius: 22,
+          radius: 24,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             child: Icon(
-              masked ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+              masked
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
               size: 18,
               color: colors.textSecondary,
             ),
@@ -307,43 +354,119 @@ class _PrivacyToggleButton extends StatelessWidget {
   }
 }
 
-class _DeltaPill extends StatelessWidget {
+class _DeltaLine extends StatelessWidget {
   final double percent;
   final String? comparisonLabel;
 
-  const _DeltaPill({required this.percent, this.comparisonLabel});
+  const _DeltaLine({required this.percent, this.comparisonLabel});
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final isDown = percent < 0;
     final isUp = percent > 0;
-    final tone = isDown
-        ? colors.semanticCredit
-        : (isUp ? colors.semanticDebitAlert : colors.textSecondary);
+    final tone =
+        isDown
+            ? colors.semanticCredit
+            : (isUp ? colors.semanticDebitAlert : colors.textSecondary);
     final arrow = isDown ? '↓' : (isUp ? '↑' : '•');
     final absPct = percent.abs();
-    final pctText = absPct == absPct.roundToDouble()
-        ? '${absPct.toInt()}%'
-        : '${absPct.toStringAsFixed(1)}%';
-    final suffix = (comparisonLabel != null && comparisonLabel!.isNotEmpty)
-        ? ' $comparisonLabel'
-        : '';
+    final pctText =
+        absPct == absPct.roundToDouble()
+            ? '${absPct.toInt()}%'
+            : '${absPct.toStringAsFixed(1)}%';
+    final suffix =
+        (comparisonLabel != null && comparisonLabel!.isNotEmpty)
+            ? ' $comparisonLabel'
+            : '';
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KharchaSpacing.s8,
-        vertical: KharchaSpacing.s4,
+    return Text(
+      '$arrow $pctText$suffix',
+      style: KharchaTypography.labelCaps.copyWith(
+        color: tone,
+        letterSpacing: 0.3,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      decoration: BoxDecoration(
-        color: tone.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(KharchaRadius.pill),
-      ),
-      child: Text(
-        '$arrow $pctText$suffix',
-        style: KharchaTypography.labelMeta.copyWith(
-          color: tone,
-          fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+}
+
+class _BarSlice {
+  final int amountPaise;
+  final Color color;
+
+  const _BarSlice({required this.amountPaise, required this.color});
+}
+
+class _SegmentedBar extends StatelessWidget {
+  final List<SparklineSegment> segments;
+
+  const _SegmentedBar({required this.segments});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final sorted =
+        segments.where((s) => s.amountPaise > 0).toList()
+          ..sort((a, b) => b.amountPaise.compareTo(a.amountPaise));
+
+    final slices = <_BarSlice>[];
+    if (sorted.length <= 5) {
+      for (final s in sorted) {
+        slices.add(
+          _BarSlice(
+            amountPaise: s.amountPaise,
+            color: CategoryPalette.of(s.category).color(context),
+          ),
+        );
+      }
+    } else {
+      for (final s in sorted.take(4)) {
+        slices.add(
+          _BarSlice(
+            amountPaise: s.amountPaise,
+            color: CategoryPalette.of(s.category).color(context),
+          ),
+        );
+      }
+      final other = sorted
+          .skip(4)
+          .fold<int>(0, (sum, s) => sum + s.amountPaise);
+      if (other > 0) {
+        slices.add(
+          _BarSlice(
+            amountPaise: other,
+            color: CategoryPalette.uncategorized.color(context),
+          ),
+        );
+      }
+    }
+
+    if (slices.isEmpty) {
+      return Container(
+        height: 6,
+        decoration: BoxDecoration(
+          color: colors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 6,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < slices.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(
+                flex: slices[i].amountPaise.clamp(1, 1 << 30),
+                child: ColoredBox(color: slices[i].color),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -392,8 +515,7 @@ class _SparklinePainter extends CustomPainter {
     }
 
     if (coords.length == 1) {
-      final pt = coords.first;
-      canvas.drawCircle(pt, 4, Paint()..color = strokeColor);
+      canvas.drawCircle(coords.first, 3, Paint()..color = strokeColor);
       return;
     }
 
@@ -405,35 +527,29 @@ class _SparklinePainter extends CustomPainter {
       linePath.cubicTo(midX, p0.dy, midX, p1.dy, p1.dx, p1.dy);
     }
 
-    final fillPath = Path.from(linePath)
-      ..lineTo(coords.last.dx, size.height)
-      ..lineTo(coords.first.dx, size.height)
-      ..close();
+    final fillPath =
+        Path.from(linePath)
+          ..lineTo(coords.last.dx, size.height)
+          ..lineTo(coords.first.dx, size.height)
+          ..close();
 
-    final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          strokeColor.withValues(alpha: 0.14),
-          strokeColor.withValues(alpha: 0.0),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    // Flat 8% wash. No gradient, no glow.
+    canvas.drawPath(
+      fillPath,
+      Paint()..color = strokeColor.withValues(alpha: 0.08),
+    );
 
-    canvas.drawPath(fillPath, fillPaint);
-
-    final strokePaint = Paint()
-      ..color = strokeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+    final strokePaint =
+        Paint()
+          ..color = strokeColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
 
     canvas.drawPath(linePath, strokePaint);
 
-    if (scrubIndex != null &&
-        scrubIndex! >= 0 &&
-        scrubIndex! < coords.length) {
+    if (scrubIndex != null && scrubIndex! >= 0 && scrubIndex! < coords.length) {
       final active = coords[scrubIndex!];
       canvas.drawLine(
         Offset(active.dx, 0),
@@ -442,21 +558,8 @@ class _SparklinePainter extends CustomPainter {
           ..color = crosshairColor
           ..strokeWidth = 1.0,
       );
-      canvas.drawCircle(
-        active,
-        8.0,
-        Paint()..color = strokeColor.withValues(alpha: 0.22),
-      );
-      canvas.drawCircle(
-        active,
-        4.5,
-        Paint()..color = surfaceColor,
-      );
-      canvas.drawCircle(
-        active,
-        3.5,
-        Paint()..color = strokeColor,
-      );
+      canvas.drawCircle(active, 4.5, Paint()..color = surfaceColor);
+      canvas.drawCircle(active, 3.0, Paint()..color = strokeColor);
     }
   }
 

@@ -1,8 +1,11 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/material.dart';
 
-/// Spacing constants strictly aligned to the 4dp / 8dp KharchaLens spatial grid.
+/// **Passbook Ink** — KharchaLens' v1.1 visual world.
+///
+/// The product is an offline ledger for Indian UPI noise. The interface is the
+/// ruled page of a passbook: paper, a single red margin rule (the "lens rail"),
+/// ink-blue entries, and mono figures that never move. No glass, no floating
+/// cards per transaction, no gradients.
 abstract final class KharchaSpacing {
   static const double s4 = 4;
   static const double s8 = 8;
@@ -12,19 +15,24 @@ abstract final class KharchaSpacing {
   static const double s24 = 24;
   static const double s32 = 32;
   static const double s48 = 48;
+
+  /// The ledger rail: width of the fixed date gutter left of the margin rule.
+  static const double railGutter = 56;
+
+  /// Height of a ruled ledger row.
+  static const double ledgerRow = 60;
 }
 
-/// Corner radius tokens for KharchaLens v1 surfaces.
+/// Corner radii. Passbook Ink is mostly square: paper does not have 20dp corners.
 abstract final class KharchaRadius {
-  static const double squircle = 12;
-  static const double button = 14;
-  static const double groupedList = 16;
-  static const double heroCard = 20;
-  static const double bottomSheet = 24;
+  static const double squircle = 6;
+  static const double button = 8;
+  static const double groupedList = 8;
+  static const double heroCard = 10;
+  static const double bottomSheet = 16;
   static const double pill = 999;
 }
 
-/// Canonical Light & Dark OLED color tokens for KharchaLens v1.
 @immutable
 class KharchaColors extends ThemeExtension<KharchaColors> {
   final Color bgCanvas;
@@ -43,6 +51,10 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
   final Color semanticDebitAlert;
   final Color semanticWarning;
 
+  /// The passbook margin rule. Structural, not decorative: it is the vertical
+  /// line that separates the date gutter from the entry column on every list.
+  final Color accentMargin;
+
   const KharchaColors({
     required this.bgCanvas,
     required this.surfacePrimary,
@@ -59,44 +71,47 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
     required this.semanticCredit,
     required this.semanticDebitAlert,
     required this.semanticWarning,
+    required this.accentMargin,
   });
 
-  /// Light mode palette — warm neutral canvas with crisp hairline separation.
+  /// Light — khadi paper, blue-black ink, one madder-red margin.
   static const KharchaColors light = KharchaColors(
-    bgCanvas: Color(0xFFF7F8FA),
-    surfacePrimary: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFEEF1F5),
-    borderHairline: Color(0xFFE3E7ED),
-    borderFocus: Color(0xFF1A6B54),
-    textPrimary: Color(0xFF111418),
-    textSecondary: Color(0xFF525B66),
-    textTertiary: Color(0xFF646E7A),
-    brandPrimary: Color(0xFF0F6B50),
-    brandOnPrimary: Color(0xFFFFFFFF),
-    brandTint: Color(0xFFE6F4EF),
-    semanticCredit: Color(0xFF0B7D54),
-    semanticDebitAlert: Color(0xFFC93B3B),
-    semanticWarning: Color(0xFFB45309),
+    bgCanvas: Color(0xFFF4F1E4),
+    surfacePrimary: Color(0xFFFFFDF2),
+    surfaceElevated: Color(0xFFFFFEF8),
+    surfaceSubtle: Color(0xFFEAE4D3),
+    borderHairline: Color(0xFFDED7C3),
+    borderFocus: Color(0xFF1F3A5F),
+    textPrimary: Color(0xFF16202B),
+    textSecondary: Color(0xFF4A5868),
+    textTertiary: Color(0xFF5E6A78),
+    brandPrimary: Color(0xFF1F3A5F),
+    brandOnPrimary: Color(0xFFFFFDF2),
+    brandTint: Color(0xFFE3E9F2),
+    semanticCredit: Color(0xFF1B6B4A),
+    semanticDebitAlert: Color(0xFFC7402D),
+    semanticWarning: Color(0xFF9A5B16),
+    accentMargin: Color(0xFFC7402D),
   );
 
-  /// Dark OLED palette — true `#000000` canvas with surface-stepping & 1px hairlines.
+  /// Dark — the same page under a desk lamp at 2 a.m.
   static const KharchaColors dark = KharchaColors(
-    bgCanvas: Color(0xFF000000),
-    surfacePrimary: Color(0xFF0E1116),
-    surfaceElevated: Color(0xFF161B22),
-    surfaceSubtle: Color(0xFF1C2128),
-    borderHairline: Color(0xFF232933),
-    borderFocus: Color(0xFF34D399),
-    textPrimary: Color(0xFFE6EDF3),
-    textSecondary: Color(0xFFABB4C0),
-    textTertiary: Color(0xFF8B949E),
-    brandPrimary: Color(0xFF2DD49E),
-    brandOnPrimary: Color(0xFF042117),
-    brandTint: Color(0xFF0E2920),
-    semanticCredit: Color(0xFF34D399),
-    semanticDebitAlert: Color(0xFFF87171),
-    semanticWarning: Color(0xFFFBBF24),
+    bgCanvas: Color(0xFF0C1014),
+    surfacePrimary: Color(0xFF161C22),
+    surfaceElevated: Color(0xFF1D252D),
+    surfaceSubtle: Color(0xFF232C35),
+    borderHairline: Color(0xFF2A3540),
+    borderFocus: Color(0xFF9FC0E8),
+    textPrimary: Color(0xFFE8EEF5),
+    textSecondary: Color(0xFFA9B6C4),
+    textTertiary: Color(0xFF7C8B9B),
+    brandPrimary: Color(0xFF9FC0E8),
+    brandOnPrimary: Color(0xFF0C1014),
+    brandTint: Color(0xFF1A2733),
+    semanticCredit: Color(0xFF6ED3A8),
+    semanticDebitAlert: Color(0xFFFF6B5A),
+    semanticWarning: Color(0xFFF0B45A),
+    accentMargin: Color(0xFFFF6B5A),
   );
 
   static KharchaColors of(BuildContext context) {
@@ -122,6 +137,7 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
     Color? semanticCredit,
     Color? semanticDebitAlert,
     Color? semanticWarning,
+    Color? accentMargin,
   }) {
     return KharchaColors(
       bgCanvas: bgCanvas ?? this.bgCanvas,
@@ -139,6 +155,7 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
       semanticCredit: semanticCredit ?? this.semanticCredit,
       semanticDebitAlert: semanticDebitAlert ?? this.semanticDebitAlert,
       semanticWarning: semanticWarning ?? this.semanticWarning,
+      accentMargin: accentMargin ?? this.accentMargin,
     );
   }
 
@@ -162,24 +179,39 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
       semanticDebitAlert:
           Color.lerp(semanticDebitAlert, other.semanticDebitAlert, t)!,
       semanticWarning: Color.lerp(semanticWarning, other.semanticWarning, t)!,
+      accentMargin: Color.lerp(accentMargin, other.accentMargin, t)!,
     );
   }
 }
 
-/// KharchaLens v1 typographic scale (`Inter` + system fallback, mandatory `tnum`
-/// on numeric styles).
+/// Type system: Public Sans for language, IBM Plex Mono for money and refs,
+/// Instrument Serif for the month — the only place the ledger speaks.
 abstract final class KharchaTypography {
-  static const String fontFamily = 'Inter';
-  static const List<String> fontFallback = ['Roboto', 'SF Pro Text', 'sans-serif'];
+  static const String fontFamily = 'PublicSans';
+  static const String fontMono = 'IBMPlexMono';
+  static const String fontSerif = 'InstrumentSerif';
+  static const List<String> fontFallback = ['Roboto', 'sans-serif'];
 
+  static const List<FontFeature> _tnum = [FontFeature.tabularFigures()];
+
+  /// Static styles (headline/marketing moments).
   static const TextStyle displayHero = TextStyle(
     fontFamily: fontFamily,
     fontFamilyFallback: fontFallback,
-    fontSize: 32,
-    height: 38 / 32,
+    fontSize: 34,
+    height: 1.08,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.8,
-    fontFeatures: [FontFeature.tabularFigures()],
+    letterSpacing: -0.9,
+  );
+
+  /// The one editorial voice: month names, empty-state lines, sheet titles.
+  static const TextStyle displaySerif = TextStyle(
+    fontFamily: fontSerif,
+    fontFamilyFallback: ['Georgia', 'serif'],
+    fontSize: 34,
+    height: 1.04,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.4,
   );
 
   static const TextStyle titleSection = TextStyle(
@@ -188,7 +220,7 @@ abstract final class KharchaTypography {
     fontSize: 18,
     height: 24 / 18,
     fontWeight: FontWeight.w600,
-    letterSpacing: -0.3,
+    letterSpacing: -0.25,
   );
 
   static const TextStyle titleCard = TextStyle(
@@ -196,18 +228,40 @@ abstract final class KharchaTypography {
     fontFamilyFallback: fontFallback,
     fontSize: 15,
     height: 20 / 15,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.2,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.1,
   );
 
+  /// Money on a ledger row: mono, tabular, optically aligned.
   static const TextStyle amountRow = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: fontMono,
     fontFamilyFallback: fontFallback,
     fontSize: 15,
     height: 20 / 15,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.2,
+    fontFeatures: _tnum,
+  );
+
+  /// The hero figure (safe-to-spend, running total).
+  static const TextStyle moneyHero = TextStyle(
+    fontFamily: fontMono,
+    fontFamilyFallback: fontFallback,
+    fontSize: 40,
+    height: 1.02,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0,
-    fontFeatures: [FontFeature.tabularFigures()],
+    letterSpacing: -1.6,
+    fontFeatures: _tnum,
+  );
+
+  static const TextStyle moneyLarge = TextStyle(
+    fontFamily: fontMono,
+    fontFamilyFallback: fontFallback,
+    fontSize: 24,
+    height: 1.1,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.8,
+    fontFeatures: _tnum,
   );
 
   static const TextStyle bodyDefault = TextStyle(
@@ -224,60 +278,46 @@ abstract final class KharchaTypography {
     fontFamilyFallback: fontFallback,
     fontSize: 12,
     height: 16 / 12,
-    fontWeight: FontWeight.w500,
-    letterSpacing: 0.1,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.05,
   );
 
+  /// Column headers ("DATE", "PARTICULARS", "AMOUNT") and lane labels.
   static const TextStyle labelCaps = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: fontMono,
     fontFamilyFallback: fontFallback,
-    fontSize: 11,
-    height: 14 / 11,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.6,
+    fontSize: 10,
+    height: 14 / 10,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.7,
   );
 }
 
-/// Convenience [BuildContext] accessors for KharchaLens tokens.
 extension KharchaThemeContext on BuildContext {
   KharchaColors get kharchaColors => KharchaColors.of(this);
   bool get isDarkOled => Theme.of(this).brightness == Brightness.dark;
 }
 
-/// Theme builders for Light & Dark OLED modes.
 abstract final class KharchaTheme {
   static ThemeData light() => _build(Brightness.light, KharchaColors.light);
 
   static ThemeData dark() => _build(Brightness.dark, KharchaColors.dark);
 
-  /// Standard Hero/Summary card decoration:
-  /// `20dp` radius, `1px` `borderHairline`, soft shadow in Light mode,
-  /// and ZERO shadow in Dark OLED mode.
+  /// A ledger surface: 1px hairline, 10dp corners, no shadow, no tint.
   static BoxDecoration cardDecoration(
     BuildContext context, {
     double radius = KharchaRadius.heroCard,
     Color? color,
   }) {
     final colors = KharchaColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
       color: color ?? colors.surfacePrimary,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: colors.borderHairline, width: 1),
-      boxShadow: isDark
-          ? const []
-          : const [
-              BoxShadow(
-                color: Color(0x0A111418),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
     );
   }
 
   static ThemeData _build(Brightness brightness, KharchaColors colors) {
-    final isDark = brightness == Brightness.dark;
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: colors.brandPrimary,
@@ -302,9 +342,9 @@ abstract final class KharchaTheme {
       scaffoldBackgroundColor: colors.bgCanvas,
       colorScheme: colorScheme,
       extensions: [colors],
-      splashFactory: InkSparkle.splashFactory,
-      highlightColor: colors.textPrimary.withValues(alpha: 0.04),
-      splashColor: colors.textPrimary.withValues(alpha: 0.04),
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: colors.textPrimary.withValues(alpha: 0.03),
+      splashColor: Colors.transparent,
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgCanvas,
         foregroundColor: colors.textPrimary,
@@ -319,7 +359,7 @@ abstract final class KharchaTheme {
       cardTheme: CardThemeData(
         color: colors.surfacePrimary,
         surfaceTintColor: Colors.transparent,
-        elevation: isDark ? 0 : 0,
+        elevation: 0,
         shadowColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -329,21 +369,41 @@ abstract final class KharchaTheme {
       ),
       dividerTheme: DividerThemeData(
         color: colors.borderHairline,
-        thickness: 1,
-        space: 1,
+        thickness: 0.75,
+        space: 0.75,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
-        elevation: isDark ? 0 : 8,
-        shadowColor: isDark ? Colors.transparent : const Color(0x14000000),
+        elevation: 0,
+        showDragHandle: true,
+        dragHandleColor: colors.borderHairline,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(KharchaRadius.bottomSheet),
           ),
-          side: isDark
-              ? const BorderSide(color: Color(0xFF2D3542), width: 1)
-              : BorderSide.none,
+          side: BorderSide(color: colors.borderHairline, width: 1),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.surfacePrimary,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: KharchaSpacing.s12,
+          vertical: KharchaSpacing.s12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KharchaRadius.button),
+          borderSide: BorderSide(color: colors.borderHairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KharchaRadius.button),
+          borderSide: BorderSide(color: colors.borderHairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KharchaRadius.button),
+          borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
         ),
       ),
       textTheme: TextTheme(
@@ -364,5 +424,15 @@ abstract final class KharchaTheme {
   }
 }
 
-/// Helper for interpolating custom numeric spacing/radii if needed.
-double? lerpMetric(double? a, double? b, double t) => lerpDouble(a, b, t);
+/// Motion tokens for Passbook Ink. Paper does not bounce: data settles fast,
+/// sheets glide, the hero figure rolls one beat.
+abstract final class KharchaMotion {
+  static const Duration press = Duration(milliseconds: 90);
+  static const Duration micro = Duration(milliseconds: 140);
+  static const Duration sheet = Duration(milliseconds: 240);
+  static const Duration page = Duration(milliseconds: 200);
+
+  static const Curve out = Cubic(0.22, 1, 0.36, 1);
+  static const Curve inOut = Cubic(0.65, 0, 0.35, 1);
+  static const Curve drawer = Cubic(0.32, 0.72, 0, 1);
+}

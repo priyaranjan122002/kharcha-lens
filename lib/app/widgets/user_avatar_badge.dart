@@ -3,20 +3,19 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:kharcha_lens/app/services/auth_service.dart';
+import 'package:kharcha_lens/app/theme/category_palette.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 
-/// Circular user avatar badge for KharchaLens.
+/// Square "stamp" avatar badge for KharchaLens.
 ///
 /// Renders the user's base64-encoded photo when [user?.photoBase64] is
 /// non-empty (falling back cleanly on decode or image errors). Otherwise,
-/// renders a gender-aware default avatar tailored to [user?.gender].
+/// renders a flat tinted initial or a gender-aware glyph, framed by a single
+/// hairline ring. No gradients, no shadows.
 class UserAvatarBadge extends StatelessWidget {
   final AuthUser? user;
   final double size;
   final VoidCallback? onTap;
-
-  static const Color _maleTintColor = Color(0xFF3B76D6);
-  static const Color _femaleTintColor = Color(0xFFC75B8A);
 
   const UserAvatarBadge({
     super.key,
@@ -48,24 +47,26 @@ class UserAvatarBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final photoBytes = _decodePhotoBytes(user?.photoBase64);
+    final radius = BorderRadius.circular(KharchaRadius.squircle);
 
     final Widget content = photoBytes != null
-        ? ClipOval(
+        ? ClipRRect(
+            borderRadius: radius,
             child: Image.memory(
               photoBytes,
               width: size,
               height: size,
               fit: BoxFit.cover,
               gaplessPlayback: true,
-              errorBuilder: (_, __, ___) => _FallbackGenderAvatar(
-                gender: user?.gender,
+              errorBuilder: (_, __, ___) => _FallbackAvatar(
+                user: user,
                 size: size,
                 colors: colors,
               ),
             ),
           )
-        : _FallbackGenderAvatar(
-            gender: user?.gender,
+        : _FallbackAvatar(
+            user: user,
             size: size,
             colors: colors,
           );
@@ -74,12 +75,10 @@ class UserAvatarBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: colors.borderHairline,
-          width: 1,
-        ),
+        borderRadius: radius,
+        border: Border.all(color: colors.borderHairline, width: 1),
       ),
+      clipBehavior: Clip.antiAlias,
       child: content,
     );
 
@@ -90,7 +89,7 @@ class UserAvatarBadge extends StatelessWidget {
       label: 'Open profile details',
       child: Material(
         color: Colors.transparent,
-        shape: const CircleBorder(),
+        borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -101,50 +100,54 @@ class UserAvatarBadge extends StatelessWidget {
   }
 }
 
-class _FallbackGenderAvatar extends StatelessWidget {
-  final UserGender? gender;
+class _FallbackAvatar extends StatelessWidget {
+  final AuthUser? user;
   final double size;
   final KharchaColors colors;
 
-  const _FallbackGenderAvatar({
-    required this.gender,
+  const _FallbackAvatar({
+    required this.user,
     required this.size,
     required this.colors,
   });
 
   @override
   Widget build(BuildContext context) {
-    final (IconData icon, Color bgColor, Color fgColor) = switch (gender) {
+    final (IconData icon, Color tint) = switch (user?.gender) {
       UserGender.male => (
         Icons.face_rounded,
-        UserAvatarBadge._maleTintColor.withValues(alpha: 0.14),
-        UserAvatarBadge._maleTintColor,
+        CategoryPalette.transportAndFuel.color(context),
       ),
       UserGender.female => (
         Icons.face_3_rounded,
-        UserAvatarBadge._femaleTintColor.withValues(alpha: 0.14),
-        UserAvatarBadge._femaleTintColor,
+        CategoryPalette.shoppingAndLifestyle.color(context),
       ),
-      UserGender.other || null => (
-        Icons.person_rounded,
-        colors.brandTint,
-        colors.brandPrimary,
-      ),
+      UserGender.other || null => (Icons.person_rounded, colors.brandPrimary),
     };
+
+    final displayName = user?.displayName.trim() ?? '';
+    final initial =
+        displayName.isEmpty ? null : displayName.characters.first.toUpperCase();
 
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: bgColor,
-        shape: BoxShape.circle,
-      ),
+      color: tint.withValues(alpha: 0.12),
       alignment: Alignment.center,
-      child: Icon(
-        icon,
-        size: size * 0.56,
-        color: fgColor,
-      ),
+      child: initial != null
+          ? Text(
+              initial,
+              style: KharchaTypography.titleSection.copyWith(
+                color: tint,
+                fontSize: size * 0.42,
+                height: 1,
+              ),
+            )
+          : Icon(
+              icon,
+              size: size * 0.52,
+              color: tint,
+            ),
     );
   }
 }

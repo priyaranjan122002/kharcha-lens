@@ -9,9 +9,10 @@ import 'package:flutter/services.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../theme/category_palette.dart';
 import '../theme/kharchalens_theme.dart';
-import '../utils/currency_formatter.dart';
+import '../theme/passbook.dart';
+import '../widgets/rupee_amount_text.dart';
 
-/// Apple-Wallet-inspired Dark OLED shareable month summary card.
+/// A paper month summary card, ruled like a passbook page.
 ///
 /// Wrapped in a [RepaintBoundary] so [capturePng] can rasterize it at 3.0x
 /// pixel density on both Web and Native platforms.
@@ -95,11 +96,12 @@ class ShareableMonthCard extends StatelessWidget {
         var isExporting = false;
         return StatefulBuilder(
           builder: (context, setState) {
+            final sheetColors = KharchaColors.of(context);
             return SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   KharchaSpacing.s20,
-                  KharchaSpacing.s16,
+                  KharchaSpacing.s8,
                   KharchaSpacing.s20,
                   KharchaSpacing.s24,
                 ),
@@ -107,28 +109,18 @@ class ShareableMonthCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: colors.borderHairline,
-                          borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: KharchaSpacing.s16),
                     Text(
-                      'Share Month Summary',
-                      style: KharchaTypography.titleCard.copyWith(
-                        color: colors.textPrimary,
+                      'Share month',
+                      style: KharchaTypography.displaySerif.copyWith(
+                        color: sheetColors.textPrimary,
+                        fontSize: 28,
                       ),
                     ),
                     const SizedBox(height: KharchaSpacing.s4),
                     Text(
-                      'High-resolution 3x Dark OLED card ready to export',
-                      style: KharchaTypography.labelMeta.copyWith(
-                        color: colors.textSecondary,
+                      'A 3× paper card, ready to export',
+                      style: KharchaTypography.labelCaps.copyWith(
+                        color: sheetColors.textTertiary,
                       ),
                     ),
                     const SizedBox(height: KharchaSpacing.s16),
@@ -142,8 +134,10 @@ class ShareableMonthCard extends StatelessWidget {
                       masked: masked,
                     ),
                     const SizedBox(height: KharchaSpacing.s20),
-                    FilledButton.icon(
-                      onPressed: isExporting
+                    LedgerButton(
+                      label: isExporting ? 'Rendering…' : 'Export PNG',
+                      icon: Icons.download_rounded,
+                      onTap: isExporting
                           ? null
                           : () async {
                               final messenger = ScaffoldMessenger.of(context);
@@ -188,25 +182,6 @@ class ShareableMonthCard extends StatelessWidget {
                                 ),
                               );
                             },
-                      icon: isExporting
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.download_rounded, size: 18),
-                      label: Text(isExporting ? 'Rendering...' : 'Export PNG'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.brandPrimary,
-                        foregroundColor: colors.brandOnPrimary,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: KharchaSpacing.s16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(KharchaRadius.button),
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -220,14 +195,7 @@ class ShareableMonthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cardBg = Color(0xFF0A0D12);
-    const cardSurface = Color(0xFF121720);
-    const emeraldAccent = Color(0xFF2DD49E);
-    const hairline = Color(0xFF232B36);
-    const textPrimary = Color(0xFFF3F5F7);
-    const textSecondary = Color(0xFF9BA3AE);
-    const textTertiary = Color(0xFF6E7681);
-
+    final colors = KharchaColors.of(context);
     final monthIndex = (month - 1).clamp(0, 11);
     final periodLabel = '${_monthNames[monthIndex]} $year';
 
@@ -238,12 +206,6 @@ class ShareableMonthCard extends StatelessWidget {
         ? totalSpendPaise
         : sortedCategories.fold<int>(0, (sum, item) => sum + item.totalPaise);
 
-    final formattedTotal = formatRupees(
-      totalSpendPaise,
-      showSign: false,
-      masked: masked,
-    );
-
     final txnLabel = transactionCount == 1
         ? '1 transaction'
         : '$transactionCount transactions';
@@ -252,162 +214,107 @@ class ShareableMonthCard extends StatelessWidget {
       key: boundaryKey,
       child: Container(
         decoration: BoxDecoration(
+          color: colors.surfacePrimary,
           borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0F1917),
-              cardBg,
-              Color(0xFF07090D),
-            ],
-          ),
-          border: Border.all(color: hairline, width: 1),
+          border: Border.all(color: colors.borderHairline, width: 1),
         ),
         padding: const EdgeInsets.all(KharchaSpacing.s20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header row: Month/Year pill + emerald accent badge
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'MONTHLY SUMMARY',
-                      style: KharchaTypography.labelCaps.copyWith(
-                        color: emeraldAccent,
-                        letterSpacing: 1.1,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'MONTHLY SUMMARY',
+                        style: KharchaTypography.labelCaps.copyWith(
+                          color: colors.textTertiary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: KharchaSpacing.s4),
-                    Text(
-                      periodLabel,
-                      style: KharchaTypography.titleCard.copyWith(
-                        color: textPrimary,
+                      const SizedBox(height: KharchaSpacing.s4),
+                      Text(
+                        periodLabel,
+                        style: KharchaTypography.displaySerif.copyWith(
+                          color: colors.textPrimary,
+                          fontSize: 30,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KharchaSpacing.s12,
-                    vertical: KharchaSpacing.s4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: emeraldAccent.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                    border: Border.all(
-                      color: emeraldAccent.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Text(
-                    txnLabel,
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: emeraldAccent,
-                      fontWeight: FontWeight.w600,
-                    ),
+                const SizedBox(width: KharchaSpacing.s12),
+                Text(
+                  txnLabel,
+                  textAlign: TextAlign.end,
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.textTertiary,
                   ),
                 ),
               ],
             ),
-
             const SizedBox(height: KharchaSpacing.s20),
-
-            // Total Spent
             Text(
-              'Total Spent',
-              style: KharchaTypography.labelMeta.copyWith(
-                color: textSecondary,
+              'TOTAL SPENT',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
               ),
             ),
             const SizedBox(height: KharchaSpacing.s4),
-            Text(
-              formattedTotal,
-              style: KharchaTypography.displayHero.copyWith(
-                color: textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            RupeeAmountText(
+              paise: totalSpendPaise,
+              masked: masked,
+              style: KharchaTypography.moneyHero.copyWith(
+                color: colors.textPrimary,
+                fontSize: 36,
               ),
+              textAlign: TextAlign.start,
             ),
-
-            const SizedBox(height: KharchaSpacing.s20),
-
-            // Top 3 Categories with percentage bars
-            Container(
-              padding: const EdgeInsets.all(KharchaSpacing.s12),
-              decoration: BoxDecoration(
-                color: cardSurface,
-                borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-                border: Border.all(color: hairline, width: 1),
-              ),
-              child: topThree.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: KharchaSpacing.s8,
-                      ),
-                      child: Text(
-                        'No categorized expenses for this month yet',
-                        style: KharchaTypography.labelMeta.copyWith(
-                          color: textSecondary,
-                        ),
-                      ),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'TOP CATEGORIES',
-                          style: KharchaTypography.labelCaps.copyWith(
-                            color: textTertiary,
-                          ),
-                        ),
-                        const SizedBox(height: KharchaSpacing.s12),
-                        for (var i = 0; i < topThree.length; i++) ...[
-                          _CategoryBarRow(
-                            item: topThree[i],
-                            totalPaise: denominator,
-                            masked: masked,
-                            accentColor: i == 0
-                                ? emeraldAccent
-                                : CategoryPalette.of(topThree[i].category)
-                                    .darkColor,
-                          ),
-                          if (i < topThree.length - 1)
-                            const SizedBox(height: KharchaSpacing.s12),
-                        ],
-                      ],
-                    ),
-            ),
-
             const SizedBox(height: KharchaSpacing.s16),
-
-            // Footer
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: emeraldAccent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: KharchaSpacing.s8),
-                    Text(
-                      'Tracked 100% offline • KharchaLens',
-                      style: KharchaTypography.labelMeta.copyWith(
-                        color: textSecondary,
-                      ),
-                    ),
-                  ],
+            LedgerRule(color: colors.borderHairline),
+            if (topThree.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: KharchaSpacing.s16,
+                ),
+                child: Text(
+                  'No categorized expenses for this month yet.',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              )
+            else ...[
+              Padding(
+                padding: const EdgeInsets.only(top: KharchaSpacing.s12),
+                child: Text(
+                  'TOP CATEGORIES',
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.textTertiary,
+                  ),
+                ),
+              ),
+              for (var i = 0; i < topThree.length; i++) ...[
+                const SizedBox(height: KharchaSpacing.s12),
+                _CategoryBarRow(
+                  item: topThree[i],
+                  totalPaise: denominator,
+                  masked: masked,
                 ),
               ],
+            ],
+            const SizedBox(height: KharchaSpacing.s16),
+            LedgerRule(color: colors.borderHairline),
+            const SizedBox(height: KharchaSpacing.s8),
+            Text(
+              'Tracked 100% offline • KharchaLens',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+              ),
             ),
           ],
         ),
@@ -420,25 +327,20 @@ class _CategoryBarRow extends StatelessWidget {
   final CategoryBreakdownItem item;
   final int totalPaise;
   final bool masked;
-  final Color accentColor;
 
   const _CategoryBarRow({
     required this.item,
     required this.totalPaise,
     required this.masked,
-    required this.accentColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
     final ratio =
         totalPaise > 0 ? (item.totalPaise / totalPaise).clamp(0.0, 1.0) : 0.0;
     final pct = (ratio * 100).round();
-    final amountText = formatRupees(
-      item.totalPaise,
-      showSign: false,
-      masked: masked,
-    );
+    final accent = CategoryPalette.of(item.category).color(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -451,30 +353,39 @@ class _CategoryBarRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: KharchaTypography.bodyDefault.copyWith(
-                  color: const Color(0xFFF3F5F7),
+                  color: colors.textPrimary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
             ),
             const SizedBox(width: KharchaSpacing.s8),
-            Text(
-              '$amountText • $pct%',
-              style: KharchaTypography.labelMeta.copyWith(
-                color: const Color(0xFF9BA3AE),
-                fontFeatures: const [FontFeature.tabularFigures()],
+            RupeeAmountText(
+              paise: item.totalPaise,
+              masked: masked,
+              style: KharchaTypography.amountRow.copyWith(
+                color: colors.textPrimary,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(width: KharchaSpacing.s8),
+            SizedBox(
+              width: 34,
+              child: Text(
+                '$pct%',
+                textAlign: TextAlign.end,
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.textTertiary,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: KharchaSpacing.s4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(KharchaRadius.pill),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 5,
-            backgroundColor: const Color(0xFF1E2530),
-            valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-          ),
+        const SizedBox(height: KharchaSpacing.s8),
+        LinearProgressIndicator(
+          value: ratio,
+          minHeight: 2,
+          backgroundColor: colors.borderHairline,
+          valueColor: AlwaysStoppedAnimation<Color>(accent),
         ),
       ],
     );

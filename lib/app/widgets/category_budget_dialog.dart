@@ -37,10 +37,18 @@ Future<void> showCategoryBudgetDialog(
         builder: (context, setState) {
           final colors = KharchaColors.of(context);
           return AlertDialog(
+            backgroundColor: colors.surfaceElevated,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+              side: BorderSide(color: colors.borderHairline),
+            ),
             title: Text(
               existing == null
-                  ? 'Add Category Budget'
-                  : 'Edit Category Budget',
+                  ? 'Add category budget'
+                  : 'Edit category budget',
+              style: KharchaTypography.titleSection.copyWith(
+                color: colors.textPrimary,
+              ),
             ),
             content: SingleChildScrollView(
               child: Column(
@@ -48,7 +56,7 @@ Future<void> showCategoryBudgetDialog(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Monthly spending cap for $periodMonth.',
+                    'Monthly cap for $periodMonth.',
                     style: KharchaTypography.labelMeta.copyWith(
                       color: colors.textSecondary,
                     ),
@@ -56,10 +64,7 @@ Future<void> showCategoryBudgetDialog(
                   const SizedBox(height: KharchaSpacing.s12),
                   DropdownButtonFormField<String>(
                     initialValue: selectedCategory,
-                    decoration: const InputDecoration(
-                      labelText: 'Category',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: _fieldDecoration(colors, label: 'CATEGORY'),
                     items: [
                       for (final cat in categories)
                         DropdownMenuItem<String>(
@@ -81,12 +86,15 @@ Future<void> showCategoryBudgetDialog(
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     autofocus: true,
-                    decoration: InputDecoration(
-                      labelText: 'Monthly Limit',
+                    style: KharchaTypography.amountRow.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                    decoration: _fieldDecoration(
+                      colors,
+                      label: 'MONTHLY LIMIT',
+                      hint: 'e.g. 5000',
                       prefixText: '₹ ',
-                      hintText: 'e.g. 5000',
                       errorText: errorText,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ],
@@ -102,11 +110,21 @@ Future<void> showCategoryBudgetDialog(
                   style: TextButton.styleFrom(
                     foregroundColor: colors.semanticDebitAlert,
                   ),
-                  child: const Text('Delete'),
+                  child: Text(
+                    'Delete',
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color: colors.semanticDebitAlert,
+                    ),
+                  ),
                 ),
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
+                child: Text(
+                  'Cancel',
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
               ),
               FilledButton(
                 onPressed: () {
@@ -134,6 +152,14 @@ Future<void> showCategoryBudgetDialog(
                   );
                   Navigator.of(dialogContext).pop();
                 },
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.brandPrimary,
+                  foregroundColor: colors.brandOnPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(KharchaRadius.button),
+                  ),
+                ),
                 child: const Text('Save'),
               ),
             ],
@@ -143,4 +169,44 @@ Future<void> showCategoryBudgetDialog(
     },
   );
   controller.dispose();
+}
+
+InputDecoration _fieldDecoration(
+  KharchaColors colors, {
+  required String label,
+  String? hint,
+  String? prefixText,
+  String? errorText,
+}) {
+  return InputDecoration(
+    labelText: label,
+    labelStyle: KharchaTypography.labelCaps.copyWith(
+      color: colors.textTertiary,
+    ),
+    floatingLabelStyle: KharchaTypography.labelCaps.copyWith(
+      color: colors.textTertiary,
+    ),
+    hintText: hint,
+    prefixText: prefixText,
+    errorText: errorText,
+    filled: true,
+    fillColor: colors.surfacePrimary,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: KharchaSpacing.s12,
+      vertical: KharchaSpacing.s12,
+    ),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(KharchaRadius.button),
+      borderSide: BorderSide(color: colors.borderHairline),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(KharchaRadius.button),
+      borderSide: BorderSide(color: colors.borderHairline),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(KharchaRadius.button),
+      borderSide: BorderSide(color: colors.borderFocus, width: 1.5),
+    ),
+  );
 }
