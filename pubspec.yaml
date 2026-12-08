@@ -1,5 +1,5 @@
 name: kharcha_lens
-description: "A new Flutter project."
+description: "KharchaLens — 100% offline-first Indian UPI expense tracker (Flutter). Live demo: https://priyaranjan122002.github.io/kharcha-lens/"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

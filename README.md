@@ -4,6 +4,8 @@
 
 **100% Offline-First Indian UPI, Bank SMS & Personal Expense Tracker**
 
+**Live Web Demo (Flutter Web): [priyaranjan122002.github.io/kharcha-lens](https://priyaranjan122002.github.io/kharcha-lens/)**
+
 [![KharchaLens CI](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml)
 [![Flutter 3.35.7](https://img.shields.io/badge/Flutter-3.35.7%20stable-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Tests 80+](https://img.shields.io/badge/Tests-80%2B%20passing-16A34A)](https://github.com/priyaranjan122002/kharcha-lens/actions)
