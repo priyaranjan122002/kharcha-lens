@@ -5,7 +5,6 @@ import 'package:kharcha_lens/app/data/repositories/in_memory_transaction_reposit
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
-import 'package:kharcha_lens/app/widgets/kharcha_glass_container.dart';
 import 'package:kharcha_lens/app/widgets/profile_details_sheet.dart';
 import 'package:kharcha_lens/app/widgets/transaction_detail_sheet.dart';
 
