@@ -809,7 +809,7 @@ class _NeedsYouCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$count need review',
+                      'NEEDS YOU · $count',
                       style: KharchaTypography.titleCard.copyWith(
                         color: colors.textPrimary,
                         fontWeight: FontWeight.w600,
