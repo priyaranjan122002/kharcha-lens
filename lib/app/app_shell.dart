@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'screens/profile_screen.dart';
 import 'screens/split_settle_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/kharchalens_theme.dart';
+import 'widgets/quick_add_sheet.dart';
 import 'widgets/user_avatar_badge.dart';
 
 /// Pre-applied filter payload when jumping directly to the Ledger tab
@@ -55,10 +58,6 @@ class AppTabIndexNotifier extends Notifier<int> {
   }
 }
 
-final appTabIndexProvider = NotifierProvider<AppTabIndexNotifier, int>(
-  AppTabIndexNotifier.new,
-);
-
 /// Holds the latest cross-tab jump filter for the Ledger tab.
 class LedgerJumpFilterNotifier extends Notifier<LedgerJumpFilter?> {
   int _nextRequestId = 1;
@@ -84,6 +83,10 @@ class LedgerJumpFilterNotifier extends Notifier<LedgerJumpFilter?> {
   }
 }
 
+final appTabIndexProvider = NotifierProvider<AppTabIndexNotifier, int>(
+  AppTabIndexNotifier.new,
+);
+
 final ledgerJumpFilterProvider =
     NotifierProvider<LedgerJumpFilterNotifier, LedgerJumpFilter?>(
   LedgerJumpFilterNotifier.new,
@@ -104,7 +107,9 @@ typedef InsightsTabBuilder = Widget Function(
   required ValueChanged<String> onCategoryTap,
 });
 
-/// KharchaLens 5-tab Apple-clean root shell (`Pulse`, `Ledger`, `Insights`, `Split`, `Profile`).
+/// KharchaLens 5-tab root shell: content under a floating Liquid Glass
+/// pill nav (5 tabs), with a separate glass FAB above it (bottom-end).
+/// The FAB is shell-level — always visible — and opens Quick Add.
 class AppShell extends ConsumerWidget {
   final PulseTabBuilder? pulseBuilder;
   final LedgerTabBuilder? ledgerBuilder;
@@ -182,40 +187,64 @@ class AppShell extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
-      body: IndexedStack(
-        index: activeIndex,
-        children: tabs,
-      ),
-      bottomNavigationBar: _KharchaBottomNavBar(
-        currentIndex: activeIndex,
-        authUser: authUser,
-        onTap: (index) {
-          FocusManager.instance.primaryFocus?.unfocus();
-          if (index == activeIndex) {
-            final controller = PrimaryScrollController.maybeOf(context);
-            if (controller != null && controller.hasClients) {
-              controller.animateTo(
-                0,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
-              );
-            }
-            return;
-          }
-          HapticFeedback.selectionClick();
-          ref.read(appTabIndexProvider.notifier).setTab(index);
-        },
+      body: Stack(
+        children: [
+          // Reserve room for the floating nav + FAB so scroll content
+          // never hides underneath them.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 96),
+            child: IndexedStack(
+              index: activeIndex,
+              children: tabs,
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 14,
+            child: _LiquidNavBar(
+              currentIndex: activeIndex,
+              authUser: authUser,
+              onTap: (index) {
+                FocusManager.instance.primaryFocus?.unfocus();
+                if (index == activeIndex) {
+                  final controller =
+                      PrimaryScrollController.maybeOf(context);
+                  if (controller != null && controller.hasClients) {
+                    controller.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                    );
+                  }
+                  return;
+                }
+                HapticFeedback.selectionClick();
+                ref.read(appTabIndexProvider.notifier).setTab(index);
+              },
+            ),
+          ),
+          Positioned(
+            right: 16,
+            bottom: 90,
+            child: _GlassFab(
+              onTap: () => QuickAddSheet.show(context, initialTab: 0),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _KharchaBottomNavBar extends StatelessWidget {
+/// Floating Liquid Glass pill: translucent fill + backdrop blur + soft
+/// shadow. Active tab gets an oval highlight behind its icon.
+class _LiquidNavBar extends StatelessWidget {
   final int currentIndex;
   final AuthUser? authUser;
   final ValueChanged<int> onTap;
 
-  const _KharchaBottomNavBar({
+  const _LiquidNavBar({
     required this.currentIndex,
     required this.authUser,
     required this.onTap,
@@ -223,56 +252,51 @@ class _KharchaBottomNavBar extends StatelessWidget {
 
   static const _items = [
     (label: 'Pulse', icon: Icons.bolt_outlined, activeIcon: Icons.bolt_rounded),
-    (
-      label: 'Ledger',
-      icon: Icons.receipt_long_outlined,
-      activeIcon: Icons.receipt_long_rounded,
-    ),
-    (
-      label: 'Insights',
-      icon: Icons.insights_outlined,
-      activeIcon: Icons.insights_rounded,
-    ),
-    (
-      label: 'Split',
-      icon: Icons.call_split_outlined,
-      activeIcon: Icons.call_split_rounded,
-    ),
-    (
-      label: 'Profile',
-      icon: Icons.person_outline_rounded,
-      activeIcon: Icons.person_rounded,
-    ),
+    (label: 'Ledger', icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded),
+    (label: 'Insights', icon: Icons.insights_outlined, activeIcon: Icons.insights_rounded),
+    (label: 'Split', icon: Icons.call_split_outlined, activeIcon: Icons.call_split_rounded),
+    (label: 'Profile', icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded),
   ];
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfacePrimary,
-        border: Border(
-          top: BorderSide(color: colors.borderHairline, width: 0.75),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 62,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          height: 64,
+          decoration: BoxDecoration(
+            color: colors.surfacePrimary.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: dark ? 0.12 : 0.45),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.35 : 0.08),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
                 Expanded(
-                  child: _NavTabButton(
+                  child: _GlassTabButton(
                     label: _items[i].label,
-                    icon: _buildTabIcon(
+                    selected: currentIndex == i,
+                    onTap: () => onTap(i),
+                    child: _buildTabIcon(
                       context,
                       index: i,
                       selected: currentIndex == i,
                       colors: colors,
                     ),
-                    selected: currentIndex == i,
-                    onTap: () => onTap(i),
                   ),
                 ),
             ],
@@ -288,13 +312,13 @@ class _KharchaBottomNavBar extends StatelessWidget {
     required bool selected,
     required KharchaColors colors,
   }) {
-    final color = selected ? colors.brandPrimary : colors.textTertiary;
+    final color = selected ? colors.textPrimary : colors.textTertiary;
     if (index == AppShell.tabProfile && authUser != null) {
       return Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: selected
-              ? Border.all(color: colors.brandPrimary, width: 1.5)
+              ? Border.all(color: colors.textPrimary, width: 1.5)
               : null,
         ),
         child: UserAvatarBadge(
@@ -312,57 +336,117 @@ class _KharchaBottomNavBar extends StatelessWidget {
   }
 }
 
-class _NavTabButton extends StatelessWidget {
+class _GlassTabButton extends StatelessWidget {
   final String label;
-  final Widget icon;
   final bool selected;
   final VoidCallback onTap;
+  final Widget child;
 
-  const _NavTabButton({
+  const _GlassTabButton({
     required this.label,
-    required this.icon,
     required this.selected,
     required this.onTap,
+    required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final color = selected ? colors.brandPrimary : colors.textTertiary;
-
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = selected ? colors.textPrimary : colors.textTertiary;
     return Semantics(
       selected: selected,
       button: true,
       label: label,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: KharchaMotion.micro,
-              curve: KharchaMotion.out,
-              width: selected ? 22 : 0,
-              height: 2,
-              decoration: BoxDecoration(
-                color: colors.accentMargin,
-                borderRadius: BorderRadius.circular(1),
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: KharchaMotion.micro,
+                curve: KharchaMotion.out,
+                width: 54,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? colors.textPrimary.withValues(alpha: dark ? 0.14 : 0.08)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Center(child: child),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  letterSpacing: 0.2,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Separate glass FAB — a frosted circle floating above the nav. Never
+/// part of the pill itself.
+class _GlassFab extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _GlassFab({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Tooltip(
+      message: 'Add expense',
+      child: Semantics(
+        button: true,
+        label: 'Add expense',
+        child: SizedBox(
+          width: 64,
+          height: 64,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Material(
+                color: colors.surfacePrimary.withValues(alpha: 0.85),
+                shape: CircleBorder(
+                  side: BorderSide(
+                    color: Colors.white.withValues(alpha: dark ? 0.12 : 0.55),
+                  ),
+                ),
+                elevation: 6,
+                shadowColor: Colors.black.withValues(alpha: 0.18),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onTap();
+                  },
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 28,
+                    color: colors.textPrimary,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 7),
-            icon,
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                letterSpacing: 0.2,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+          ),
         ),
       ),
     );

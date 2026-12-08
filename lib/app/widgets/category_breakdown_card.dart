@@ -12,11 +12,11 @@ class CategorySpendItem {
   const CategorySpendItem({required this.category, required this.amountPaise});
 }
 
-/// Where the money went, as a ledger reads it:
-/// - one 100% stacked rule (top 4 + Other, 2dp paper gaps),
+/// Where the money went (modern direction):
+/// - donut of the top slices (top 4 + Other) with the period total centred,
 /// - legend rows (dot, name, exact amount, share),
-/// - full-width 2dp category bars, width animated 240ms [KharchaMotion.out].
-/// No donuts, no gridlines, no per-row cards.
+/// - full-width category bars, width animated 240ms [KharchaMotion.out].
+/// No gridlines, no per-row cards.
 class CategoryBreakdownCard extends StatelessWidget {
   final String title;
   final String? actionLabel;
@@ -96,10 +96,6 @@ class CategoryBreakdownCard extends StatelessWidget {
           ),
           const SizedBox(height: KharchaSpacing.s12),
 
-          // The 100% rule.
-          _StackedRule(slices: slices),
-          const SizedBox(height: KharchaSpacing.s8),
-
           if (slices.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
@@ -111,8 +107,29 @@ class CategoryBreakdownCard extends StatelessWidget {
               ),
             )
           else ...[
-            for (final slice in slices)
-              _LegendRow(slice: slice, totalPaise: totalPaise, masked: masked),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _DonutChart(
+                  slices: slices,
+                  totalPaise: totalPaise,
+                  masked: masked,
+                ),
+                const SizedBox(width: KharchaSpacing.s16),
+                Expanded(
+                  child: Column(
+                    children: [
+                      for (final slice in slices)
+                        _LegendRow(
+                          slice: slice,
+                          totalPaise: totalPaise,
+                          masked: masked,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: KharchaSpacing.s8),
             const _Hairline(),
             const SizedBox(height: KharchaSpacing.s4),
@@ -202,43 +219,96 @@ class _Hairline extends StatelessWidget {
   }
 }
 
-class _StackedRule extends StatelessWidget {
+/// Donut of the top slices (top 4 + Other) with the period total in the
+/// centre. Segments are separated by a 2° gap.
+class _DonutChart extends StatelessWidget {
   final List<_Slice> slices;
+  final int totalPaise;
+  final bool masked;
 
-  const _StackedRule({required this.slices});
+  const _DonutChart({
+    required this.slices,
+    required this.totalPaise,
+    required this.masked,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    if (slices.isEmpty) {
-      return Container(
-        height: 10,
-        decoration: BoxDecoration(
-          color: colors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      );
-    }
-
     return SizedBox(
-      height: 10,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < slices.length; i++) ...[
-              if (i > 0) const SizedBox(width: 2),
-              Expanded(
-                flex: slices[i].amountPaise.clamp(1, 1 << 30),
-                child: ColoredBox(color: slices[i].color),
+      width: 132,
+      height: 132,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: const Size(132, 132),
+            painter: _DonutPainter(slices: slices, totalPaise: totalPaise),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RupeeAmountText(
+                paise: totalPaise,
+                masked: masked,
+                textAlign: TextAlign.center,
+                style: KharchaTypography.amountRow.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
+              Text(
+                'total',
+                style: KharchaTypography.labelMeta.copyWith(
+                  color: colors.textTertiary,
+                  fontSize: 10,
+                ),
               ),
             ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _DonutPainter extends CustomPainter {
+  static const double _twoPi = 6.283185307179586;
+  static const double _top = -1.5707963267948966;
+
+  final List<_Slice> slices;
+  final int totalPaise;
+
+  const _DonutPainter({required this.slices, required this.totalPaise});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (totalPaise <= 0 || slices.isEmpty) return;
+    const strokeWidth = 26.0;
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
+    final gap = slices.length > 1 ? 0.035 : 0.0;
+    var start = _top;
+    for (final slice in slices) {
+      final sweep = (slice.amountPaise / totalPaise) * _twoPi;
+      if (sweep > gap) {
+        canvas.drawArc(
+          rect,
+          start + gap / 2,
+          sweep - gap,
+          false,
+          Paint()
+            ..color = slice.color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = strokeWidth,
+        );
+      }
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) =>
+      oldDelegate.slices != slices || oldDelegate.totalPaise != totalPaise;
 }
 
 class _LegendRow extends StatelessWidget {
@@ -273,32 +343,39 @@ class _LegendRow extends StatelessWidget {
           ),
           const SizedBox(width: KharchaSpacing.s12),
           Expanded(
-            child: Text(
-              slice.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: KharchaTypography.bodyDefault.copyWith(
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: KharchaSpacing.s8),
-          RupeeAmountText(
-            paise: slice.amountPaise,
-            masked: masked,
-            style: KharchaTypography.amountRow.copyWith(
-              color: colors.textSecondary,
-              fontSize: 13,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  slice.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                RupeeAmountText(
+                  paise: slice.amountPaise,
+                  masked: masked,
+                  textAlign: TextAlign.start,
+                  style: KharchaTypography.amountRow.copyWith(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: KharchaSpacing.s12),
           SizedBox(
-            width: 40,
+            width: 44,
             child: Text(
               '$pct%',
               textAlign: TextAlign.right,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textTertiary,
+              style: KharchaTypography.titleCard.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -375,9 +452,11 @@ class _CategoryBarRow extends StatelessWidget {
                 ),
                 const SizedBox(height: KharchaSpacing.s8),
                 SizedBox(
-                  height: 2,
+                  height: 6,
                   width: double.infinity,
-                  child: Stack(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: Stack(
                     children: [
                       Positioned.fill(
                         child: ColoredBox(color: colors.surfaceSubtle),
@@ -398,6 +477,7 @@ class _CategoryBarRow extends StatelessWidget {
                         },
                       ),
                     ],
+                    ),
                   ),
                 ),
               ],

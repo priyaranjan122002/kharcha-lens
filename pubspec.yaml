@@ -87,11 +87,22 @@ flutter:
       fonts:
         - asset: assets/fonts/InstrumentSerif-Regular.ttf
           weight: 400
+    - family: Allo
+      fonts:
+        - asset: assets/fonts/Allo-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Allo-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Allo-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Allo-Bold.otf
+          weight: 700
 
   assets:
     - assets/fonts/OFL-PublicSans.txt
     - assets/fonts/OFL-IBMPlexMono.txt
     - assets/fonts/OFL-InstrumentSerif.txt
+    - assets/fonts/OFL-Allo.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

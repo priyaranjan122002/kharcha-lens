@@ -5,7 +5,6 @@ import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/theme/passbook.dart';
-import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 import 'package:kharcha_lens/app/widgets/spend_sparkline_card.dart';
 import 'package:kharcha_lens/app/widgets/transaction_detail_sheet.dart';
@@ -112,9 +111,6 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
-      floatingActionButton: _QuickAddButton(
-        onTap: () => QuickAddSheet.show(context, initialTab: 0),
-      ),
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
@@ -751,46 +747,6 @@ class _LaneSlot extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Center(child: child),
-    );
-  }
-}
-
-class _QuickAddButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _QuickAddButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    return SizedBox(
-      width: 56,
-      height: 56,
-      child: Material(
-        color: colors.brandPrimary,
-        borderRadius: BorderRadius.circular(KharchaRadius.button),
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(KharchaRadius.button),
-          child: Tooltip(
-            message: 'Add expense',
-            child: Semantics(
-              button: true,
-              label: 'Add expense',
-              child: Center(
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 26,
-                  color: colors.brandOnPrimary,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

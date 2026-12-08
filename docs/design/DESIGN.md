@@ -1,8 +1,11 @@
 # KharchaLens — Passbook Ink (v1.1 redesign)
 
-Status: **locked direction**. This supersedes the visual layer of
+Status: **superseded (visual layer, Dec 2026)** by the modern Apple-glass
+direction in `explore/MODERN_DIRECTION_LOCKED.md` — tokens, nav and cards
+now follow that spec; product truth, copy tone rules, parsing behaviour
+and data model are unchanged. This document remains as the record of the
+Passbook Ink system it replaced. This superseded the visual layer of
 `02_FINTECH_UI_BENCHMARKS_AND_SYSTEMS.md` and `07_COLOR_NEUROSCIENCE_AND_LIQUID_GLASS_AUDIT.md`.
-Product truth, copy tone rules, parsing behaviour and data model are unchanged.
 
 ## North star
 

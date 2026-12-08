@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// **Passbook Ink** — KharchaLens' v1.1 visual world.
+/// **Modern grouped** — KharchaLens' visual world (locked Dec 2026, see
+/// `docs/design/explore/MODERN_DIRECTION_LOCKED.md`).
 ///
-/// The product is an offline ledger for Indian UPI noise. The interface is the
-/// ruled page of a passbook: paper, a single red margin rule (the "lens rail"),
-/// ink-blue entries, and mono figures that never move. No glass, no floating
-/// cards per transaction, no gradients.
+/// Grey canvas, white rounded cards, ink-black primary actions, Allo for
+/// language and IBM Plex Mono for money. The one glass surface is the
+/// floating Liquid Glass nav + FAB in `app_shell.dart`. Gradients: none.
 abstract final class KharchaSpacing {
   static const double s4 = 4;
   static const double s8 = 8;
@@ -23,13 +23,13 @@ abstract final class KharchaSpacing {
   static const double ledgerRow = 60;
 }
 
-/// Corner radii. Passbook Ink is mostly square: paper does not have 20dp corners.
+/// Corner radii — modern grouped style: cards 24dp, actions pill-shaped.
 abstract final class KharchaRadius {
-  static const double squircle = 6;
-  static const double button = 8;
-  static const double groupedList = 8;
-  static const double heroCard = 10;
-  static const double bottomSheet = 16;
+  static const double squircle = 12;
+  static const double button = 999;
+  static const double groupedList = 20;
+  static const double heroCard = 24;
+  static const double bottomSheet = 28;
   static const double pill = 999;
 }
 
@@ -74,44 +74,45 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
     required this.accentMargin,
   });
 
-  /// Light — khadi paper, blue-black ink, one madder-red margin.
+  /// Light — modern grouped style (locked Dec 2026): grey canvas, white
+  /// cards, ink-black primary actions, blue focus.
   static const KharchaColors light = KharchaColors(
-    bgCanvas: Color(0xFFF4F1E4),
-    surfacePrimary: Color(0xFFFFFDF2),
-    surfaceElevated: Color(0xFFFFFEF8),
-    surfaceSubtle: Color(0xFFEAE4D3),
-    borderHairline: Color(0xFFDED7C3),
-    borderFocus: Color(0xFF1F3A5F),
-    textPrimary: Color(0xFF16202B),
-    textSecondary: Color(0xFF4A5868),
-    textTertiary: Color(0xFF5E6A78),
-    brandPrimary: Color(0xFF1F3A5F),
-    brandOnPrimary: Color(0xFFFFFDF2),
-    brandTint: Color(0xFFE3E9F2),
-    semanticCredit: Color(0xFF1B6B4A),
-    semanticDebitAlert: Color(0xFFC7402D),
-    semanticWarning: Color(0xFF9A5B16),
-    accentMargin: Color(0xFFC7402D),
+    bgCanvas: Color(0xFFF5F5F7),
+    surfacePrimary: Color(0xFFFFFFFF),
+    surfaceElevated: Color(0xFFFFFFFF),
+    surfaceSubtle: Color(0xFFECECF0),
+    borderHairline: Color(0xFFE7E7EC),
+    borderFocus: Color(0xFF2563EB),
+    textPrimary: Color(0xFF111827),
+    textSecondary: Color(0xFF55555C),
+    textTertiary: Color(0xFF6B6B72),
+    brandPrimary: Color(0xFF111111),
+    brandOnPrimary: Color(0xFFFFFFFF),
+    brandTint: Color(0xFFDBEAFE),
+    semanticCredit: Color(0xFF15803D),
+    semanticDebitAlert: Color(0xFFB91C1C),
+    semanticWarning: Color(0xFF92400E),
+    accentMargin: Color(0xFFD1D1D6),
   );
 
-  /// Dark — the same page under a desk lamp at 2 a.m.
+  /// Dark — iOS grouped dark: near-black canvas, lifted grey cards.
   static const KharchaColors dark = KharchaColors(
-    bgCanvas: Color(0xFF0C1014),
-    surfacePrimary: Color(0xFF161C22),
-    surfaceElevated: Color(0xFF1D252D),
-    surfaceSubtle: Color(0xFF232C35),
-    borderHairline: Color(0xFF2A3540),
-    borderFocus: Color(0xFF9FC0E8),
-    textPrimary: Color(0xFFE8EEF5),
-    textSecondary: Color(0xFFA9B6C4),
-    textTertiary: Color(0xFF7C8B9B),
-    brandPrimary: Color(0xFF9FC0E8),
-    brandOnPrimary: Color(0xFF0C1014),
-    brandTint: Color(0xFF1A2733),
+    bgCanvas: Color(0xFF0A0A0C),
+    surfacePrimary: Color(0xFF1C1C1E),
+    surfaceElevated: Color(0xFF2C2C2E),
+    surfaceSubtle: Color(0xFF2C2C2E),
+    borderHairline: Color(0xFF38383A),
+    borderFocus: Color(0xFF0A84FF),
+    textPrimary: Color(0xFFF2F2F7),
+    textSecondary: Color(0xFFAEAEB2),
+    textTertiary: Color(0xFF8E8E93),
+    brandPrimary: Color(0xFFF2F2F7),
+    brandOnPrimary: Color(0xFF111111),
+    brandTint: Color(0xFF1C2B4A),
     semanticCredit: Color(0xFF6ED3A8),
     semanticDebitAlert: Color(0xFFFF6B5A),
     semanticWarning: Color(0xFFF0B45A),
-    accentMargin: Color(0xFFFF6B5A),
+    accentMargin: Color(0xFF48484A),
   );
 
   static KharchaColors of(BuildContext context) {
@@ -184,10 +185,11 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
   }
 }
 
-/// Type system: Public Sans for language, IBM Plex Mono for money and refs,
-/// Instrument Serif for the month — the only place the ledger speaks.
+/// Type system: Allo for language (direction exploration, Dec 2026),
+/// IBM Plex Mono for money and refs, Instrument Serif for the month —
+/// the only place the ledger speaks.
 abstract final class KharchaTypography {
-  static const String fontFamily = 'PublicSans';
+  static const String fontFamily = 'Allo';
   static const String fontMono = 'IBMPlexMono';
   static const String fontSerif = 'InstrumentSerif';
   static const List<String> fontFallback = ['Roboto', 'sans-serif'];
@@ -204,13 +206,14 @@ abstract final class KharchaTypography {
     letterSpacing: -0.9,
   );
 
-  /// The one editorial voice: month names, empty-state lines, sheet titles.
+  /// Headline voice (month names, sheet titles): Allo Bold in the modern
+  /// direction. Kept the `displaySerif` name so call sites stay unchanged.
   static const TextStyle displaySerif = TextStyle(
-    fontFamily: fontSerif,
-    fontFamilyFallback: ['Georgia', 'serif'],
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFallback,
     fontSize: 34,
     height: 1.04,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
   );
 
