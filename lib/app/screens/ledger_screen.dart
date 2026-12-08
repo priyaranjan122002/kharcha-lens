@@ -403,9 +403,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final filtered = _applyFilters(allTransactions)
       ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
     final groups = _buildLedgerGroups(filtered);
-    final totalPaise = filtered
-        .where((t) => !t.isIncome && t.ledgerType != 'transfer')
-        .fold<int>(0, (sum, t) => sum + t.amountPaise);
+    // Day-group totals are computed in _buildLedgerGroups.
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
@@ -413,25 +411,61 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         bottom: false,
         child: Column(
           children: [
-            PassbookHeader(
-              eyebrow: 'LEDGER · ${period.year}',
-              title: _monthNames[period.month - 1],
-              trailing: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KharchaSpacing.s16,
+                KharchaSpacing.s12,
+                KharchaSpacing.s16,
+                KharchaSpacing.s8,
+              ),
+              child: Row(
                 children: [
-                  Text(
-                    'TOTAL OUT',
-                    style: KharchaTypography.labelCaps
-                        .copyWith(color: colors.textTertiary),
+                  Expanded(
+                    child: Text(
+                      'Ledger',
+                      style: KharchaTypography.displaySerif.copyWith(
+                        color: colors.textPrimary,
+                        fontSize: 28,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  RupeeAmountText(
-                    paise: totalPaise,
-                    masked: masked,
-                    style: KharchaTypography.moneyLarge.copyWith(
-                      color: colors.textPrimary,
-                      fontSize: 20,
+                  Material(
+                    color: colors.surfacePrimary,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      onTap: _showPeriodPicker,
+                      customBorder: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KharchaSpacing.s12,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: colors.borderHairline),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _monthNames[period.month - 1],
+                              style: KharchaTypography.bodyDefault.copyWith(
+                                color: colors.textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(width: KharchaSpacing.s4),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: colors.textTertiary,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -485,22 +519,22 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                     onTap: () => _selectFilter(_LedgerFilter.all),
                   ),
                   _lane(
-                    label: 'Debits',
-                    color: colors.semanticDebitAlert,
-                    selected: _activeFilter == _LedgerFilter.debits,
-                    onTap: () => _selectFilter(_LedgerFilter.debits),
+                    label: 'Needs you',
+                    color: colors.semanticWarning,
+                    selected: _activeFilter == _LedgerFilter.needsReview,
+                    onTap: () => _selectFilter(_LedgerFilter.needsReview),
                   ),
                   _lane(
-                    label: 'Credits',
+                    label: 'Income',
                     color: colors.semanticCredit,
                     selected: _activeFilter == _LedgerFilter.credits,
                     onTap: () => _selectFilter(_LedgerFilter.credits),
                   ),
                   _lane(
-                    label: 'Needs you',
-                    color: colors.semanticWarning,
-                    selected: _activeFilter == _LedgerFilter.needsReview,
-                    onTap: () => _selectFilter(_LedgerFilter.needsReview),
+                    label: 'Expenses',
+                    color: colors.semanticDebitAlert,
+                    selected: _activeFilter == _LedgerFilter.debits,
+                    onTap: () => _selectFilter(_LedgerFilter.debits),
                   ),
                   _lane(
                     label: 'UPI',
@@ -561,7 +595,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                               return _LedgerDayGroup(
                                 group: group,
                                 masked: masked,
-                                paymentRailFor: _buildPaymentRail,
                                 onDismissed: _handleDelete,
                                 onTap:
                                     (tx) => TransactionDetailSheet.show(
@@ -604,7 +637,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          hintText: 'Search merchant, ref, or amount',
+          hintText: 'Search transactions',
           hintStyle: KharchaTypography.bodyDefault.copyWith(
             color: colors.textTertiary,
           ),
@@ -638,32 +671,142 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final colors = KharchaColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(right: KharchaSpacing.s8),
       child: Center(
-        child: LaneChip(
-          label: label,
-          color: color,
-          filled: selected,
-          onTap: onTap,
+        child: Material(
+          color: selected ? colors.brandPrimary : colors.surfacePrimary,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color:
+                      selected ? Colors.transparent : colors.borderHairline,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!selected) ...[
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    label,
+                    style: KharchaTypography.titleCard.copyWith(
+                      color:
+                          selected
+                              ? colors.brandOnPrimary
+                              : colors.textSecondary,
+                      fontSize: 13,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  String _buildPaymentRail(TransactionRecord tx) {
-    final parts = <String>[];
-    if (tx.paymentMethod.trim().isNotEmpty) {
-      parts.add(tx.paymentMethod.trim());
-    }
-    if (tx.bankName != null && tx.bankName!.trim().isNotEmpty) {
-      final mask = (tx.accountLast4 != null && tx.accountLast4!.trim().isNotEmpty)
-          ? '${tx.bankName!.trim()} ••${tx.accountLast4!.trim()}'
-          : tx.bankName!.trim();
-      parts.add(mask);
-    }
-    return parts.join(' • ');
+  void _showPeriodPicker() {
+    final colors = KharchaColors.of(context);
+    final period = ref.read(selectedPeriodProvider);
+    final now = DateTime.now();
+    final options = List.generate(6, (i) {
+      final dt = DateTime(now.year, now.month - i, 1);
+      return (year: dt.year, month: dt.month);
+    });
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: colors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(KharchaRadius.bottomSheet),
+        ),
+      ),
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s20,
+                vertical: KharchaSpacing.s16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'PERIOD',
+                    style: KharchaTypography.labelCaps.copyWith(
+                      color: colors.textTertiary,
+                    ),
+                  ),
+                  const SizedBox(height: KharchaSpacing.s4),
+                  Text(
+                    'Select period',
+                    style: KharchaTypography.displaySerif.copyWith(
+                      color: colors.textPrimary,
+                      fontSize: 26,
+                    ),
+                  ),
+                  const SizedBox(height: KharchaSpacing.s8),
+                  for (final opt in options)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '${_monthNames[opt.month - 1]} ${opt.year}',
+                          style: KharchaTypography.titleCard.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        trailing:
+                            (opt.year == period.year &&
+                                    opt.month == period.month)
+                                ? Icon(
+                                  Icons.check_rounded,
+                                  color: colors.brandPrimary,
+                                )
+                                : null,
+                        onTap: () {
+                          ref
+                              .read(selectedPeriodProvider.notifier)
+                              .setPeriod(opt.year, opt.month);
+                          Navigator.of(ctx).pop();
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+    );
   }
+
+  // Payment-rail strings are not shown in the modern row design
+  // (category only), so _buildPaymentRail was removed with the day cards.
 }
 
 class _LedgerGroup {
@@ -685,14 +828,12 @@ class _LedgerGroup {
 class _LedgerDayGroup extends StatelessWidget {
   final _LedgerGroup group;
   final bool masked;
-  final String Function(TransactionRecord) paymentRailFor;
   final ValueChanged<TransactionRecord> onDismissed;
   final ValueChanged<TransactionRecord> onTap;
 
   const _LedgerDayGroup({
     required this.group,
     required this.masked,
-    required this.paymentRailFor,
     required this.onDismissed,
     required this.onTap,
   });
@@ -771,7 +912,8 @@ class _LedgerDayGroup extends StatelessWidget {
           child: TransactionRow(
             merchant: tx.merchant,
             category: tx.category,
-            paymentRail: paymentRailFor(tx),
+            paymentRail: null,
+            iconCircle: true,
             amountPaise: tx.amountPaise,
             isIncome: tx.isIncome,
             needsReview: tx.needsReview,

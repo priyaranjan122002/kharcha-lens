@@ -22,6 +22,11 @@ class TransactionRow extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
+  /// Modern mockup mode: tinted icon circle instead of the date gutter +
+  /// rail, and a sans (Allo) amount instead of mono. Default preserves
+  /// the ledger-rail row used by Ledger/search surfaces.
+  final bool iconCircle;
+
   const TransactionRow({
     super.key,
     required this.merchant,
@@ -35,6 +40,7 @@ class TransactionRow extends StatelessWidget {
     this.dateLabel,
     this.onTap,
     this.onLongPress,
+    this.iconCircle = false,
   });
 
   static const Map<String, String> _bankShortNames = {
@@ -106,7 +112,7 @@ class TransactionRow extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  if (dateLabel != null) ...[
+                  if (dateLabel != null && !iconCircle) ...[
                     SizedBox(
                       width: 44,
                       child: Padding(
@@ -131,7 +137,19 @@ class TransactionRow extends StatelessWidget {
                     const SizedBox(width: KharchaSpacing.s16),
 
                   // A glyph, not a tile: colour carries the category.
-                  Icon(leadingIcon, size: 17, color: leadingColor),
+                  // In iconCircle mode the glyph sits in a tinted disc.
+                  if (iconCircle)
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: leadingColor.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(leadingIcon, size: 20, color: leadingColor),
+                    )
+                  else
+                    Icon(leadingIcon, size: 17, color: leadingColor),
                   const SizedBox(width: 10),
 
                   Expanded(
@@ -173,12 +191,23 @@ class TransactionRow extends StatelessWidget {
                         paise: amountPaise,
                         isIncome: isIncome,
                         masked: masked,
-                        style: KharchaTypography.amountRow.copyWith(
-                          fontSize: 15,
-                          color: isIncome
-                              ? colors.semanticCredit
-                              : colors.textPrimary,
-                        ),
+                        style:
+                            iconCircle
+                                ? KharchaTypography.titleCard.copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                      isIncome
+                                          ? colors.semanticCredit
+                                          : colors.textPrimary,
+                                )
+                                : KharchaTypography.amountRow.copyWith(
+                                  fontSize: 15,
+                                  color:
+                                      isIncome
+                                          ? colors.semanticCredit
+                                          : colors.textPrimary,
+                                ),
                       ),
                       if (needsReview) ...[
                         const SizedBox(height: 3),
@@ -201,7 +230,9 @@ class TransactionRow extends StatelessWidget {
         ),
         if (showDivider)
           Padding(
-            padding: EdgeInsets.only(left: dateLabel != null ? 56 : 16),
+            padding: EdgeInsets.only(
+              left: dateLabel != null && !iconCircle ? 56 : 16,
+            ),
             child: const _RowRule(),
           ),
       ],

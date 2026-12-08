@@ -10,20 +10,104 @@ import '../theme/passbook.dart';
 import '../widgets/category_breakdown_card.dart';
 import '../widgets/category_budget_dialog.dart';
 import '../widgets/rupee_amount_text.dart';
-import '../widgets/shareable_month_card.dart';
 
 /// Insights & Recurring, kept as a set of ledger sections.
 ///
 /// Period is an underline tab row; no pills. Spend is one 100% rule, legend
 /// rows, then 2dp category bars. Merchants, subscriptions and mandates are
 /// ruled rows, never cards inside cards.
-class InsightsScreen extends ConsumerWidget {
+enum _InsightsRange { week, month, year }
+
+class InsightsScreen extends ConsumerStatefulWidget {
   final ValueChanged<String>? onCategoryTap;
 
   const InsightsScreen({super.key, this.onCategoryTap});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InsightsScreen> createState() => _InsightsScreenState();
+}
+
+class _InsightsScreenState extends ConsumerState<InsightsScreen> {
+  _InsightsRange _range = _InsightsRange.month;
+
+  void _showPeriodPicker() {
+    final colors = KharchaColors.of(context);
+    final period = ref.read(selectedPeriodProvider);
+    final now = DateTime.now();
+    final options = List.generate(6, (i) {
+      final dt = DateTime(now.year, now.month - i, 1);
+      return (year: dt.year, month: dt.month);
+    });
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: colors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(KharchaRadius.bottomSheet),
+        ),
+      ),
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s20,
+                vertical: KharchaSpacing.s16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'PERIOD',
+                    style: KharchaTypography.labelCaps.copyWith(
+                      color: colors.textTertiary,
+                    ),
+                  ),
+                  const SizedBox(height: KharchaSpacing.s4),
+                  Text(
+                    'Select period',
+                    style: KharchaTypography.displaySerif.copyWith(
+                      color: colors.textPrimary,
+                      fontSize: 26,
+                    ),
+                  ),
+                  const SizedBox(height: KharchaSpacing.s8),
+                  for (final opt in options)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '${_fullMonthNames[opt.month - 1]} ${opt.year}',
+                          style: KharchaTypography.titleCard.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        trailing:
+                            (opt.year == period.year &&
+                                    opt.month == period.month)
+                                ? Icon(
+                                  Icons.check_rounded,
+                                  color: colors.brandPrimary,
+                                )
+                                : null,
+                        onTap: () {
+                          ref
+                              .read(selectedPeriodProvider.notifier)
+                              .setPeriod(opt.year, opt.month);
+                          Navigator.of(ctx).pop();
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final period = ref.watch(selectedPeriodProvider);
     final masked = ref.watch(privacyMaskProvider);
@@ -67,6 +151,121 @@ class InsightsScreen extends ConsumerWidget {
             )
             .toList();
 
+    final allTxns = ref.watch(transactionsListProvider);
+
+    List<TransactionRecord> spendIn(DateTime start, DateTime endExclusive) {
+      final s = start.millisecondsSinceEpoch;
+      final e = endExclusive.millisecondsSinceEpoch;
+      return allTxns
+          .where(
+            (t) =>
+                !t.isIncome &&
+                t.ledgerType != 'transfer' &&
+                t.timestampMs >= s &&
+                t.timestampMs < e,
+          )
+          .toList();
+    }
+
+    List<CategorySpendItem> groupCats(List<TransactionRecord> txs) {
+      final m = <String, int>{};
+      for (final t in txs) {
+        final name = CategoryPalette.of(t.category).name;
+        m[name] = (m[name] ?? 0) + t.amountPaise;
+      }
+      final result =
+          m.entries
+              .map((e) => CategorySpendItem(category: e.key, amountPaise: e.value))
+              .toList()
+            ..sort((a, b) => b.amountPaise.compareTo(a.amountPaise));
+      return result;
+    }
+
+    String? topMerchantOf(List<TransactionRecord> txs) {
+      final m = <String, int>{};
+      for (final t in txs) {
+        m[t.merchant] = (m[t.merchant] ?? 0) + t.amountPaise;
+      }
+      if (m.isEmpty) return null;
+      final entries = m.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      return entries.first.key;
+    }
+
+    late final int rangeTotal;
+    late final List<CategorySpendItem> rangeItems;
+    late final List<int> barValues;
+    late final String rangeFirstLabel;
+    late final String rangeLastLabel;
+    late final bool highlightLast;
+    late final double? rangeDelta;
+    late final String? rangeTopMerchant;
+    switch (_range) {
+      case _InsightsRange.month:
+        rangeTotal = summary.totalSpendPaise;
+        rangeItems = categoryItems;
+        barValues = visibleSeries.map((p) => p.spendPaise).toList();
+        rangeFirstLabel = '${_shortMonthNames[period.month - 1]} 1';
+        rangeLastLabel =
+            isCurrentMonth
+                ? 'Today'
+                : '${_shortMonthNames[period.month - 1]} '
+                    '${visibleSeries.isEmpty ? 1 : visibleSeries.last.day}';
+        highlightLast = isCurrentMonth;
+        rangeDelta = deltaPercent;
+        rangeTopMerchant =
+            topMerchants.isEmpty ? null : topMerchants.first.merchant;
+      case _InsightsRange.week:
+        final endDay =
+            isCurrentMonth
+                ? DateTime(nowDt.year, nowDt.month, nowDt.day)
+                : DateTime(period.year, period.month + 1, 0);
+        final startDay = endDay.subtract(const Duration(days: 6));
+        final txs = spendIn(startDay, endDay.add(const Duration(days: 1)));
+        rangeTotal = txs.fold<int>(0, (s, t) => s + t.amountPaise);
+        rangeItems = groupCats(txs);
+        barValues = List.generate(7, (i) {
+          final d = startDay.add(Duration(days: i));
+          return txs
+              .where((t) {
+                final dt = DateTime.fromMillisecondsSinceEpoch(t.timestampMs);
+                return dt.year == d.year &&
+                    dt.month == d.month &&
+                    dt.day == d.day;
+              })
+              .fold<int>(0, (s, t) => s + t.amountPaise);
+        });
+        rangeFirstLabel =
+            '${startDay.day} ${_shortMonthNames[startDay.month - 1]}';
+        rangeLastLabel =
+            isCurrentMonth
+                ? 'Today'
+                : '${endDay.day} ${_shortMonthNames[endDay.month - 1]}';
+        highlightLast = isCurrentMonth;
+        rangeDelta = null;
+        rangeTopMerchant = topMerchantOf(txs);
+      case _InsightsRange.year:
+        final txs = spendIn(
+          DateTime(period.year, 1, 1),
+          DateTime(period.year + 1, 1, 1),
+        );
+        rangeTotal = txs.fold<int>(0, (s, t) => s + t.amountPaise);
+        rangeItems = groupCats(txs);
+        barValues = List.generate(12, (m) {
+          return txs
+              .where((t) {
+              final dt = DateTime.fromMillisecondsSinceEpoch(t.timestampMs);
+              return dt.month == m + 1;
+            })
+              .fold<int>(0, (s, t) => s + t.amountPaise);
+        });
+        rangeFirstLabel = 'Jan';
+        rangeLastLabel = 'Dec';
+        highlightLast = false;
+        rangeDelta = null;
+        rangeTopMerchant = topMerchantOf(txs);
+    }
+
     return Scaffold(
       backgroundColor: colors.bgCanvas,
       body: SafeArea(
@@ -89,83 +288,78 @@ class InsightsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Share Month',
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.ios_share_rounded,
-                    size: 20,
-                    color: colors.textSecondary,
+                Material(
+                  color: colors.surfacePrimary,
+                  borderRadius: BorderRadius.circular(999),
+                  child: InkWell(
+                    onTap: _showPeriodPicker,
+                    customBorder: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KharchaSpacing.s12,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: colors.borderHairline),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _fullMonthNames[period.month - 1],
+                            style: KharchaTypography.bodyDefault.copyWith(
+                              color: colors.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: KharchaSpacing.s4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: colors.textTertiary,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  onPressed: () {
-                    ShareableMonthCard.showPreviewSheet(
-                      context,
-                      year: period.year,
-                      month: period.month,
-                      totalSpendPaise: summary.totalSpendPaise,
-                      transactionCount: summary.transactionCount,
-                      categories: breakdown,
-                      masked: masked,
-                    );
-                  },
-                ),
-                IconButton(
-                  tooltip: masked ? 'Show amounts' : 'Hide amounts',
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    masked
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 20,
-                    color: colors.textSecondary,
-                  ),
-                  onPressed:
-                      () => ref.read(privacyMaskProvider.notifier).toggle(),
                 ),
               ],
             ),
-            const SizedBox(height: KharchaSpacing.s4),
-            _PeriodTabs(
-              year: period.year,
-              month: period.month,
-              onSelect:
-                  (year, month) => ref
-                      .read(selectedPeriodProvider.notifier)
-                      .setPeriod(year, month),
+            const SizedBox(height: KharchaSpacing.s12),
+            _RangeSegmented(
+              value: _range,
+              onChanged: (r) => setState(() => _range = r),
             ),
             const SizedBox(height: KharchaSpacing.s20),
 
             _DailyTotalCard(
-              points: visibleSeries,
-              totalPaise: summary.totalSpendPaise,
+              barValues: barValues,
+              totalPaise: rangeTotal,
               masked: masked,
-              deltaPercent: deltaPercent,
+              deltaPercent: rangeDelta,
               prevMonthLabel: _shortMonthNames[prevMonthIndex],
-              isCurrentMonth: isCurrentMonth,
-              firstDayLabel: '${_shortMonthNames[period.month - 1]} 1',
-              lastDayLabel:
-                  isCurrentMonth
-                      ? 'Today'
-                      : '${_shortMonthNames[period.month - 1]} '
-                          '${visibleSeries.isEmpty ? 1 : visibleSeries.last.day}',
+              highlightLast: highlightLast,
+              firstDayLabel: rangeFirstLabel,
+              lastDayLabel: rangeLastLabel,
             ),
             const SizedBox(height: KharchaSpacing.s20),
 
             CategoryBreakdownCard(
-              title: 'Where it went',
-              items: categoryItems,
+              title: 'By category',
+              items: rangeItems,
               masked: masked,
               onCategoryTap:
-                  onCategoryTap == null
+                  widget.onCategoryTap == null
                       ? null
-                      : (item) => onCategoryTap!(item.category),
+                      : (item) => widget.onCategoryTap!(item.category),
             ),
             const SizedBox(height: KharchaSpacing.s20),
 
-            _InsightStrip(
-              breakdown: breakdown,
-              merchants: topMerchants,
-            ),
+            _InsightStrip(items: rangeItems, merchantName: rangeTopMerchant),
             const SizedBox(height: KharchaSpacing.s20),
 
             _CategoryBudgetsSection(
@@ -207,96 +401,60 @@ class InsightsScreen extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Period tabs
-// ---------------------------------------------------------------------------
+class _RangeSegmented extends StatelessWidget {
+  final _InsightsRange value;
+  final ValueChanged<_InsightsRange> onChanged;
 
-class _PeriodTabs extends StatelessWidget {
-  final int year;
-  final int month;
-  final void Function(int year, int month) onSelect;
+  const _RangeSegmented({required this.value, required this.onChanged});
 
-  const _PeriodTabs({
-    required this.year,
-    required this.month,
-    required this.onSelect,
-  });
+  String _label(_InsightsRange r) => switch (r) {
+    _InsightsRange.week => 'Week',
+    _InsightsRange.month => 'Month',
+    _InsightsRange.year => 'Year',
+  };
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final now = DateTime.now();
-    final options = <(int, int)>[];
-    for (var i = 5; i >= 0; i--) {
-      final dt = DateTime(now.year, now.month - i, 1);
-      options.add((dt.year, dt.month));
-    }
-    if (!options.any((o) => o.$1 == year && o.$2 == month)) {
-      options.add((year, month));
-    }
-
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceSubtle,
         borderRadius: BorderRadius.circular(999),
       ),
       padding: const EdgeInsets.all(3),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final option in options)
-              _PeriodTab(
-                label:
-                    '${_shortMonthNames[option.$2 - 1].toUpperCase()} ${(option.$1 % 100).toString().padLeft(2, '0')}',
-                active: option.$1 == year && option.$2 == month,
-                onTap: () => onSelect(option.$1, option.$2),
+      child: Row(
+        children: [
+          for (final r in _InsightsRange.values)
+            Expanded(
+              child: Material(
+                color:
+                    value == r ? colors.brandPrimary : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  onTap: () => onChanged(r),
+                  customBorder: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Container(
+                    height: 34,
+                    alignment: Alignment.center,
+                    child: Text(
+                      _label(r),
+                      style: KharchaTypography.titleCard.copyWith(
+                        color:
+                            value == r
+                                ? colors.brandOnPrimary
+                                : colors.textSecondary,
+                        fontSize: 13,
+                        fontWeight:
+                            value == r ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PeriodTab extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _PeriodTab({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 64, minHeight: 44),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
-          decoration: BoxDecoration(
-            color: active ? colors.brandPrimary : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            label,
-            style: KharchaTypography.titleCard.copyWith(
-              color: active ? colors.brandOnPrimary : colors.textSecondary,
-              fontSize: 13,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -307,22 +465,22 @@ class _PeriodTab extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _DailyTotalCard extends StatelessWidget {
-  final List<DailySpendPoint> points;
+  final List<int> barValues;
   final int totalPaise;
   final bool masked;
   final double? deltaPercent;
   final String prevMonthLabel;
-  final bool isCurrentMonth;
+  final bool highlightLast;
   final String firstDayLabel;
   final String lastDayLabel;
 
   const _DailyTotalCard({
-    required this.points,
+    required this.barValues,
     required this.totalPaise,
     required this.masked,
     required this.deltaPercent,
     required this.prevMonthLabel,
-    required this.isCurrentMonth,
+    required this.highlightLast,
     required this.firstDayLabel,
     required this.lastDayLabel,
   });
@@ -330,11 +488,8 @@ class _DailyTotalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final maxPaise = points.fold<int>(
-      0,
-      (m, p) => p.spendPaise > m ? p.spendPaise : m,
-    );
-    final avgPaise = points.isEmpty ? 0 : totalPaise ~/ points.length;
+    final maxPaise = barValues.fold<int>(0, (m, p) => p > m ? p : m);
+    final avgPaise = barValues.isEmpty ? 0 : totalPaise ~/ barValues.length;
     final less = deltaPercent != null && deltaPercent! < 0;
     final badgeColor = less ? colors.semanticCredit : colors.semanticWarning;
     final badgeText =
@@ -390,7 +545,7 @@ class _DailyTotalCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          if (points.isEmpty)
+          if (barValues.isEmpty)
             SizedBox(
               height: 108,
               child: Center(
@@ -408,7 +563,7 @@ class _DailyTotalCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (var i = 0; i < points.length; i++)
+                  for (var i = 0; i < barValues.length; i++)
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -417,13 +572,13 @@ class _DailyTotalCard extends StatelessWidget {
                           child: Container(
                             height:
                                 maxPaise > 0
-                                    ? (points[i].spendPaise / maxPaise * 96)
+                                    ? (barValues[i] / maxPaise * 96)
                                         .clamp(8.0, 96.0)
                                     : 8,
                             decoration: BoxDecoration(
                               color:
-                                  isCurrentMonth &&
-                                          i == points.length - 1
+                                  highlightLast &&
+                                          i == barValues.length - 1
                                       ? colors.borderFocus
                                       : colors.brandTint,
                               borderRadius: BorderRadius.circular(6),
@@ -476,7 +631,7 @@ class _DailyTotalCard extends StatelessWidget {
                 lastDayLabel,
                 style: KharchaTypography.labelMeta.copyWith(
                   color:
-                      isCurrentMonth
+                      highlightLast
                           ? colors.borderFocus
                           : colors.textSecondary,
                   fontWeight: FontWeight.w600,
@@ -491,23 +646,22 @@ class _DailyTotalCard extends StatelessWidget {
 }
 
 class _InsightStrip extends StatelessWidget {
-  final List<CategoryBreakdownItem> breakdown;
-  final List<TopMerchantItem> merchants;
+  final List<CategorySpendItem> items;
+  final String? merchantName;
 
-  const _InsightStrip({required this.breakdown, required this.merchants});
+  const _InsightStrip({required this.items, required this.merchantName});
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final positive =
-        breakdown.where((e) => e.totalPaise > 0).toList()
-          ..sort((a, b) => b.totalPaise.compareTo(a.totalPaise));
+        items.where((e) => e.amountPaise > 0).toList()
+          ..sort((a, b) => b.amountPaise.compareTo(a.amountPaise));
     if (positive.isEmpty) return const SizedBox.shrink();
-    final total = positive.fold<int>(0, (s, e) => s + e.totalPaise);
+    final total = positive.fold<int>(0, (s, e) => s + e.amountPaise);
     final top = positive.first;
-    final pct = total > 0 ? (top.totalPaise / total * 100).round() : 0;
-    final merchant =
-        merchants.isEmpty ? null : merchants.first.merchant;
+    final pct = total > 0 ? (top.amountPaise / total * 100).round() : 0;
+    final merchant = merchantName;
 
     return Container(
       decoration: BoxDecoration(
@@ -935,6 +1089,21 @@ class _MandatesSection extends StatelessWidget {
     );
   }
 }
+
+const List<String> _fullMonthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 const List<String> _shortMonthNames = [
   'Jan',

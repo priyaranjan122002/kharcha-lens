@@ -176,13 +176,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify deltaPercent is passed to SpendSparklineCard (+50%)
-      final card = tester.widget<SpendSparklineCard>(
-        find.byType(SpendSparklineCard),
-      );
-      expect(card.deltaPercent, isNotNull);
-      expect(card.deltaPercent!, closeTo(50.0, 0.01));
-      expect(find.textContaining('50%'), findsOneWidget);
+      // Verify the hero delta badge shows +50% (spent more than prev month)
+      expect(find.textContaining('50% more than'), findsOneWidget);
 
       // Verify Recent Activity uses SliverList (virtualized)
       expect(find.byType(SliverList), findsAtLeastNWidgets(1));
@@ -205,7 +200,7 @@ void main() {
 
   group('Fact vs. Projection Budget Bar & AppShell tab tap', () {
     testWidgets(
-        'renders Fact vs. Projection budget bar when budget is set and opens budget editor on long press',
+        'renders budget progress bar when budget is set and opens budget editor on hero tap',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1.0;
@@ -248,12 +243,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(const ValueKey('budget_fact_projection_bar')),
+        find.byKey(const ValueKey('budget_progress_bar')),
         findsOneWidget,
       );
 
-      // Long press SpendSparklineCard opens Monthly budget dialog
-      await tester.longPress(find.byType(SpendSparklineCard));
+      // Tapping the hero progress opens the Monthly budget dialog
+      await tester.tap(find.byKey(const ValueKey('budget_progress_bar')));
       await tester.pumpAndSettle();
       expect(find.text('Monthly budget'), findsOneWidget);
     });

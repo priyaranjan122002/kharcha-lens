@@ -9,8 +9,10 @@ import '../../core/money.dart';
 import '../../core/split.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../providers/app_providers.dart';
+import '../theme/category_palette.dart';
 import '../theme/kharchalens_theme.dart';
 import '../theme/passbook.dart';
+import '../utils/currency_formatter.dart';
 import '../widgets/rupee_amount_text.dart';
 
 enum _SplitMode {
@@ -301,7 +303,8 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
           children: [
             PassbookHeader(
               eyebrow: 'SPLIT & SETTLE',
-              title: 'Divide the bill',
+              title: 'Split & Settle',
+              titleSize: 28,
               trailing: SizedBox(
                 width: 48,
                 height: 48,
@@ -366,44 +369,118 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
         : const <int>[];
     final showPaise = hasValidSplit && shares.any((s) => s % 100 != 0);
 
+    final now = DateTime.now();
+    final dateLabel = '${now.day} ${_shortMonthNames[now.month - 1]}';
+    final receivable =
+        hasValidSplit && shares.length > 1
+            ? shares.sublist(1).fold<int>(0, (s, v) => s + v)
+            : 0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _quickTitleCtrl,
-          textCapitalization: TextCapitalization.words,
-          style: KharchaTypography.bodyDefault.copyWith(
-            color: colors.textPrimary,
+        Container(
+          decoration: KharchaTheme.cardDecoration(context),
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: CategoryPalette.foodAndDining
+                          .color(context)
+                          .withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.restaurant_rounded,
+                      size: 20,
+                      color: CategoryPalette.foodAndDining.color(context),
+                    ),
+                  ),
+                  const SizedBox(width: KharchaSpacing.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: _quickTitleCtrl,
+                          textCapitalization: TextCapitalization.words,
+                          style: KharchaTypography.titleCard.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                            hintText: 'Bill title',
+                            hintStyle:
+                                KharchaTypography.bodyDefault.copyWith(
+                                  color: colors.textTertiary,
+                                  fontSize: 13,
+                                ),
+                          ),
+                        ),
+                        Text(
+                          '$dateLabel · ${_participants.length} '
+                          '${_participants.length == 1 ? 'person' : 'people'}',
+                          style: KharchaTypography.bodyDefault.copyWith(
+                            color: colors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: KharchaSpacing.s12),
+                  SizedBox(
+                    width: 110,
+                    child: TextField(
+                      controller: _quickAmountCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      textAlign: TextAlign.right,
+                      style: KharchaTypography.amountRow.copyWith(
+                        color: colors.textPrimary,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        prefixText: '₹ ',
+                        hintText: '0',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: KharchaSpacing.s12),
+              LedgerRule(color: colors.borderHairline),
+              const SizedBox(height: KharchaSpacing.s12),
+        for (var i = 0; i < _participants.length; i++)
+          _participantRow(
+            i,
+            hasValidSplit: hasValidSplit,
+            shares: shares,
+            showPaise: showPaise,
+            masked: masked,
+            totalPaise: totalPaise,
           ),
-          decoration: _inputDecoration(
-            context,
-            label: 'BILL TITLE',
-            hint: 'Dinner at Social',
-          ),
-        ),
         const SizedBox(height: KharchaSpacing.s12),
-        TextField(
-          controller: _quickAmountCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
-          style: KharchaTypography.amountRow.copyWith(
-            color: colors.textPrimary,
-          ),
-          decoration: _inputDecoration(
-            context,
-            label: 'TOTAL AMOUNT',
-            hint: '1200',
-            prefixText: '₹ ',
-          ),
-        ),
-        const SizedBox(height: KharchaSpacing.s20),
-        Text(
-          'PARTICIPANTS',
-          style: KharchaTypography.labelCaps.copyWith(
-            color: colors.textTertiary,
-          ),
-        ),
-        const SizedBox(height: KharchaSpacing.s8),
         Row(
           children: [
             Expanded(
@@ -427,42 +504,165 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
             ),
           ],
         ),
-        const SizedBox(height: KharchaSpacing.s8),
-        for (var i = 0; i < _participants.length; i++)
-          _LineRow(
-            title: _participants[i],
-            subtitle: hasValidSplit ? 'SHARE' : null,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+            ],
+          ),
+        ),
+        if (hasValidSplit && _participants.length > 1) ...[
+          const SizedBox(height: KharchaSpacing.s20),
+          Container(
+            decoration: BoxDecoration(
+              color: colors.semanticCredit.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Row(
               children: [
-                if (hasValidSplit)
-                  RupeeAmountText(
-                    paise: shares[i],
-                    masked: masked,
-                    showZeroPaise: showPaise,
-                    style: KharchaTypography.amountRow.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                Icon(
+                  Icons.south_west_rounded,
+                  size: 22,
+                  color: colors.semanticCredit,
+                ),
+                const SizedBox(width: KharchaSpacing.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'You’ll receive '
+                        '${formatRupees(receivable, masked: masked)}',
+                        style: KharchaTypography.bodyDefault.copyWith(
+                          color: colors.semanticCredit,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '${formatRupees(shares[1], showZeroPaise: showPaise, masked: masked)} '
+                        '× ${_participants.length - 1} · settles automatically',
+                        style: KharchaTypography.bodyDefault.copyWith(
+                          color: colors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
-                if (_participants.length > 1)
-                  IconButton(
-                    tooltip: 'Remove ${_participants[i]}',
-                    onPressed: () => _removeParticipant(_participants[i]),
-                    icon: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: colors.textTertiary,
-                    ),
-                  ),
+                ),
               ],
             ),
           ),
+        ],
         const SizedBox(height: KharchaSpacing.s20),
-        LedgerButton(
-          label: 'Save split',
-          onTap: _saveQuickSplit,
-        ),
+        // Mockup label; action saves the split (no messaging backend).
+        LedgerButton(label: 'Send reminders', onTap: _saveQuickSplit),
       ],
+    );
+  }
+
+  Widget _avatarCircle(String name, int index) {
+    final palette = [
+      CategoryPalette.transportAndFuel.color(context),
+      CategoryPalette.shoppingAndLifestyle.color(context),
+      CategoryPalette.groceriesAndEssentials.color(context),
+      CategoryPalette.billsAndUtilities.color(context),
+    ];
+    final tint = palette[index % palette.length];
+    final initials = name
+        .trim()
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w.characters.first.toUpperCase())
+        .join();
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.12),
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initials.isEmpty ? '?' : initials,
+        style: KharchaTypography.titleCard.copyWith(
+          color: tint,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _participantRow(
+    int index, {
+    required bool hasValidSplit,
+    required List<int> shares,
+    required bool showPaise,
+    required bool masked,
+    required int? totalPaise,
+  }) {
+    final colors = KharchaColors.of(context);
+    final name = _participants[index];
+    final isFirst = index == 0;
+    final shareText =
+        hasValidSplit
+            ? formatRupees(
+              shares[index],
+              showZeroPaise: showPaise,
+              masked: masked,
+            )
+            : '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s4),
+      child: Row(
+        children: [
+          _avatarCircle(name, index),
+          const SizedBox(width: KharchaSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  isFirst && hasValidSplit
+                      ? 'Paid ${formatRupees(totalPaise!, masked: masked)}'
+                      : 'Share',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (hasValidSplit)
+            Text(
+              isFirst ? '$shareText share' : 'Owes $shareText',
+              style: KharchaTypography.titleCard.copyWith(
+                color:
+                    isFirst ? colors.textPrimary : colors.semanticWarning,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          if (_participants.length > 1)
+            IconButton(
+              tooltip: 'Remove $name',
+              onPressed: () => _removeParticipant(name),
+              icon: Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: colors.textTertiary,
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -920,28 +1120,74 @@ class _SavedSplitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final members = _decodeList(group.membersJson);
-    final settlements = _decodeList(group.settlementsJson);
     final dt = DateTime.fromMillisecondsSinceEpoch(group.createdAtMs);
-    final gutter =
-        '${dt.day.toString().padLeft(2, '0')}\n${_shortMonthNames[dt.month - 1].toUpperCase()}';
+    final initials = group.title
+        .trim()
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w.characters.first.toUpperCase())
+        .join();
+    final palette = [
+      CategoryPalette.transportAndFuel.color(context),
+      CategoryPalette.shoppingAndLifestyle.color(context),
+      CategoryPalette.groceriesAndEssentials.color(context),
+      CategoryPalette.billsAndUtilities.color(context),
+    ];
+    final tint = palette[group.title.hashCode.abs() % palette.length];
 
-    final subtitle = settlements.isNotEmpty
-        ? '${members.length} PEOPLE · ${settlements.length} '
-            '${settlements.length == 1 ? 'TRANSFER' : 'TRANSFERS'}'
-        : '${members.length} ${members.length == 1 ? 'PERSON' : 'PEOPLE'}';
-
-    return LedgerRow(
-      gutter: gutter,
-      title: group.title,
-      subtitle: subtitle,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s4),
+      child: Row(
         children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              initials.isEmpty ? '?' : initials,
+              style: KharchaTypography.titleCard.copyWith(
+                color: tint,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: KharchaSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  group.title,
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${dt.day} ${_shortMonthNames[dt.month - 1]} · '
+                  '${members.length} people',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
           RupeeAmountText(
             paise: group.totalPaise,
             masked: masked,
-            style: KharchaTypography.amountRow.copyWith(
+            style: KharchaTypography.titleCard.copyWith(
               color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
             ),
           ),
           IconButton(

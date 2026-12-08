@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/theme/passbook.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
-import 'package:kharcha_lens/app/widgets/spend_sparkline_card.dart';
+import 'package:kharcha_lens/app/utils/currency_formatter.dart';
 import 'package:kharcha_lens/app/widgets/transaction_detail_sheet.dart';
 import 'package:kharcha_lens/app/widgets/transaction_row.dart';
+import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 
 /// Pulse (Home): the live page of the passbook.
 ///
@@ -17,8 +17,13 @@ import 'package:kharcha_lens/app/widgets/transaction_row.dart';
 /// with date gutters. Quick add is an ink square in the thumb zone.
 class HomeScreen extends ConsumerWidget {
   final VoidCallback? onNavigateToNeedsReview;
+  final VoidCallback? onSeeAllLedger;
 
-  const HomeScreen({super.key, this.onNavigateToNeedsReview});
+  const HomeScreen({
+    super.key,
+    this.onNavigateToNeedsReview,
+    this.onSeeAllLedger,
+  });
 
   static const List<String> _shortMonths = [
     'Jan',
@@ -57,20 +62,13 @@ class HomeScreen extends ConsumerWidget {
     final period = ref.watch(selectedPeriodProvider);
     final summary = ref.watch(monthlySummaryProvider);
     final prevSummary = ref.watch(previousMonthSummaryProvider);
-    final dailySeries = ref.watch(dailySpendSeriesProvider);
+    final authUser = ref.watch(authUserProvider);
     final budget = ref.watch(effectiveMonthlyBudgetProvider);
     final transactions = ref.watch(transactionsListProvider);
-    final breakdown = ref.watch(categoryBreakdownProvider);
     final mandates = ref.watch(upcomingMandatesProvider);
 
     final now = DateTime.now();
     final isCurrentMonth = period.year == now.year && period.month == now.month;
-    final visibleSeries =
-        isCurrentMonth
-            ? dailySeries.where((p) => p.day <= now.day).toList()
-            : dailySeries;
-
-    final shortMonth = _shortMonths[period.month - 1];
     final fullMonth = _fullMonths[period.month - 1];
     final prevMonthIndex = period.month == 1 ? 11 : period.month - 2;
     final double? deltaPercent =
@@ -80,19 +78,14 @@ class HomeScreen extends ConsumerWidget {
                 100.0
             : null;
 
-    final lastSeven =
-        visibleSeries.length > 7
-            ? visibleSeries.sublist(visibleSeries.length - 7)
-            : visibleSeries;
-    final sparklinePoints =
-        lastSeven
-            .map(
-              (p) => SparklinePoint(
-                label: '$shortMonth ${p.day}',
-                amountPaise: p.spendPaise,
-              ),
-            )
-            .toList();
+    final greeting =
+        now.hour < 12
+            ? 'Good morning'
+            : now.hour < 17
+            ? 'Good afternoon'
+            : 'Good evening';
+    final daysInPeriodMonth = DateTime(period.year, period.month + 1, 0).day;
+    final daysLeft = isCurrentMonth ? daysInPeriodMonth - now.day : 0;
 
     final budgetLimitPaise = budget?.limitPaise ?? 0;
     final hasBudget = budgetLimitPaise > 0;
@@ -115,18 +108,61 @@ class HomeScreen extends ConsumerWidget {
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
-              child: PassbookHeader(
-                eyebrow: 'PULSE · THIS MONTH',
-                title: fullMonth,
-                trailing: _MonthlySpendTrailing(
-                  paise: summary.totalSpendPaise,
-                  masked: isMasked,
-                  onTap: () => _showPeriodPicker(context, ref, period),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  KharchaSpacing.s16,
+                  KharchaSpacing.s12,
+                  KharchaSpacing.s16,
+                  0,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            greeting,
+                            style: KharchaTypography.bodyDefault.copyWith(
+                              color: colors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          InkWell(
+                            onTap:
+                                () => _showPeriodPicker(context, ref, period),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  fullMonth,
+                                  style: KharchaTypography.displaySerif
+                                      .copyWith(
+                                        color: colors.textPrimary,
+                                        fontSize: 28,
+                                      ),
+                                ),
+                                const SizedBox(width: KharchaSpacing.s4),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: colors.textTertiary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    UserAvatarBadge(user: authUser, size: 44),
+                  ],
                 ),
               ),
             ),
 
-            // The one hero.
+            // The one hero (mockup): safe-to-spend card.
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -135,49 +171,16 @@ class HomeScreen extends ConsumerWidget {
                   KharchaSpacing.s16,
                   0,
                 ),
-                child: GestureDetector(
-                  onLongPress: () {
-                    HapticFeedback.mediumImpact();
-                    _showSetBudgetDialog(context, ref, period);
-                  },
-                  child: SpendSparklineCard(
-                    periodLabel: '$shortMonth · last 7 days',
-                    periodChipLabel: '$shortMonth ${period.year}',
-                    totalPaise: safeToSpendPaise,
-                    points: sparklinePoints,
-                    deltaPercent: deltaPercent,
-                    deltaComparisonLabel:
-                        deltaPercent != null
-                            ? 'vs ${_shortMonths[prevMonthIndex]}'
-                            : null,
-                    isMasked: isMasked,
-                    segments: [
-                      for (final item in breakdown)
-                        SparklineSegment(
-                          category: item.category,
-                          amountPaise: item.totalPaise,
-                        ),
-                    ],
-                    heroLabel: hasBudget ? 'SAFE TO SPEND' : 'SPENT THIS MONTH',
-                    heroCaption:
-                        hasBudget
-                            ? 'TAP TO ADJUST MONTHLY BUDGET'
-                            : 'TAP TO SET A MONTHLY BUDGET',
-                    onHeroTap: () => _showSetBudgetDialog(context, ref, period),
-                    onTogglePrivacy:
-                        () => ref.read(privacyMaskProvider.notifier).toggle(),
-                    onPeriodTap: () => _showPeriodPicker(context, ref, period),
-                    footer:
-                        hasBudget
-                            ? _BudgetLine(
-                              limitPaise: budgetLimitPaise,
-                              spentPaise: summary.totalSpendPaise,
-                              year: period.year,
-                              month: period.month,
-                              masked: isMasked,
-                            )
-                            : null,
-                  ),
+                child: _PulseHeroCard(
+                  safePaise: safeToSpendPaise,
+                  spentPaise: summary.totalSpendPaise,
+                  limitPaise: budgetLimitPaise,
+                  hasBudget: hasBudget,
+                  deltaPercent: deltaPercent,
+                  prevMonthLabel: _shortMonths[prevMonthIndex],
+                  masked: isMasked,
+                  daysLeft: daysLeft,
+                  onTap: () => _showSetBudgetDialog(context, ref, period),
                 ),
               ),
             ),
@@ -240,7 +243,49 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
-            const SliverToBoxAdapter(child: SectionLabel(label: 'RECENT')),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  KharchaSpacing.s16,
+                  KharchaSpacing.s24,
+                  KharchaSpacing.s16,
+                  KharchaSpacing.s8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Recent',
+                        style: KharchaTypography.titleSection.copyWith(
+                          color: colors.textPrimary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (onSeeAllLedger != null)
+                      TextButton(
+                        onPressed: onSeeAllLedger,
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.borderFocus,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KharchaSpacing.s8,
+                          ),
+                        ),
+                        child: Text(
+                          'See all',
+                          style: KharchaTypography.bodyDefault.copyWith(
+                            color: colors.borderFocus,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
 
             if (flatItems.isEmpty)
               SliverToBoxAdapter(
@@ -312,10 +357,6 @@ class HomeScreen extends ConsumerWidget {
     required bool isLast,
   }) {
     final colors = KharchaColors.of(context);
-    final railParts = [
-      if (txn.bankName != null && txn.bankName!.isNotEmpty) txn.bankName!,
-      if (txn.paymentMethod.isNotEmpty) txn.paymentMethod.toUpperCase(),
-    ];
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfacePrimary,
@@ -331,7 +372,8 @@ class HomeScreen extends ConsumerWidget {
         child: TransactionRow(
       merchant: txn.merchant,
       category: txn.category,
-      paymentRail: railParts.isEmpty ? null : railParts.join(' • '),
+      paymentRail: null,
+      iconCircle: true,
       amountPaise: txn.amountPaise,
       isIncome: txn.isIncome,
       needsReview: txn.needsReview,
@@ -575,191 +617,150 @@ class _DateGroup {
   });
 }
 
-class _MonthlySpendTrailing extends StatelessWidget {
-  final int paise;
+/// Safe-to-spend hero (mockup): label + delta badge, Allo figure,
+/// budget sub-line, progress bar. Tap opens the budget editor.
+class _PulseHeroCard extends StatelessWidget {
+  final int safePaise;
+  final int spentPaise;
+  final int limitPaise;
+  final bool hasBudget;
+  final double? deltaPercent;
+  final String prevMonthLabel;
   final bool masked;
+  final int daysLeft;
   final VoidCallback onTap;
 
-  const _MonthlySpendTrailing({
-    required this.paise,
+  const _PulseHeroCard({
+    required this.safePaise,
+    required this.spentPaise,
+    required this.limitPaise,
+    required this.hasBudget,
+    required this.deltaPercent,
+    required this.prevMonthLabel,
     required this.masked,
+    required this.daysLeft,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final fraction =
+        limitPaise > 0
+            ? (spentPaise / limitPaise).clamp(0.0, 1.0)
+            : 0.0;
+    final pct = (fraction * 100).round();
+    final less = deltaPercent != null && deltaPercent! < 0;
+    final badgeColor = less ? colors.semanticCredit : colors.semanticWarning;
     return Material(
-      color: Colors.transparent,
+      color: colors.surfacePrimary,
+      borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
       child: InkWell(
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.calendar_month_outlined,
-                      size: 12,
-                      color: colors.textTertiary,
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      'SPENT',
-                      style: KharchaTypography.labelCaps.copyWith(
-                        color: colors.textTertiary,
+        borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+            border: Border.all(color: colors.borderHairline),
+          ),
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Safe to spend',
+                      style: KharchaTypography.bodyDefault.copyWith(
+                        color: colors.textSecondary,
+                        fontSize: 13,
                       ),
                     ),
-                  ],
+                  ),
+                  if (deltaPercent != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: KharchaSpacing.s4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${deltaPercent!.abs().round()}% '
+                        '${less ? 'less' : 'more'} than $prevMonthLabel',
+                        style: KharchaTypography.labelMeta.copyWith(
+                          color: badgeColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              RupeeAmountText(
+                paise: safePaise,
+                masked: masked,
+                textAlign: TextAlign.start,
+                style: KharchaTypography.displayHero.copyWith(
+                  color: colors.textPrimary,
                 ),
-                const SizedBox(height: 2),
-                RupeeAmountText(
-                  paise: paise,
-                  masked: masked,
-                  style: KharchaTypography.moneyLarge.copyWith(
-                    color: colors.textPrimary,
-                    fontSize: 20,
+              ),
+              const SizedBox(height: KharchaSpacing.s4),
+              Text(
+                hasBudget
+                    ? 'of ${formatRupees(limitPaise)} budget · '
+                        '${formatRupees(spentPaise)} spent'
+                    : '${formatRupees(spentPaise)} spent this month',
+                style: KharchaTypography.bodyDefault.copyWith(
+                  color: colors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: KharchaSpacing.s12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: SizedBox(
+                  key: const ValueKey('budget_progress_bar'),
+                  height: 10,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: colors.surfaceSubtle),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: fraction,
+                        child: ColoredBox(color: colors.brandPrimary),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: KharchaSpacing.s8),
+              Row(
+                children: [
+                  Text(
+                    '$pct% used',
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '$daysLeft days left',
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _BudgetLine extends StatelessWidget {
-  final int limitPaise;
-  final int spentPaise;
-  final int year;
-  final int month;
-  final bool masked;
-
-  const _BudgetLine({
-    required this.limitPaise,
-    required this.spentPaise,
-    required this.year,
-    required this.month,
-    required this.masked,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    final now = DateTime.now();
-    final daysInMonth = DateTime(year, month + 1, 0).day;
-    final isCurrentMonth = now.year == year && now.month == month;
-    final dayProgress =
-        isCurrentMonth
-            ? (now.day / daysInMonth).clamp(1 / daysInMonth, 1.0)
-            : 1.0;
-
-    final actualRatio =
-        limitPaise > 0 ? (spentPaise / limitPaise).clamp(0.0, 1.0) : 0.0;
-    final projectedRatio =
-        dayProgress > 0
-            ? (actualRatio / dayProgress).clamp(actualRatio, 1.0)
-            : actualRatio;
-
-    final Color barColor;
-    if (spentPaise > limitPaise) {
-      barColor = colors.semanticDebitAlert;
-    } else if (projectedRatio >= 1.0) {
-      barColor = colors.semanticWarning;
-    } else {
-      barColor = colors.brandPrimary;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: KharchaSpacing.s8,
-          runSpacing: KharchaSpacing.s4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              'LIMIT',
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textTertiary,
-                fontSize: 9,
-              ),
-            ),
-            const SizedBox(width: KharchaSpacing.s4),
-            RupeeAmountText(
-              paise: limitPaise,
-              masked: masked,
-              textAlign: TextAlign.start,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textSecondary,
-                fontSize: 10,
-              ),
-            ),
-            const SizedBox(width: KharchaSpacing.s8),
-            Text(
-              '·',
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textTertiary,
-                fontSize: 9,
-              ),
-            ),
-            const SizedBox(width: KharchaSpacing.s8),
-            Text(
-              'SPENT',
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textTertiary,
-                fontSize: 9,
-              ),
-            ),
-            const SizedBox(width: KharchaSpacing.s4),
-            RupeeAmountText(
-              paise: spentPaise,
-              masked: masked,
-              textAlign: TextAlign.start,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textSecondary,
-                fontSize: 10,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: KharchaSpacing.s8),
-        ClipRRect(
-          key: const ValueKey('budget_fact_projection_bar'),
-          borderRadius: BorderRadius.circular(KharchaRadius.pill),
-          child: SizedBox(
-            height: 6,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(color: colors.surfaceElevated),
-                if (projectedRatio > actualRatio)
-                  FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: projectedRatio,
-                    child: ColoredBox(
-                      color: barColor.withValues(alpha: 0.28),
-                    ),
-                  ),
-                FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: actualRatio,
-                  child: ColoredBox(color: barColor),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -809,7 +810,7 @@ class _NeedsYouCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'NEEDS YOU · $count',
+                      '$count need review',
                       style: KharchaTypography.titleCard.copyWith(
                         color: colors.textPrimary,
                         fontWeight: FontWeight.w600,

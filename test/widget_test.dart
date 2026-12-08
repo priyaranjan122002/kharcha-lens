@@ -15,7 +15,6 @@ import 'package:kharcha_lens/app/screens/split_settle_screen.dart';
 import 'package:kharcha_lens/app/services/ingestion_service.dart';
 import 'package:kharcha_lens/app/widgets/profile_details_sheet.dart';
 import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
-import 'package:kharcha_lens/app/widgets/spend_sparkline_card.dart';
 import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 import 'package:kharcha_lens/main.dart';
 
@@ -94,9 +93,8 @@ void main() {
         await signInWithGoogleAndSeed(tester, db);
 
         expect(find.byType(HomeScreen), findsOneWidget);
-        expect(find.byType(SpendSparklineCard), findsOneWidget);
-        expect(find.text('SAFE TO SPEND'), findsOneWidget);
-        expect(find.text('RECENT'), findsOneWidget);
+        expect(find.text('Safe to spend'), findsOneWidget);
+        expect(find.text('Recent'), findsOneWidget);
         expect(find.textContaining('NEEDS YOU').first, findsOneWidget);
       },
     );
@@ -109,8 +107,12 @@ void main() {
 
         expect(find.text('₹•••••'), findsNothing);
 
+        // Privacy toggle lives on Ledger in the modern design.
+        await tester.tap(find.text('Ledger'));
+        await tester.pumpAndSettle();
+
         final hideToggle = find.descendant(
-          of: find.byType(HomeScreen),
+          of: find.byType(LedgerScreen),
           matching: find.byTooltip('Hide amounts'),
         );
         expect(hideToggle, findsOneWidget);
@@ -121,7 +123,7 @@ void main() {
         expect(find.text('₹•••••'), findsWidgets);
 
         final showToggle = find.descendant(
-          of: find.byType(HomeScreen),
+          of: find.byType(LedgerScreen),
           matching: find.byTooltip('Show amounts'),
         );
         expect(showToggle, findsOneWidget);
@@ -215,31 +217,31 @@ void main() {
         await tester.tap(find.text('Ledger'));
         await tester.pumpAndSettle();
         expect(find.byType(LedgerScreen), findsOneWidget);
-        expect(find.textContaining('LEDGER'), findsWidgets);
+        expect(find.text('Ledger'), findsWidgets);
 
         // Navigate to Insights tab
         await tester.tap(find.text('Insights'));
         await tester.pumpAndSettle();
         expect(find.byType(InsightsScreen), findsOneWidget);
-        expect(find.text('Where it went'), findsOneWidget);
+        expect(find.text('By category'), findsOneWidget);
 
         // Navigate to Split tab
         await tester.tap(find.text('Split'));
         await tester.pumpAndSettle();
         expect(find.byType(SplitSettleScreen), findsOneWidget);
-        expect(find.text('Divide the bill'), findsOneWidget);
+        expect(find.text('Split & Settle'), findsOneWidget);
 
         // Return to Pulse tab and test cross-tab jump via needsReview banner
         await tester.tap(find.text('Pulse'));
         await tester.pumpAndSettle();
 
-        final reviewBanner = find.textContaining('NEEDS YOU').first;
+        final reviewBanner = find.textContaining('need review').first;
         expect(reviewBanner, findsOneWidget);
         await tester.tap(reviewBanner);
         await tester.pumpAndSettle();
 
         // Should now be on Ledger tab filtered to needsReview transactions only
-        expect(find.textContaining('LEDGER'), findsWidgets);
+        expect(find.text('Ledger'), findsWidgets);
         expect(
           find.descendant(
             of: find.byType(LedgerScreen),
@@ -271,13 +273,10 @@ void main() {
 
         // Enter Bill Title and Total Amount
         await tester.enterText(
-          find.widgetWithText(TextField, 'BILL TITLE'),
+          find.widgetWithText(TextField, 'Bill title'),
           'Dinner at Social',
         );
-        await tester.enterText(
-          find.widgetWithText(TextField, 'TOTAL AMOUNT'),
-          '1200',
-        );
+        await tester.enterText(find.widgetWithText(TextField, '0'), '1200');
 
         // Add participant "Aman"
         await tester.enterText(
@@ -293,13 +292,13 @@ void main() {
         await tester.pumpAndSettle();
 
         // Per-person share should update to ₹600 each for You and Aman
-        expect(find.text('SHARE'), findsWidgets);
+        expect(find.text('Share'), findsWidgets);
         expect(find.text('You'), findsWidgets);
         expect(find.text('Aman'), findsWidgets);
-        expect(find.text('₹600'), findsNWidgets(2));
+        expect(find.textContaining('₹600'), findsWidgets);
 
         // Save Split
-        final saveSplitBtn = find.text('Save split');
+        final saveSplitBtn = find.text('Send reminders');
         await tester.ensureVisible(saveSplitBtn);
         await tester.tap(saveSplitBtn);
         await tester.pumpAndSettle();

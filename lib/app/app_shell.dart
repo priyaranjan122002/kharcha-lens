@@ -165,6 +165,10 @@ class AppShell extends ConsumerWidget {
           HomeScreen(
             onNavigateToNeedsReview: () =>
                 jumpToLedger(ref, needsReviewOnly: true),
+            onSeeAllLedger: () {
+              HapticFeedback.selectionClick();
+              ref.read(appTabIndexProvider.notifier).setTab(tabLedger);
+            },
           ),
       ledgerBuilder?.call(context, jumpFilter: jumpFilter) ??
           LedgerScreen(

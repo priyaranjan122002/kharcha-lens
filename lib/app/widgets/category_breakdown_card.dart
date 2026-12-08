@@ -15,7 +15,7 @@ class CategorySpendItem {
 /// Where the money went (modern direction):
 /// - donut of the top slices (top 4 + Other) with the period total centred,
 /// - legend rows (dot, name, exact amount, share),
-/// - full-width category bars, width animated 240ms [KharchaMotion.out].
+/// - legend rows are tappable into Ledger when a category tap is wired.
 /// No gridlines, no per-row cards.
 class CategoryBreakdownCard extends StatelessWidget {
   final String title;
@@ -44,7 +44,7 @@ class CategoryBreakdownCard extends StatelessWidget {
         items.where((e) => e.amountPaise > 0).toList()
           ..sort((a, b) => b.amountPaise.compareTo(a.amountPaise));
     final totalPaise = sorted.fold<int>(0, (sum, e) => sum + e.amountPaise);
-    final visibleRows = sorted.take(maxVisibleRows).toList();
+    // Legend rows are the tappable breakdown (mockup); no separate bars.
     final slices = _buildSlices(context, sorted);
 
     return Container(
@@ -124,36 +124,14 @@ class CategoryBreakdownCard extends StatelessWidget {
                           slice: slice,
                           totalPaise: totalPaise,
                           masked: masked,
+                          onCategoryTap: onCategoryTap,
                         ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: KharchaSpacing.s8),
-            const _Hairline(),
-            const SizedBox(height: KharchaSpacing.s4),
-            if (visibleRows.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: KharchaSpacing.s8,
-                ),
-                child: Text(
-                  'No category spend to break down.',
-                  style: KharchaTypography.bodyDefault.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              )
-            else
-              for (final item in visibleRows)
-                _CategoryBarRow(
-                  item: item,
-                  totalPaise: totalPaise,
-                  masked: masked,
-                  onTap:
-                      onCategoryTap == null ? null : () => onCategoryTap!(item),
-                ),
+
           ],
         ],
       ),
@@ -207,16 +185,6 @@ class _Slice {
     required this.amountPaise,
     required this.color,
   });
-}
-
-class _Hairline extends StatelessWidget {
-  const _Hairline();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    return Container(height: 0.75, color: colors.borderHairline);
-  }
 }
 
 /// Donut of the top slices (top 4 + Other) with the period total in the
@@ -315,11 +283,13 @@ class _LegendRow extends StatelessWidget {
   final _Slice slice;
   final int totalPaise;
   final bool masked;
+  final ValueChanged<CategorySpendItem>? onCategoryTap;
 
   const _LegendRow({
     required this.slice,
     required this.totalPaise,
     required this.masked,
+    this.onCategoryTap,
   });
 
   @override
@@ -329,9 +299,22 @@ class _LegendRow extends StatelessWidget {
         totalPaise > 0 ? (slice.amountPaise / totalPaise).clamp(0.0, 1.0) : 0.0;
     final pct = (share * 100).round();
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 40),
-      child: Row(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap:
+            onCategoryTap == null
+                ? null
+                : () => onCategoryTap!(
+                  CategorySpendItem(
+                    category: slice.label,
+                    amountPaise: slice.amountPaise,
+                  ),
+                ),
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Row(
         children: [
           Container(
             width: 8,
@@ -380,111 +363,11 @@ class _LegendRow extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryBarRow extends StatelessWidget {
-  final CategorySpendItem item;
-  final int totalPaise;
-  final bool masked;
-  final VoidCallback? onTap;
-
-  const _CategoryBarRow({
-    required this.item,
-    required this.totalPaise,
-    required this.masked,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    final categoryColor = CategoryPalette.of(item.category).color(context);
-    final fraction =
-        totalPaise > 0 ? (item.amountPaise / totalPaise).clamp(0.0, 1.0) : 0.0;
-    final pct = (fraction * 100).round();
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.category,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KharchaTypography.bodyDefault.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: KharchaSpacing.s8),
-                    Text(
-                      '$pct%',
-                      style: KharchaTypography.labelCaps.copyWith(
-                        color: colors.textTertiary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(width: KharchaSpacing.s12),
-                    RupeeAmountText(
-                      paise: item.amountPaise,
-                      masked: masked,
-                      style: KharchaTypography.amountRow.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: KharchaSpacing.s8),
-                SizedBox(
-                  height: 6,
-                  width: double.infinity,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: ColoredBox(color: colors.surfaceSubtle),
-                      ),
-                      TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0, end: fraction),
-                        duration:
-                            reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 240),
-                        curve: KharchaMotion.out,
-                        builder: (context, value, _) {
-                          return FractionallySizedBox(
-                            widthFactor: value.clamp(0.0, 1.0),
-                            heightFactor: 1,
-                            child: ColoredBox(color: categoryColor),
-                          );
-                        },
-                      ),
-                    ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
     );
   }
 }
+
