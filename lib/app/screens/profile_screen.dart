@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../theme/kharchalens_theme.dart';
 import '../theme/passbook.dart';
 import '../widgets/profile_details_sheet.dart';
+import '../widgets/rupee_amount_text.dart';
 import '../widgets/user_avatar_badge.dart';
 import 'settings_screen.dart';
 
@@ -21,6 +22,9 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = KharchaColors.of(context);
     final authUser = ref.watch(authUserProvider);
+    final summary = ref.watch(monthlySummaryProvider);
+    final masked = ref.watch(privacyMaskProvider);
+    final rules = ref.watch(smartRulesProvider);
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
@@ -34,13 +38,21 @@ class ProfileScreen extends ConsumerWidget {
             KharchaSpacing.s32 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            const PassbookHeader(eyebrow: 'PROFILE', title: 'You'),
+            const PassbookHeader(
+              eyebrow: 'PROFILE',
+              title: 'Profile',
+              titleSize: 28,
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: KharchaSpacing.s16,
               ),
               child: _ProfileIdentity(
                 user: authUser,
+                spentPaise: summary.totalSpendPaise,
+                transactionCount: summary.transactionCount,
+                rulesCount: rules.length,
+                masked: masked,
                 onEditProfile: authUser == null
                     ? null
                     : () {
@@ -63,14 +75,13 @@ class ProfileScreen extends ConsumerWidget {
                   horizontal: KharchaSpacing.s16,
                 ),
                 child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
+                  alignment: Alignment.center,
+                  child: TextButton(
                     onPressed: () async {
                       HapticFeedback.mediumImpact();
                       await ref.read(authUserProvider.notifier).signOut();
                     },
-                    icon: const Icon(Icons.logout_rounded, size: 16),
-                    label: Text(
+                    child: Text(
                       'Sign out',
                       style: KharchaTypography.titleCard.copyWith(
                         color: colors.semanticDebitAlert,
@@ -97,10 +108,18 @@ class ProfileScreen extends ConsumerWidget {
 class _ProfileIdentity extends StatelessWidget {
   final AuthUser? user;
   final VoidCallback? onEditProfile;
+  final int spentPaise;
+  final int transactionCount;
+  final int rulesCount;
+  final bool masked;
 
   const _ProfileIdentity({
     required this.user,
     required this.onEditProfile,
+    required this.spentPaise,
+    required this.transactionCount,
+    required this.rulesCount,
+    required this.masked,
   });
 
   String _providerLabel(AuthProviderType? type) {
@@ -119,9 +138,27 @@ class _ProfileIdentity extends StatelessWidget {
         : 'Offline Guest';
     final email = user?.email?.trim();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    Widget stat(Widget value, String label) => Expanded(
+          child: Column(
+            children: [
+              value,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: KharchaTypography.labelMeta.copyWith(
+                  color: colors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Container(
+      decoration: KharchaTheme.cardDecoration(context),
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -152,9 +189,13 @@ class _ProfileIdentity extends StatelessWidget {
                       value: _providerLabel(user?.providerType).toUpperCase(),
                     ),
                   const SizedBox(height: KharchaSpacing.s4),
-                  MonoRef(
-                    value: 'ID ${user?.uid ?? 'LOCAL'}',
-                    color: colors.textTertiary,
+                  Text(
+                    'On-device only · No cloud',
+                    style: KharchaTypography.bodyDefault.copyWith(
+                      color: colors.semanticCredit,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -184,7 +225,48 @@ class _ProfileIdentity extends StatelessWidget {
             ),
           ),
         ],
-      ],
+          const SizedBox(height: KharchaSpacing.s12),
+          LedgerRule(color: colors.borderHairline),
+          const SizedBox(height: KharchaSpacing.s12),
+          Row(
+            children: [
+              stat(
+                RupeeAmountText(
+                  paise: spentPaise,
+                  masked: masked,
+                  textAlign: TextAlign.center,
+                  style: KharchaTypography.amountRow.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                'Spent',
+              ),
+              Container(width: 1, height: 34, color: colors.borderHairline),
+              stat(
+                Text(
+                  '$transactionCount',
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                'Transactions',
+              ),
+              Container(width: 1, height: 34, color: colors.borderHairline),
+              stat(
+                Text(
+                  '$rulesCount',
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                'Smart rules',
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

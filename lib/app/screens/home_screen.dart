@@ -167,31 +167,39 @@ class HomeScreen extends ConsumerWidget {
                     onTogglePrivacy:
                         () => ref.read(privacyMaskProvider.notifier).toggle(),
                     onPeriodTap: () => _showPeriodPicker(context, ref, period),
+                    footer:
+                        hasBudget
+                            ? _BudgetLine(
+                              limitPaise: budgetLimitPaise,
+                              spentPaise: summary.totalSpendPaise,
+                              year: period.year,
+                              month: period.month,
+                              masked: isMasked,
+                            )
+                            : null,
                   ),
                 ),
               ),
             ),
 
-            if (hasBudget)
+            // Needs-you card when attention is needed; otherwise the
+            // lane strip (Needs you / In ledger / Set aside).
+            if (summary.needsReviewCount > 0)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    KharchaSpacing.s20,
-                    KharchaSpacing.s8,
-                    KharchaSpacing.s20,
+                    KharchaSpacing.s16,
+                    KharchaSpacing.s12,
+                    KharchaSpacing.s16,
                     0,
                   ),
-                  child: _BudgetLine(
-                    limitPaise: budgetLimitPaise,
-                    spentPaise: summary.totalSpendPaise,
-                    year: period.year,
-                    month: period.month,
-                    masked: isMasked,
+                  child: _NeedsYouCard(
+                    count: summary.needsReviewCount,
+                    onTap: onNavigateToNeedsReview,
                   ),
                 ),
-              ),
-
-            // Lane strip: Needs you / In ledger / Set aside.
+              )
+            else
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -255,7 +263,7 @@ class HomeScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: KharchaSpacing.s4),
                       Text(
-                        'ADD AN EXPENSE OR PASTE AN SMS WITH THE INK SQUARE BELOW.',
+                        'ADD AN EXPENSE OR PASTE AN SMS WITH THE + BUTTON BELOW.',
                         style: KharchaTypography.labelCaps.copyWith(
                           color: colors.textTertiary,
                           letterSpacing: 0.4,
@@ -280,6 +288,8 @@ class HomeScreen extends ConsumerWidget {
                       isMasked: isMasked,
                       showDivider: index != flatItems.length - 1,
                       dateLabel: item.gutter,
+                      isFirst: index == 0,
+                      isLast: index == flatItems.length - 1,
                     );
                   },
                 ),
@@ -298,12 +308,27 @@ class HomeScreen extends ConsumerWidget {
     required bool isMasked,
     required bool showDivider,
     required String dateLabel,
+    required bool isFirst,
+    required bool isLast,
   }) {
+    final colors = KharchaColors.of(context);
     final railParts = [
       if (txn.bankName != null && txn.bankName!.isNotEmpty) txn.bankName!,
       if (txn.paymentMethod.isNotEmpty) txn.paymentMethod.toUpperCase(),
     ];
-    return TransactionRow(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(isFirst ? KharchaRadius.heroCard : 0),
+          topRight: Radius.circular(isFirst ? KharchaRadius.heroCard : 0),
+          bottomLeft: Radius.circular(isLast ? KharchaRadius.heroCard : 0),
+          bottomRight: Radius.circular(isLast ? KharchaRadius.heroCard : 0),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(left: KharchaSpacing.s16),
+        child: TransactionRow(
       merchant: txn.merchant,
       category: txn.category,
       paymentRail: railParts.isEmpty ? null : railParts.join(' • '),
@@ -322,6 +347,8 @@ class HomeScreen extends ConsumerWidget {
           builder: (_) => TransactionDetailSheet(transaction: txn),
         );
       },
+        ),
+      ),
     );
   }
 
@@ -733,6 +760,93 @@ class _BudgetLine extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Mockup needs-you card: amber bell, count, black Review pill.
+/// Tapping jumps to Ledger filtered to needs-review (same callback the
+/// old lane chip used).
+class _NeedsYouCard extends StatelessWidget {
+  final int count;
+  final VoidCallback? onTap;
+
+  const _NeedsYouCard({required this.count, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Material(
+      color: colors.surfacePrimary,
+      borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+            border: Border.all(color: colors.borderHairline),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.semanticWarning.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.notifications_rounded,
+                  size: 20,
+                  color: colors.semanticWarning,
+                ),
+              ),
+              const SizedBox(width: KharchaSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$count need review',
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Uncategorized payments',
+                      style: KharchaTypography.bodyDefault.copyWith(
+                        color: colors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.brandPrimary,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Review',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.brandOnPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

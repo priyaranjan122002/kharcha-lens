@@ -677,10 +677,10 @@ class _ModeSwitcher extends StatelessWidget {
     final colors = KharchaColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: colors.borderHairline, width: 1),
-        ),
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(999),
       ),
+      padding: const EdgeInsets.all(3),
       child: Row(
         children: [
           _ModeTab(
@@ -715,25 +715,25 @@ class _ModeTab extends StatelessWidget {
     final colors = KharchaColors.of(context);
     return Expanded(
       child: Material(
-        color: Colors.transparent,
+        color: selected ? colors.brandPrimary : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
         child: InkWell(
           onTap: onTap,
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
           child: Container(
-            height: 48,
+            height: 40,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? colors.accentMargin : Colors.transparent,
-                  width: 2,
-                ),
-              ),
-            ),
             child: Text(
               label,
               style: KharchaTypography.titleCard.copyWith(
-                color: selected ? colors.textPrimary : colors.textTertiary,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color:
+                    selected
+                        ? colors.brandOnPrimary
+                        : colors.textSecondary,
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),

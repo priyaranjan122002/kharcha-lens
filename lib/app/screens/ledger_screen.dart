@@ -199,37 +199,50 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }).toList();
   }
 
-  /// Flattens the filtered ledger into ruled lines: one date gutter label per
-  /// day, and a single `EARLIER` tear before anything that predates this month.
-  List<_LedgerLine> _buildLedgerLines(List<TransactionRecord> transactions) {
+  /// Groups the filtered ledger by day (newest first) for day cards:
+  /// header label + day total, and a single `EARLIER` tear before the
+  /// first group that predates this month.
+  List<_LedgerGroup> _buildLedgerGroups(
+    List<TransactionRecord> transactions,
+  ) {
     final now = DateTime.now();
-    final seenDays = <String>{};
-    var tearPlaced = false;
-    final lines = <_LedgerLine>[];
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
 
+    final byDay = <DateTime, List<TransactionRecord>>{};
     for (final tx in transactions) {
       final dt = DateTime.fromMillisecondsSinceEpoch(tx.timestampMs);
-      final dayKey = '${dt.year}-${dt.month}-${dt.day}';
-      final firstOfDay = seenDays.add(dayKey);
+      final day = DateTime(dt.year, dt.month, dt.day);
+      byDay.putIfAbsent(day, () => []).add(tx);
+    }
 
+    final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+    var tearPlaced = false;
+    return days.map((day) {
+      final txs = byDay[day]!;
+      final label =
+          day == today
+              ? 'TODAY'
+              : day == yesterday
+              ? 'YESTERDAY'
+              : '${day.day} ${_monthAbbr[day.month - 1]}'.toUpperCase();
+      final total = txs
+          .where((t) => !t.isIncome && t.ledgerType != 'transfer')
+          .fold<int>(0, (sum, t) => sum + t.amountPaise);
       final isOlder =
-          dt.year < now.year || (dt.year == now.year && dt.month < now.month);
+          day.year < now.year || (day.year == now.year && day.month < now.month);
       var tearBefore = false;
       if (!tearPlaced && isOlder) {
         tearBefore = true;
         tearPlaced = true;
       }
-
-      lines.add(
-        _LedgerLine(
-          transaction: tx,
-          dateLabel:
-              firstOfDay ? '${dt.day}\n${_monthAbbr[dt.month - 1]}' : '',
-          tearBefore: tearBefore,
-        ),
+      return _LedgerGroup(
+        label: label,
+        totalPaise: total,
+        transactions: txs,
+        tearBefore: tearBefore,
       );
-    }
-    return lines;
+    }).toList();
   }
 
   Future<void> _openCategoryPicker() async {
@@ -389,7 +402,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
     final filtered = _applyFilters(allTransactions)
       ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
-    final lines = _buildLedgerLines(filtered);
+    final groups = _buildLedgerGroups(filtered);
     final totalPaise = filtered
         .where((t) => !t.isIncome && t.ledgerType != 'transfer')
         .fold<int>(0, (sum, t) => sum + t.amountPaise);
@@ -530,28 +543,34 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
               ),
             ),
             Expanded(
-              child: lines.isEmpty
+              child: groups.isEmpty
                   ? _EmptyLedgerState(
                       hasActiveFilters: _hasActiveFilters,
                       onClearFilters: _clearAllFilters,
                     )
                   : CustomScrollView(
                       slivers: [
-                        SliverList.builder(
-                          itemCount: lines.length,
-                          itemBuilder: (context, index) {
-                            final line = lines[index];
-                            return _LedgerSliverLine(
-                              line: line,
-                              masked: masked,
-                              paymentRail: _buildPaymentRail(line.transaction),
-                              onDismissed: () => _handleDelete(line.transaction),
-                              onTap: () => TransactionDetailSheet.show(
-                                context,
-                                line.transaction,
-                              ),
-                            );
-                          },
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KharchaSpacing.s16,
+                          ),
+                          sliver: SliverList.builder(
+                            itemCount: groups.length,
+                            itemBuilder: (context, index) {
+                              final group = groups[index];
+                              return _LedgerDayGroup(
+                                group: group,
+                                masked: masked,
+                                paymentRailFor: _buildPaymentRail,
+                                onDismissed: _handleDelete,
+                                onTap:
+                                    (tx) => TransactionDetailSheet.show(
+                                      context,
+                                      tx,
+                                    ),
+                              );
+                            },
+                          ),
                         ),
                         const SliverToBoxAdapter(
                           child: SizedBox(height: KharchaSpacing.s24),
@@ -647,81 +666,121 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   }
 }
 
-class _LedgerLine {
-  final TransactionRecord transaction;
-  final String? dateLabel;
+class _LedgerGroup {
+  final String label;
+  final int totalPaise;
+  final List<TransactionRecord> transactions;
   final bool tearBefore;
 
-  const _LedgerLine({
-    required this.transaction,
-    required this.dateLabel,
+  const _LedgerGroup({
+    required this.label,
+    required this.totalPaise,
+    required this.transactions,
     required this.tearBefore,
   });
 }
 
-class _LedgerSliverLine extends StatelessWidget {
-  final _LedgerLine line;
+/// One day of the ledger: header (label + day total) over a white card
+/// of transaction rows. Swipe-to-delete per row is preserved.
+class _LedgerDayGroup extends StatelessWidget {
+  final _LedgerGroup group;
   final bool masked;
-  final String paymentRail;
-  final VoidCallback onTap;
-  final VoidCallback onDismissed;
+  final String Function(TransactionRecord) paymentRailFor;
+  final ValueChanged<TransactionRecord> onDismissed;
+  final ValueChanged<TransactionRecord> onTap;
 
-  const _LedgerSliverLine({
-    required this.line,
+  const _LedgerDayGroup({
+    required this.group,
     required this.masked,
-    required this.paymentRail,
-    required this.onTap,
+    required this.paymentRailFor,
     required this.onDismissed,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    final tx = line.transaction;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (line.tearBefore)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KharchaSpacing.s16,
-            ),
-            child: const PassbookTear(label: 'EARLIER'),
-          ),
+        if (group.tearBefore) const PassbookTear(label: 'EARLIER'),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s16),
-          child: Dismissible(
-            key: ValueKey(tx.id),
-            direction: DismissDirection.endToStart,
-            background: Container(
-              color: colors.semanticDebitAlert,
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.symmetric(
-                horizontal: KharchaSpacing.s20,
+          padding: const EdgeInsets.fromLTRB(
+            2,
+            KharchaSpacing.s8,
+            2,
+            KharchaSpacing.s8,
+          ),
+          child: Row(
+            children: [
+              Text(
+                group.label,
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.textTertiary,
+                ),
               ),
-              child: Icon(
-                Icons.delete_outline_rounded,
-                color: colors.brandOnPrimary,
-                size: 20,
+              const Spacer(),
+              RupeeAmountText(
+                paise: group.totalPaise,
+                masked: masked,
+                style: KharchaTypography.amountRow.copyWith(
+                  color: colors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
-            ),
-            onDismissed: (_) => onDismissed(),
-            child: TransactionRow(
-              merchant: tx.merchant,
-              category: tx.category,
-              paymentRail: paymentRail,
-              amountPaise: tx.amountPaise,
-              isIncome: tx.isIncome,
-              needsReview: tx.needsReview,
-              masked: masked,
-              dateLabel: line.dateLabel,
-              onTap: onTap,
-            ),
+            ],
           ),
         ),
+        Container(
+          decoration: KharchaTheme.cardDecoration(context),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < group.transactions.length; i++) _row(i),
+            ],
+          ),
+        ),
+        const SizedBox(height: KharchaSpacing.s16),
       ],
+    );
+  }
+
+  Widget _row(int index) {
+    final tx = group.transactions[index];
+    return Builder(
+      builder: (context) {
+        final colors = KharchaColors.of(context);
+        return Dismissible(
+          key: ValueKey(tx.id),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            color: colors.semanticDebitAlert,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s20,
+            ),
+            child: Icon(
+              Icons.delete_outline_rounded,
+              color: colors.brandOnPrimary,
+              size: 20,
+            ),
+          ),
+          onDismissed: (_) => onDismissed(tx),
+          child: TransactionRow(
+            merchant: tx.merchant,
+            category: tx.category,
+            paymentRail: paymentRailFor(tx),
+            amountPaise: tx.amountPaise,
+            isIncome: tx.isIncome,
+            needsReview: tx.needsReview,
+            masked: masked,
+            showDivider: index != group.transactions.length - 1,
+            onTap: () => onTap(tx),
+          ),
+        );
+      },
     );
   }
 }

@@ -2,10 +2,12 @@
 
 Status: **locked 2026-12-08, 5 tabs chosen.** Supersedes the A/B/C
 Passbook-ink Pulse directions (prototypes deleted) for the nav + screens
-below. Implemented so far: modern tokens/radii in
-`kharchalens_theme.dart`, Apple glass nav + separate FAB in
-`app_shell.dart`, donut in `category_breakdown_card.dart`. Dart is
-parse-checked only — full `flutter analyze`/tests need SDK ≥3.35.6.
+below. Implemented: modern tokens/radii in `kharchalens_theme.dart`,
+Apple glass nav + separate FAB in `app_shell.dart`, donut + daily bars +
+insight strip in Insights, needs-you card + recent-as-card + hero footer
+on Pulse, day-group cards in Ledger, pill mode switcher in Split,
+identity card + stats in Profile. Dart is parse-checked only locally —
+full `flutter analyze`/tests run on CI (Flutter 3.35.7).
 Source art: `modern-screens.fig` (OpenPencil), PNGs in
 `Downloads\kharcha-lens-pulse-directions\*\_apple.png`.
 Builder: `modern-screens.ts` (same folder). Phone bezel/status bar in the

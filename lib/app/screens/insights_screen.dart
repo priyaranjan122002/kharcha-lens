@@ -33,6 +33,23 @@ class InsightsScreen extends ConsumerWidget {
     final topMerchants = ref.watch(topMerchantsProvider);
     final recurring = ref.watch(recurringSubscriptionsProvider);
     final mandates = ref.watch(upcomingMandatesProvider);
+    final dailySeries = ref.watch(dailySpendSeriesProvider);
+    final prevSummary = ref.watch(previousMonthSummaryProvider);
+
+    final nowDt = DateTime.now();
+    final isCurrentMonth =
+        period.year == nowDt.year && period.month == nowDt.month;
+    final visibleSeries =
+        isCurrentMonth
+            ? dailySeries.where((p) => p.day <= nowDt.day).toList()
+            : dailySeries;
+    final deltaPercent =
+        prevSummary.totalSpendPaise > 0
+            ? ((summary.totalSpendPaise - prevSummary.totalSpendPaise) /
+                    prevSummary.totalSpendPaise *
+                    100)
+            : null;
+    final prevMonthIndex = period.month == 1 ? 11 : period.month - 2;
 
     final categoryBudgets =
         budgets.where((b) => b.category != 'ALL' && b.limitPaise > 0).toList();
@@ -65,9 +82,10 @@ class InsightsScreen extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'INSIGHTS · RECURRING',
-                    style: KharchaTypography.labelCaps.copyWith(
-                      color: colors.textTertiary,
+                    'Insights',
+                    style: KharchaTypography.displaySerif.copyWith(
+                      color: colors.textPrimary,
+                      fontSize: 28,
                     ),
                   ),
                 ),
@@ -117,6 +135,22 @@ class InsightsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: KharchaSpacing.s20),
 
+            _DailyTotalCard(
+              points: visibleSeries,
+              totalPaise: summary.totalSpendPaise,
+              masked: masked,
+              deltaPercent: deltaPercent,
+              prevMonthLabel: _shortMonthNames[prevMonthIndex],
+              isCurrentMonth: isCurrentMonth,
+              firstDayLabel: '${_shortMonthNames[period.month - 1]} 1',
+              lastDayLabel:
+                  isCurrentMonth
+                      ? 'Today'
+                      : '${_shortMonthNames[period.month - 1]} '
+                          '${visibleSeries.isEmpty ? 1 : visibleSeries.last.day}',
+            ),
+            const SizedBox(height: KharchaSpacing.s20),
+
             CategoryBreakdownCard(
               title: 'Where it went',
               items: categoryItems,
@@ -125,6 +159,12 @@ class InsightsScreen extends ConsumerWidget {
                   onCategoryTap == null
                       ? null
                       : (item) => onCategoryTap!(item.category),
+            ),
+            const SizedBox(height: KharchaSpacing.s20),
+
+            _InsightStrip(
+              breakdown: breakdown,
+              merchants: topMerchants,
             ),
             const SizedBox(height: KharchaSpacing.s20),
 
@@ -195,12 +235,12 @@ class _PeriodTabs extends StatelessWidget {
       options.add((year, month));
     }
 
-    return DecoratedBox(
+    return Container(
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: colors.borderHairline, width: 0.75),
-        ),
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(999),
       ),
+      padding: const EdgeInsets.all(3),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -237,26 +277,277 @@ class _PeriodTab extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
         child: Container(
-          constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 44),
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
           decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: active ? colors.accentMargin : Colors.transparent,
-                width: 2,
-              ),
-            ),
+            color: active ? colors.brandPrimary : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
             label,
-            style: KharchaTypography.labelCaps.copyWith(
-              color: active ? colors.textPrimary : colors.textTertiary,
-              letterSpacing: 0.5,
+            style: KharchaTypography.titleCard.copyWith(
+              color: active ? colors.brandOnPrimary : colors.textSecondary,
+              fontSize: 13,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Daily total card (bars) + insight strip
+// ---------------------------------------------------------------------------
+
+class _DailyTotalCard extends StatelessWidget {
+  final List<DailySpendPoint> points;
+  final int totalPaise;
+  final bool masked;
+  final double? deltaPercent;
+  final String prevMonthLabel;
+  final bool isCurrentMonth;
+  final String firstDayLabel;
+  final String lastDayLabel;
+
+  const _DailyTotalCard({
+    required this.points,
+    required this.totalPaise,
+    required this.masked,
+    required this.deltaPercent,
+    required this.prevMonthLabel,
+    required this.isCurrentMonth,
+    required this.firstDayLabel,
+    required this.lastDayLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final maxPaise = points.fold<int>(
+      0,
+      (m, p) => p.spendPaise > m ? p.spendPaise : m,
+    );
+    final avgPaise = points.isEmpty ? 0 : totalPaise ~/ points.length;
+    final less = deltaPercent != null && deltaPercent! < 0;
+    final badgeColor = less ? colors.semanticCredit : colors.semanticWarning;
+    final badgeText =
+        deltaPercent == null
+            ? null
+            : '${deltaPercent!.abs().round()}% ${less ? 'less' : 'more'} '
+                'than $prevMonthLabel';
+
+    return Container(
+      decoration: KharchaTheme.cardDecoration(context),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Total spent this month',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+              if (badgeText != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: KharchaSpacing.s4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color: badgeColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: KharchaSpacing.s6),
+          RupeeAmountText(
+            paise: totalPaise,
+            masked: masked,
+            textAlign: TextAlign.start,
+            style: KharchaTypography.amountRow.copyWith(
+              fontSize: 34,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: KharchaSpacing.s14),
+          if (points.isEmpty)
+            SizedBox(
+              height: 108,
+              child: Center(
+                child: Text(
+                  'No spend recorded',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              height: 108,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < points.length; i++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(
+                            height:
+                                maxPaise > 0
+                                    ? (points[i].spendPaise / maxPaise * 96)
+                                        .clamp(8.0, 96.0)
+                                    : 8,
+                            decoration: BoxDecoration(
+                              color:
+                                  isCurrentMonth &&
+                                          i == points.length - 1
+                                      ? colors.borderFocus
+                                      : colors.brandTint,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: KharchaSpacing.s10),
+          Row(
+            children: [
+              Text(
+                firstDayLabel,
+                style: KharchaTypography.labelMeta.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Avg ',
+                        style: KharchaTypography.labelMeta.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      RupeeAmountText(
+                        paise: avgPaise,
+                        masked: masked,
+                        style: KharchaTypography.labelMeta.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        '/day',
+                        style: KharchaTypography.labelMeta.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Text(
+                lastDayLabel,
+                style: KharchaTypography.labelMeta.copyWith(
+                  color:
+                      isCurrentMonth
+                          ? colors.borderFocus
+                          : colors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InsightStrip extends StatelessWidget {
+  final List<CategoryBreakdownItem> breakdown;
+  final List<TopMerchantItem> merchants;
+
+  const _InsightStrip({required this.breakdown, required this.merchants});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final positive =
+        breakdown.where((e) => e.amountPaise > 0).toList()
+          ..sort((a, b) => b.amountPaise.compareTo(a.amountPaise));
+    if (positive.isEmpty) return const SizedBox.shrink();
+    final total = positive.fold<int>(0, (s, e) => s + e.amountPaise);
+    final top = positive.first;
+    final pct = total > 0 ? (top.amountPaise / total * 100).round() : 0;
+    final merchant =
+        merchants.isEmpty ? null : merchants.first.merchant;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.brandTint,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Icon(
+            Icons.auto_awesome_rounded,
+            size: 20,
+            color: colors.borderFocus,
+          ),
+          const SizedBox(width: KharchaSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${top.category} is $pct% of spend',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  merchant == null
+                      ? 'Tap a category below to see its transactions'
+                      : 'Top merchant: $merchant',
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

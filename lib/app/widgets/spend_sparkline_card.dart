@@ -51,6 +51,10 @@ class SpendSparklineCard extends StatefulWidget {
   /// Tapping the figure opens the budget editor.
   final VoidCallback? onHeroTap;
 
+  /// Optional footer rendered inside the card, below the caption
+  /// (used by Pulse for the fact-vs-projection budget line).
+  final Widget? footer;
+
   const SpendSparklineCard({
     super.key,
     required this.periodLabel,
@@ -66,6 +70,7 @@ class SpendSparklineCard extends StatefulWidget {
     this.heroLabel = 'Safe to spend',
     this.heroCaption,
     this.onHeroTap,
+    this.footer,
   });
 
   @override
@@ -273,6 +278,11 @@ class _SpendSparklineCardState extends State<SpendSparklineCard> {
           if (widget.heroCaption != null) ...[
             const SizedBox(height: KharchaSpacing.s8),
             MonoRef(value: widget.heroCaption!),
+          ],
+
+          if (widget.footer != null) ...[
+            const SizedBox(height: KharchaSpacing.s12),
+            widget.footer!,
           ],
         ],
       ),
