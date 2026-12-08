@@ -81,17 +81,17 @@ class ProfileScreen extends ConsumerWidget {
                       HapticFeedback.mediumImpact();
                       await ref.read(authUserProvider.notifier).signOut();
                     },
-                    child: Text(
-                      'Sign out',
-                      style: KharchaTypography.titleCard.copyWith(
-                        color: colors.semanticDebitAlert,
-                      ),
-                    ),
                     style: TextButton.styleFrom(
                       foregroundColor: colors.semanticDebitAlert,
                       minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: KharchaSpacing.s8,
+                      ),
+                    ),
+                    child: Text(
+                      'Sign out',
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.semanticDebitAlert,
                       ),
                     ),
                   ),

@@ -379,7 +379,7 @@ class _DailyTotalCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: KharchaSpacing.s6),
+          const SizedBox(height: 6),
           RupeeAmountText(
             paise: totalPaise,
             masked: masked,
@@ -389,7 +389,7 @@ class _DailyTotalCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: KharchaSpacing.s14),
+          const SizedBox(height: 14),
           if (points.isEmpty)
             SizedBox(
               height: 108,
@@ -435,7 +435,7 @@ class _DailyTotalCard extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: KharchaSpacing.s10),
+          const SizedBox(height: 10),
           Row(
             children: [
               Text(
@@ -500,12 +500,12 @@ class _InsightStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final positive =
-        breakdown.where((e) => e.amountPaise > 0).toList()
-          ..sort((a, b) => b.amountPaise.compareTo(a.amountPaise));
+        breakdown.where((e) => e.totalPaise > 0).toList()
+          ..sort((a, b) => b.totalPaise.compareTo(a.totalPaise));
     if (positive.isEmpty) return const SizedBox.shrink();
-    final total = positive.fold<int>(0, (s, e) => s + e.amountPaise);
+    final total = positive.fold<int>(0, (s, e) => s + e.totalPaise);
     final top = positive.first;
-    final pct = total > 0 ? (top.amountPaise / total * 100).round() : 0;
+    final pct = total > 0 ? (top.totalPaise / total * 100).round() : 0;
     final merchant =
         merchants.isEmpty ? null : merchants.first.merchant;
 
