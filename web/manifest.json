@@ -1,11 +1,11 @@
 {
-    "name": "kharcha_lens",
-    "short_name": "kharcha_lens",
+    "name": "KharchaLens",
+    "short_name": "KharchaLens",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F7F8FA",
+    "theme_color": "#2563EB",
+    "description": "Offline-first UPI expense tracker. Your money data never leaves your phone.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

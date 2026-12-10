@@ -176,6 +176,28 @@ class NativeCaptureBridge {
         .handleError((Object _) {});
   }
 
+  /// Opens [url] in the user's default browser.
+  ///
+  /// Used for the privacy policy and licence pages, so the app never needs an
+  /// in-app webview or the INTERNET permission. Returns `false` on Web,
+  /// Desktop, or when the platform refuses the intent.
+  Future<bool> openExternalUrl(String url) async {
+    if (!_isAndroid) return false;
+    try {
+      final res = await _captureChannel.invokeMethod<bool>(
+        'openExternalUrl',
+        <String, Object?>{'url': url},
+      );
+      return res ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Returns `true` if device biometrics or keyguard lock is available.
   Future<bool> isBiometricAvailable() async {
     return _invokeBool(_biometricsChannel, 'isBiometricAvailable');

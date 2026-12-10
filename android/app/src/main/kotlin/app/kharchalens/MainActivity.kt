@@ -1,4 +1,4 @@
-package com.example.kharcha_lens
+package app.kharchalens
 
 import android.Manifest
 import android.app.KeyguardManager
@@ -82,6 +82,24 @@ class MainActivity : FlutterActivity() {
             "openNotificationAccessSettings" -> {
                 try {
                     val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                    result.success(true)
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+
+            "openExternalUrl" -> {
+                val url = call.argument<String>("url")?.trim().orEmpty()
+                val valid = url.startsWith("https://") || url.startsWith("http://")
+                if (!valid) {
+                    result.success(false)
+                    return
+                }
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     startActivity(intent)

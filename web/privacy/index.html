@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — KharchaLens</title>
+<meta name="description" content="KharchaLens privacy policy: an offline-first UPI expense tracker. Your financial data stays on your phone.">
+<style>
+  :root { --ink:#111827; --muted:#4B5563; --line:#E7E7EC; --canvas:#F7F8FA; --brand:#2563EB; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink);
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 24px 96px; }
+  .eyebrow { font:600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.14em;
+             text-transform:uppercase; color:var(--brand); margin:0 0 12px; }
+  h1 { font-size:38px; line-height:1.15; letter-spacing:-.02em; margin:0 0 8px; }
+  .meta { color:var(--muted); font-size:14px; margin:0 0 40px; }
+  h2 { font-size:20px; letter-spacing:-.01em; margin:40px 0 12px; }
+  p, li { color:var(--muted); }
+  ul { padding-left: 20px; }
+  li { margin: 6px 0; }
+  strong { color: var(--ink); font-weight: 600; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:20px; padding:20px 24px; margin:28px 0; }
+  a { color: var(--brand); }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background:#ECECF0; padding:2px 6px; border-radius:6px; }
+  footer { margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">KharchaLens</p>
+  <h1>Privacy Policy</h1>
+  <p class="meta">Effective 10 December 2026 · Applies to the KharchaLens Android app and web demo</p>
+
+  <div class="card">
+    <strong>The one-line version.</strong> KharchaLens has no account, no server and no telemetry.
+    Everything it reads is parsed and stored on your device, and it never leaves.
+  </div>
+
+  <h2>1. What KharchaLens stores</h2>
+  <ul>
+    <li><strong>Transactions</strong> you add manually or that are captured from your own payment notifications and SMS: amount, merchant, category, date, and account.</li>
+    <li><strong>Your settings</strong>: budgets, smart rules, categories, theme, and the app-lock preference.</li>
+    <li><strong>An app-lock PIN</strong>, stored only as a salted SHA-256 hash — never in plain text.</li>
+  </ul>
+  <p>All of this lives in a local SQLite database in the app's private storage. Android Auto Backup and device-to-device transfer are disabled, so the database is not copied off the device by the operating system.</p>
+
+  <h2>2. What KharchaLens reads, and why</h2>
+  <p><strong>Notification access.</strong> When you grant it, Android lets the app read the text of notifications. KharchaLens only keeps messages that parse as a payment from a bank or UPI app (GPay, PhonePe, Paytm, CRED, Amazon Pay, BHIM and similar). Anything that does not parse as a payment is discarded immediately and never written to storage.</p>
+  <p><strong>SMS.</strong> If you grant SMS permission, KharchaLens reads bank and UPI messages to build your history, and can re-scan the inbox on request. Messages that are not financial are ignored.</p>
+  <p><strong>Contacts.</strong> If you grant contacts permission, KharchaLens can show a saved contact name in place of a phone number for a transfer. Contact data is read at that moment and is not copied into the database.</p>
+  <p><strong>Biometrics.</strong> If you enable the app lock, the app asks Android to confirm your fingerprint or device PIN. KharchaLens never receives or stores biometric data.</p>
+  <p>Every permission is optional. The app is fully usable with manual entry alone, and you can revoke any of them from Android Settings at any time.</p>
+
+  <h2>3. What KharchaLens never does</h2>
+  <ul>
+    <li>No servers, no cloud sync, no remote database.</li>
+    <li>No analytics, crash reporting, advertising SDKs or tracking pixels.</li>
+    <li>No account, sign-in, email or phone number collection.</li>
+    <li>No sale, sharing or transfer of your data to anyone — there is nothing to sell.</li>
+    <li>No third-party SDKs that receive your financial data.</li>
+  </ul>
+
+  <h2>4. Data you choose to export</h2>
+  <p>CSV and JSON exports are created on your device and handed to the share sheet or clipboard at your request. Once exported, the file is outside KharchaLens and is governed by wherever you send it.</p>
+
+  <h2>5. Deleting your data</h2>
+  <p>Transactions can be deleted individually. Clearing app storage or uninstalling KharchaLens removes the database, settings and PIN hash permanently. Because nothing is stored on a server, there is no remote copy and no deletion request to make.</p>
+
+  <h2>6. Children</h2>
+  <p>KharchaLens is a personal finance tool and is not directed at children under 13. It does not knowingly collect information from children.</p>
+
+  <h2>7. Changes to this policy</h2>
+  <p>If a future version changes what the app reads or stores, this page will be updated before that version ships, and the effective date above will change.</p>
+
+  <h2>8. Contact</h2>
+  <p>Questions about this policy or the app: open an issue at
+  <a href="https://github.com/priyaranjan122002/kharcha-lens/issues">github.com/priyaranjan122002/kharcha-lens</a>.</p>
+
+  <footer>KharchaLens · <a href="https://github.com/priyaranjan122002/kharcha-lens">Source on GitHub</a></footer>
+</main>
+</body>
+</html>

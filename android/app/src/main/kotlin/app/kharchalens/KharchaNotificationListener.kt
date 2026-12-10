@@ -1,4 +1,4 @@
-package com.example.kharcha_lens
+package app.kharchalens
 
 import android.app.Notification
 import android.os.Handler

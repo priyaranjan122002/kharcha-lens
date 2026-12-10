@@ -12,6 +12,11 @@ import '../theme/passbook.dart';
 import '../widgets/category_budget_dialog.dart';
 import '../widgets/rupee_amount_text.dart';
 
+/// Public URL of the hosted privacy policy. Play requires a reachable link on
+/// the store listing, and the app surfaces the same page from Settings.
+const String kPrivacyPolicyUrl =
+    'https://priyaranjan122002.github.io/kharcha-lens/privacy/';
+
 /// Settings, Rules, Appearance, Privacy & Offline Backup screen for KharchaLens.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -341,6 +346,32 @@ class SettingsSectionsContent extends ConsumerWidget {
                   content: jsonStr,
                   successMessage: 'Copied JSON backup to clipboard',
                 );
+              },
+            ),
+            const LedgerRule(indent: KharchaSpacing.s16),
+            _SettingRow(
+              icon: Icons.privacy_tip_outlined,
+              title: 'Privacy policy',
+              subtitle: 'What is stored, what never leaves this phone',
+              trailing: Icon(
+                Icons.open_in_new_rounded,
+                size: 18,
+                color: colors.textTertiary,
+              ),
+              onTap: () async {
+                HapticFeedback.selectionClick();
+                final opened = await ref
+                    .read(nativeCaptureBridgeProvider)
+                    .openExternalUrl(kPrivacyPolicyUrl);
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Open $kPrivacyPolicyUrl in your browser',
+                      ),
+                    ),
+                  );
+                }
               },
             ),
           ],
@@ -1396,6 +1427,84 @@ class _AutoCaptureSectionState extends ConsumerState<_AutoCaptureSection>
     }
   }
 
+  /// Play requires a prominent disclosure before the OS-level grant: say what
+  /// is read, why, that it stays on device, and how to revoke it. Without this
+  /// screen a notification-listener request is a policy risk.
+  Future<void> _handleNotificationAccessTap() async {
+    HapticFeedback.selectionClick();
+    final bridge = ref.read(nativeCaptureBridgeProvider);
+
+    if (_notificationAccessEnabled) {
+      await bridge.openNotificationAccessSettings();
+      await _refreshStatus();
+      return;
+    }
+
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = KharchaColors.of(dialogContext);
+        return AlertDialog(
+          backgroundColor: colors.surfaceElevated,
+          shape: _dialogShape(colors),
+          title: Text(
+            'Let KharchaLens read payment notifications?',
+            style: KharchaTypography.titleSection.copyWith(
+              color: colors.textPrimary,
+            ),
+          ),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _DisclosureBullet(
+                colors: colors,
+                text: 'KharchaLens reads the text of payment notifications '
+                    'from GPay, PhonePe, Paytm, CRED, Amazon Pay and BHIM so '
+                    'your spends are recorded automatically.',
+              ),
+              _DisclosureBullet(
+                colors: colors,
+                text: 'Android grants notification access app-wide. '
+                    'KharchaLens discards anything that is not a payment '
+                    'message immediately and never stores it.',
+              ),
+              _DisclosureBullet(
+                colors: colors,
+                text: 'Everything is parsed and stored on this phone. '
+                    'There is no account, no server and no upload.',
+              ),
+              _DisclosureBullet(
+                colors: colors,
+                text: 'You can revoke access any time here or in Android '
+                    'Settings → Notification access.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text('Not now'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Continue',
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.brandPrimary,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (proceed != true) return;
+    await bridge.openNotificationAccessSettings();
+    await _refreshStatus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
@@ -1411,11 +1520,7 @@ class _AutoCaptureSectionState extends ConsumerState<_AutoCaptureSection>
           enabled: _notificationAccessEnabled,
           enabledLabel: 'ENABLED',
           disabledLabel: _loadingStatus ? 'CHECKING…' : 'NOT ENABLED',
-          onTap: () async {
-            HapticFeedback.selectionClick();
-            await bridge.openNotificationAccessSettings();
-            await _refreshStatus();
-          },
+          onTap: _handleNotificationAccessTap,
         ),
         const LedgerRule(indent: KharchaSpacing.s16),
         _StatusRow(
@@ -1453,6 +1558,45 @@ class _AutoCaptureSectionState extends ConsumerState<_AutoCaptureSection>
           onTap: _reparsing ? null : _handleReparseBacklog,
         ),
       ],
+    );
+  }
+}
+
+class _DisclosureBullet extends StatelessWidget {
+  final KharchaColors colors;
+  final String text;
+
+  const _DisclosureBullet({required this.colors, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: KharchaSpacing.s12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                color: colors.brandPrimary,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          const SizedBox(width: KharchaSpacing.s12),
+          Expanded(
+            child: Text(
+              text,
+              style: KharchaTypography.bodyDefault.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
