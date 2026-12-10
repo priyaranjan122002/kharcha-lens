@@ -209,17 +209,6 @@ class TransactionRow extends StatelessWidget {
                                           : colors.textPrimary,
                                 ),
                       ),
-                      if (needsReview) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          'NEEDS YOU',
-                          style: KharchaTypography.labelCaps.copyWith(
-                            color: colors.semanticWarning,
-                            fontSize: 9,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(width: KharchaSpacing.s16),

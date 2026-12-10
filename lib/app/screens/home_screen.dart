@@ -217,15 +217,6 @@ class HomeScreen extends ConsumerWidget {
                     children: [
                       _LaneSlot(
                         child: LaneChip(
-                          label: 'NEEDS YOU · ${summary.needsReviewCount}',
-                          color: colors.semanticWarning,
-                          filled: summary.needsReviewCount > 0,
-                          onTap: onNavigateToNeedsReview,
-                        ),
-                      ),
-                      const SizedBox(width: KharchaSpacing.s8),
-                      _LaneSlot(
-                        child: LaneChip(
                           label: 'IN LEDGER · ${summary.transactionCount}',
                           color: colors.brandPrimary,
                         ),

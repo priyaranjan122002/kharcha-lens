@@ -316,15 +316,6 @@ class _LegendRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 40),
           child: Row(
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: slice.color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: KharchaSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

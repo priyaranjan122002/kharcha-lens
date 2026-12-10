@@ -134,10 +134,10 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
         case 'system':
           return ThemeMode.system;
         default:
-          return ThemeMode.system;
+          return ThemeMode.light;
       }
     } catch (_) {
-      return ThemeMode.system;
+      return ThemeMode.light;
     }
   }
 

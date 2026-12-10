@@ -494,8 +494,8 @@ class LedgerButton extends StatelessWidget {
   }
 }
 
-/// Status lane: Needs you / In ledger / Set aside. The label is mono, the dot
-/// carries the only colour, and the pill keeps a 1px hairline.
+/// Status lane: Needs you / In ledger / Set aside. The label is mono
+/// and the pill keeps a 1px hairline.
 class LaneChip extends StatelessWidget {
   final String label;
   final Color color;
@@ -524,23 +524,12 @@ class LaneChip extends StatelessWidget {
             color: filled ? color.withValues(alpha: 0.35) : colors.borderHairline,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: filled ? color : colors.textSecondary,
-                letterSpacing: 0.4,
-              ),
-            ),
-          ],
+        child: Text(
+          label,
+          style: KharchaTypography.labelCaps.copyWith(
+            color: filled ? color : colors.textSecondary,
+            letterSpacing: 0.4,
+          ),
         ),
       ),
     );

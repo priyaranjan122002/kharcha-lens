@@ -22,6 +22,12 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
+      appBar: AppBar(
+        backgroundColor: colors.bgCanvas,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: BackButton(color: colors.textPrimary),
+      ),
       body: SafeArea(
         bottom: false,
         child: ListView(

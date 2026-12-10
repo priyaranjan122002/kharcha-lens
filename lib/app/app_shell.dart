@@ -255,11 +255,30 @@ class _LiquidNavBar extends StatelessWidget {
   });
 
   static const _items = [
-    (label: 'Pulse', icon: Icons.bolt_outlined, activeIcon: Icons.bolt_rounded),
-    (label: 'Ledger', icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded),
-    (label: 'Insights', icon: Icons.insights_outlined, activeIcon: Icons.insights_rounded),
-    (label: 'Split', icon: Icons.call_split_outlined, activeIcon: Icons.call_split_rounded),
-    (label: 'Profile', icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded),
+    (
+      tabIndex: AppShell.tabPulse,
+      label: 'Home',
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+    ),
+    (
+      tabIndex: AppShell.tabLedger,
+      label: 'Ledger',
+      icon: Icons.receipt_long_outlined,
+      activeIcon: Icons.receipt_long_rounded,
+    ),
+    (
+      tabIndex: AppShell.tabInsights,
+      label: 'Insights',
+      icon: Icons.insights_outlined,
+      activeIcon: Icons.insights_rounded,
+    ),
+    (
+      tabIndex: AppShell.tabProfile,
+      label: 'Profile',
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+    ),
   ];
 
   @override
@@ -267,16 +286,31 @@ class _LiquidNavBar extends StatelessWidget {
     final colors = KharchaColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
+      borderRadius: BorderRadius.circular(30),
       child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: Container(
           height: 64,
           decoration: BoxDecoration(
-            color: colors.surfacePrimary.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(32),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: dark
+                  ? [
+                      colors.surfacePrimary.withValues(alpha: 0.78),
+                      colors.surfacePrimary.withValues(alpha: 0.56),
+                    ]
+                  : [
+                      Colors.white.withValues(alpha: 0.78),
+                      Colors.white.withValues(alpha: 0.56),
+                    ],
+            ),
+            borderRadius: BorderRadius.circular(30),
             border: Border.all(
-              color: Colors.white.withValues(alpha: dark ? 0.12 : 0.45),
+              color: dark
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : Colors.white.withValues(alpha: 0.85),
+              width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
@@ -293,12 +327,13 @@ class _LiquidNavBar extends StatelessWidget {
                 Expanded(
                   child: _GlassTabButton(
                     label: _items[i].label,
-                    selected: currentIndex == i,
-                    onTap: () => onTap(i),
+                    selected: currentIndex == _items[i].tabIndex,
+                    onTap: () => onTap(_items[i].tabIndex),
                     child: _buildTabIcon(
                       context,
-                      index: i,
-                      selected: currentIndex == i,
+                      itemIndex: i,
+                      tabIndex: _items[i].tabIndex,
+                      selected: currentIndex == _items[i].tabIndex,
                       colors: colors,
                     ),
                   ),
@@ -312,17 +347,18 @@ class _LiquidNavBar extends StatelessWidget {
 
   Widget _buildTabIcon(
     BuildContext context, {
-    required int index,
+    required int itemIndex,
+    required int tabIndex,
     required bool selected,
     required KharchaColors colors,
   }) {
-    final color = selected ? colors.textPrimary : colors.textTertiary;
-    if (index == AppShell.tabProfile && authUser != null) {
+    final color = selected ? colors.brandPrimary : colors.textTertiary;
+    if (tabIndex == AppShell.tabProfile && authUser != null) {
       return Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: selected
-              ? Border.all(color: colors.textPrimary, width: 1.5)
+              ? Border.all(color: colors.brandPrimary, width: 1.5)
               : null,
         ),
         child: UserAvatarBadge(
@@ -333,7 +369,7 @@ class _LiquidNavBar extends StatelessWidget {
     }
 
     return Icon(
-      selected ? _items[index].activeIcon : _items[index].icon,
+      selected ? _items[itemIndex].activeIcon : _items[itemIndex].icon,
       size: 22,
       color: color,
     );
@@ -413,7 +449,6 @@ class _GlassFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Tooltip(
       message: 'Add expense',
@@ -428,24 +463,25 @@ class _GlassFab extends StatelessWidget {
             child: BackdropFilter(
               filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
               child: Material(
-                color: colors.surfacePrimary.withValues(alpha: 0.85),
+                color: const Color(0xFF2563EB),
                 shape: CircleBorder(
                   side: BorderSide(
-                    color: Colors.white.withValues(alpha: dark ? 0.12 : 0.55),
+                    color: Colors.white.withValues(alpha: dark ? 0.25 : 0.85),
+                    width: 1.2,
                   ),
                 ),
-                elevation: 6,
-                shadowColor: Colors.black.withValues(alpha: 0.18),
+                elevation: 8,
+                shadowColor: const Color(0xFF2563EB).withValues(alpha: 0.35),
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     onTap();
                   },
-                  child: Icon(
+                  child: const Icon(
                     Icons.add_rounded,
                     size: 28,
-                    color: colors.textPrimary,
+                    color: Colors.white,
                   ),
                 ),
               ),

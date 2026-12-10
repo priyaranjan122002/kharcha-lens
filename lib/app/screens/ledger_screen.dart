@@ -519,12 +519,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                     onTap: () => _selectFilter(_LedgerFilter.all),
                   ),
                   _lane(
-                    label: 'Needs you',
-                    color: colors.semanticWarning,
-                    selected: _activeFilter == _LedgerFilter.needsReview,
-                    onTap: () => _selectFilter(_LedgerFilter.needsReview),
-                  ),
-                  _lane(
                     label: 'Income',
                     color: colors.semanticCredit,
                     selected: _activeFilter == _LedgerFilter.credits,
@@ -697,17 +691,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!selected) ...[
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
                   Text(
                     label,
                     style: KharchaTypography.titleCard.copyWith(

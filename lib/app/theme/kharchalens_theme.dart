@@ -77,16 +77,16 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
   /// Light — modern grouped style (locked Dec 2026): grey canvas, white
   /// cards, ink-black primary actions, blue focus.
   static const KharchaColors light = KharchaColors(
-    bgCanvas: Color(0xFFF5F5F7),
+    bgCanvas: Color(0xFFF7F8FA),
     surfacePrimary: Color(0xFFFFFFFF),
     surfaceElevated: Color(0xFFFFFFFF),
     surfaceSubtle: Color(0xFFECECF0),
     borderHairline: Color(0xFFE7E7EC),
     borderFocus: Color(0xFF2563EB),
     textPrimary: Color(0xFF111827),
-    textSecondary: Color(0xFF55555C),
-    textTertiary: Color(0xFF6B6B72),
-    brandPrimary: Color(0xFF111111),
+    textSecondary: Color(0xFF6B7280),
+    textTertiary: Color(0xFF6B7280),
+    brandPrimary: Color(0xFF2563EB),
     brandOnPrimary: Color(0xFFFFFFFF),
     brandTint: Color(0xFFDBEAFE),
     semanticCredit: Color(0xFF15803D),
@@ -306,17 +306,27 @@ abstract final class KharchaTheme {
 
   static ThemeData dark() => _build(Brightness.dark, KharchaColors.dark);
 
-  /// A ledger surface: 1px hairline, 10dp corners, no shadow, no tint.
+  /// Clean light-mode card surface: 20dp corners, hairline border, soft shadow.
   static BoxDecoration cardDecoration(
     BuildContext context, {
-    double radius = KharchaRadius.heroCard,
+    double radius = KharchaRadius.groupedList,
     Color? color,
   }) {
     final colors = KharchaColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
       color: color ?? colors.surfacePrimary,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: colors.borderHairline, width: 1),
+      boxShadow: isDark
+          ? null
+          : [
+              BoxShadow(
+                color: const Color(0xFF111827).withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
     );
   }
 
