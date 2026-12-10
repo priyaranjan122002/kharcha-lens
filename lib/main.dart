@@ -1,5 +1,8 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'firebase_options.dart';
 
 import 'app/app_shell.dart';
 import 'app/data/db/db_bootstrap.dart';
@@ -10,6 +13,14 @@ import 'app/widgets/app_lock_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (_) {
+    // Offline-first fallback: app continues with local SQLite even if Firebase
+    // initialization fails in restricted/offline environments.
+  }
   final repo = await openDefaultRepository();
 
   runApp(

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1049933836877",
+    "project_id": "kharchalens-2026",
+    "storage_bucket": "kharchalens-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1049933836877:android:3317b42b9a2f0a3d132204",
+        "android_client_info": {
+          "package_name": "app.kharchalens"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfJcS47nLcEQnbyEM-EdHsDTqOVQzPCc8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

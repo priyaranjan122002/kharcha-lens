@@ -41,6 +41,9 @@ dependencies:
   csv: ^6.0.0
   sqlite3: ^2.9.4
   sqlite3_flutter_libs: ^0.5.42
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
 
 dev_dependencies:
   flutter_test:
