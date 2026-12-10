@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kharcha_lens/app/app_shell.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
@@ -105,6 +106,7 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colors.bgCanvas,
       body: SafeArea(
+        bottom: false,
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
@@ -130,33 +132,68 @@ class HomeScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          InkWell(
-                            onTap:
-                                () => _showPeriodPicker(context, ref, period),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  fullMonth,
-                                  style: KharchaTypography.displaySerif
-                                      .copyWith(
-                                        color: colors.textPrimary,
-                                        fontSize: 28,
+                          Semantics(
+                            button: true,
+                            label: 'Select period, $fullMonth',
+                            child: InkWell(
+                              onTap:
+                                  () => _showPeriodPicker(context, ref, period),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 48),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        fullMonth,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: KharchaTypography.displaySerif
+                                            .copyWith(
+                                              color: colors.textPrimary,
+                                              fontSize: 28,
+                                            ),
                                       ),
+                                    ),
+                                    const SizedBox(width: KharchaSpacing.s4),
+                                    Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 18,
+                                      color: colors.textTertiary,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: KharchaSpacing.s4),
-                                Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 18,
-                                  color: colors.textTertiary,
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    UserAvatarBadge(user: authUser, size: 44),
+                    Semantics(
+                      button: true,
+                      label: 'Open profile',
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            ref
+                                .read(appTabIndexProvider.notifier)
+                                .setTab(AppShell.tabProfile);
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            child: Center(
+                              child: UserAvatarBadge(user: authUser, size: 44),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -219,6 +256,11 @@ class HomeScreen extends ConsumerWidget {
                         child: LaneChip(
                           label: 'IN LEDGER · ${summary.transactionCount}',
                           color: colors.brandPrimary,
+                          onTap:
+                              onSeeAllLedger ??
+                              () => ref
+                                  .read(appTabIndexProvider.notifier)
+                                  .setTab(AppShell.tabLedger),
                         ),
                       ),
                       const SizedBox(width: KharchaSpacing.s8),
@@ -226,6 +268,10 @@ class HomeScreen extends ConsumerWidget {
                         child: LaneChip(
                           label: 'SET ASIDE · ${mandates.length}',
                           color: colors.semanticCredit,
+                          onTap:
+                              () => ref
+                                  .read(appTabIndexProvider.notifier)
+                                  .setTab(AppShell.tabInsights),
                         ),
                       ),
                     ],
@@ -331,7 +377,11 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 96)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 112 + MediaQuery.paddingOf(context).bottom,
+              ),
+            ),
           ],
         ),
       ),
@@ -358,29 +408,26 @@ class HomeScreen extends ConsumerWidget {
           bottomRight: Radius.circular(isLast ? KharchaRadius.heroCard : 0),
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.only(left: KharchaSpacing.s16),
-        child: TransactionRow(
-      merchant: txn.merchant,
-      category: txn.category,
-      paymentRail: null,
-      iconCircle: true,
-      amountPaise: txn.amountPaise,
-      isIncome: txn.isIncome,
-      needsReview: txn.needsReview,
-      masked: isMasked,
-      showDivider: showDivider,
-      dateLabel: dateLabel,
-      onTap: () {
-        showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => TransactionDetailSheet(transaction: txn),
-        );
-      },
-        ),
+      child: TransactionRow(
+        merchant: txn.merchant,
+        category: txn.category,
+        paymentRail: null,
+        iconCircle: true,
+        amountPaise: txn.amountPaise,
+        isIncome: txn.isIncome,
+        needsReview: txn.needsReview,
+        masked: isMasked,
+        showDivider: showDivider,
+        dateLabel: dateLabel,
+        onTap: () {
+          showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            backgroundColor: Colors.transparent,
+            builder: (_) => TransactionDetailSheet(transaction: txn),
+          );
+        },
       ),
     );
   }
@@ -636,6 +683,7 @@ class _PulseHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final fraction =
         limitPaise > 0
             ? (spentPaise / limitPaise).clamp(0.0, 1.0)
@@ -663,31 +711,39 @@ class _PulseHeroCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Safe to spend',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: KharchaTypography.bodyDefault.copyWith(
                         color: colors.textSecondary,
                         fontSize: 13,
                       ),
                     ),
                   ),
-                  if (deltaPercent != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: KharchaSpacing.s4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${deltaPercent!.abs().round()}% '
-                        '${less ? 'less' : 'more'} than $prevMonthLabel',
-                        style: KharchaTypography.labelMeta.copyWith(
-                          color: badgeColor,
-                          fontWeight: FontWeight.w600,
+                  if (deltaPercent != null) ...[
+                    const SizedBox(width: KharchaSpacing.s8),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: KharchaSpacing.s4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${deltaPercent!.abs().round()}% '
+                          '${less ? 'less' : 'more'} than $prevMonthLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KharchaTypography.labelMeta.copyWith(
+                            color: badgeColor,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: 6),
@@ -695,7 +751,7 @@ class _PulseHeroCard extends StatelessWidget {
                 paise: safePaise,
                 masked: masked,
                 textAlign: TextAlign.start,
-                style: KharchaTypography.displayHero.copyWith(
+                style: KharchaTypography.moneyHero.copyWith(
                   color: colors.textPrimary,
                 ),
               ),
@@ -711,39 +767,63 @@ class _PulseHeroCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: KharchaSpacing.s12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: SizedBox(
-                  key: const ValueKey('budget_progress_bar'),
-                  height: 10,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(color: colors.surfaceSubtle),
-                      FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: fraction,
-                        child: ColoredBox(color: colors.brandPrimary),
-                      ),
-                    ],
+              Semantics(
+                label: 'Monthly budget used',
+                value: '$pct%',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: SizedBox(
+                    key: const ValueKey('budget_progress_bar'),
+                    height: 10,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(color: colors.surfaceSubtle),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0, end: fraction),
+                          duration:
+                              reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 240),
+                          curve: KharchaMotion.out,
+                          builder: (context, value, _) {
+                            return FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: value.clamp(0.0, 1.0),
+                              child: ColoredBox(color: colors.brandPrimary),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: KharchaSpacing.s8),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '$pct% used',
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: colors.textSecondary,
+                  Flexible(
+                    child: Text(
+                      '$pct% used',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KharchaTypography.labelMeta.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    '$daysLeft days left',
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: colors.textSecondary,
+                  const SizedBox(width: KharchaSpacing.s8),
+                  Flexible(
+                    child: Text(
+                      '$daysLeft days left',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: KharchaTypography.labelMeta.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
                 ],

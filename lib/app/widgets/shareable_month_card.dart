@@ -98,7 +98,7 @@ class ShareableMonthCard extends StatelessWidget {
           builder: (context, setState) {
             final sheetColors = KharchaColors.of(context);
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   KharchaSpacing.s20,
                   KharchaSpacing.s8,
@@ -143,6 +143,7 @@ class ShareableMonthCard extends StatelessWidget {
                               final messenger = ScaffoldMessenger.of(context);
                               final navigator = Navigator.of(context);
                               setState(() => isExporting = true);
+                              await WidgetsBinding.instance.endOfFrame;
                               final bytes = await capturePng(cardKey);
                               if (!context.mounted) return;
                               setState(() => isExporting = false);
@@ -368,8 +369,8 @@ class _CategoryBarRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: KharchaSpacing.s8),
-            SizedBox(
-              width: 34,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 34),
               child: Text(
                 '$pct%',
                 textAlign: TextAlign.end,

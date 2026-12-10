@@ -114,8 +114,10 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                       ),
                     ),
                     const SizedBox(height: KharchaSpacing.s8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      spacing: KharchaSpacing.s16,
+                      runSpacing: KharchaSpacing.s12,
+                      alignment: WrapAlignment.spaceBetween,
                       children: [
                         for (final preset in _presetAvatars(context))
                           _PresetAvatarOption(
@@ -123,10 +125,17 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                             color: preset.color,
                             initial: _initialsFor(_nameController.text),
                             onTap: () async {
+                              final fgColor =
+                                  ThemeData.estimateBrightnessForColor(
+                                            preset.color,
+                                          ) ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : const Color(0xFF111111);
                               final encoded = await _renderMonogramPngBase64(
                                 initial: _initialsFor(_nameController.text),
                                 backgroundColor: preset.color,
-                                foregroundColor: dialogColors.bgCanvas,
+                                foregroundColor: fgColor,
                               );
                               if (!dialogContext.mounted) return;
                               Navigator.of(dialogContext).pop(encoded);
@@ -513,7 +522,10 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
               ),
               const SizedBox(height: KharchaSpacing.s12),
 
-              Row(
+              Wrap(
+                spacing: KharchaSpacing.s8,
+                runSpacing: KharchaSpacing.s4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   TextButton.icon(
                     onPressed: _isSaving ? null : _openPhotoPickerDialog,
@@ -750,27 +762,34 @@ class _ProfileGenderChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: enabled
-            ? () {
-                HapticFeedback.selectionClick();
-                onTap();
-              }
-            : null,
-        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-        child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s8),
-          decoration: BoxDecoration(
-            color: selected ? colors.brandTint : Colors.transparent,
-            borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-            border: Border.all(
-              color: selected ? colors.brandPrimary : colors.borderHairline,
-              width: selected ? 1.2 : 1,
+    return Semantics(
+      selected: selected,
+      button: true,
+      enabled: enabled,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled
+              ? () {
+                  HapticFeedback.selectionClick();
+                  onTap();
+                }
+              : null,
+          borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s8,
+              vertical: KharchaSpacing.s8,
             ),
-          ),
+            decoration: BoxDecoration(
+              color: selected ? colors.brandTint : Colors.transparent,
+              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+              border: Border.all(
+                color: selected ? colors.brandPrimary : colors.borderHairline,
+                width: selected ? 1.2 : 1,
+              ),
+            ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -795,6 +814,7 @@ class _ProfileGenderChip extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -815,36 +835,44 @@ class _PresetAvatarOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-              border: Border.all(color: colors.borderHairline),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              initial,
-              style: KharchaTypography.titleSection.copyWith(
-                color: colors.bgCanvas,
-                fontWeight: FontWeight.w600,
+    final fgColor =
+        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+            ? Colors.white
+            : const Color(0xFF111111);
+    return Semantics(
+      button: true,
+      label: 'Select $label preset avatar',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+                border: Border.all(color: colors.borderHairline),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                initial,
+                style: KharchaTypography.titleSection.copyWith(
+                  color: fgColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: KharchaSpacing.s4),
-          Text(
-            label,
-            style: KharchaTypography.labelCaps.copyWith(
-              color: colors.textTertiary,
+            const SizedBox(height: KharchaSpacing.s4),
+            Text(
+              label,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

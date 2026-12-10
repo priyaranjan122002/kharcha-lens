@@ -155,6 +155,7 @@ class AppShell extends ConsumerWidget {
     final jumpFilter = ref.watch(ledgerJumpFilterProvider);
     final authUser = ref.watch(authUserProvider);
     final colors = KharchaColors.of(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     final tabs = <Widget>[
       pulseBuilder?.call(
@@ -192,20 +193,16 @@ class AppShell extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colors.bgCanvas,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          // Reserve room for the floating nav + FAB so scroll content
-          // never hides underneath them.
-          Padding(
-            padding: const EdgeInsets.only(bottom: 96),
-            child: IndexedStack(
-              index: activeIndex,
-              children: tabs,
-            ),
+          IndexedStack(
+            index: activeIndex,
+            children: tabs,
           ),
           Positioned(
             left: 16,
             right: 16,
-            bottom: 14,
+            bottom: 12 + bottomInset,
             child: _LiquidNavBar(
               currentIndex: activeIndex,
               authUser: authUser,
@@ -215,11 +212,15 @@ class AppShell extends ConsumerWidget {
                   final controller =
                       PrimaryScrollController.maybeOf(context);
                   if (controller != null && controller.hasClients) {
-                    controller.animateTo(
-                      0,
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutCubic,
-                    );
+                    if (MediaQuery.disableAnimationsOf(context)) {
+                      controller.jumpTo(0);
+                    } else {
+                      controller.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
                   }
                   return;
                 }
@@ -230,7 +231,7 @@ class AppShell extends ConsumerWidget {
           ),
           Positioned(
             right: 16,
-            bottom: 90,
+            bottom: 88 + bottomInset,
             child: _GlassFab(
               onTap: () => QuickAddSheet.show(context, initialTab: 0),
             ),
@@ -274,6 +275,12 @@ class _LiquidNavBar extends StatelessWidget {
       activeIcon: Icons.insights_rounded,
     ),
     (
+      tabIndex: AppShell.tabSplit,
+      label: 'Split',
+      icon: Icons.call_split_outlined,
+      activeIcon: Icons.call_split_rounded,
+    ),
+    (
       tabIndex: AppShell.tabProfile,
       label: 'Profile',
       icon: Icons.person_outline_rounded,
@@ -290,7 +297,7 @@ class _LiquidNavBar extends StatelessWidget {
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: Container(
-          height: 64,
+          constraints: const BoxConstraints(minHeight: 64),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -394,9 +401,11 @@ class _GlassTabButton extends StatelessWidget {
     final colors = KharchaColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final color = selected ? colors.textPrimary : colors.textTertiary;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       selected: selected,
       button: true,
+      excludeSemantics: true,
       label: label,
       child: InkWell(
         onTap: onTap,
@@ -406,13 +415,15 @@ class _GlassTabButton extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
-                duration: KharchaMotion.micro,
+                duration:
+                    disableAnimations ? Duration.zero : KharchaMotion.micro,
                 curve: KharchaMotion.out,
-                width: 54,
-                height: 36,
+                width: 48,
+                height: 34,
                 decoration: BoxDecoration(
                   color: selected
                       ? colors.textPrimary.withValues(alpha: dark ? 0.14 : 0.08)
@@ -422,15 +433,17 @@ class _GlassTabButton extends StatelessWidget {
                 child: Center(child: child),
               ),
               const SizedBox(height: 2),
-              Text(
-                label,
-                style: KharchaTypography.labelCaps.copyWith(
-                  color: color,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  letterSpacing: 0.2,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    letterSpacing: 0.2,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -449,6 +462,7 @@ class _GlassFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Tooltip(
       message: 'Add expense',
@@ -463,7 +477,7 @@ class _GlassFab extends StatelessWidget {
             child: BackdropFilter(
               filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
               child: Material(
-                color: const Color(0xFF2563EB),
+                color: colors.brandPrimary,
                 shape: CircleBorder(
                   side: BorderSide(
                     color: Colors.white.withValues(alpha: dark ? 0.25 : 0.85),
@@ -471,17 +485,17 @@ class _GlassFab extends StatelessWidget {
                   ),
                 ),
                 elevation: 8,
-                shadowColor: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                shadowColor: colors.brandPrimary.withValues(alpha: 0.35),
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     onTap();
                   },
-                  child: const Icon(
+                  child: Icon(
                     Icons.add_rounded,
                     size: 28,
-                    color: Colors.white,
+                    color: colors.brandOnPrimary,
                   ),
                 ),
               ),

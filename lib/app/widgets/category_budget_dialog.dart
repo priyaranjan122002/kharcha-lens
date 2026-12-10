@@ -64,6 +64,7 @@ Future<void> showCategoryBudgetDialog(
                   const SizedBox(height: KharchaSpacing.s12),
                   DropdownButtonFormField<String>(
                     initialValue: selectedCategory,
+                    isExpanded: true,
                     decoration: _fieldDecoration(colors, label: 'CATEGORY'),
                     items: [
                       for (final cat in categories)

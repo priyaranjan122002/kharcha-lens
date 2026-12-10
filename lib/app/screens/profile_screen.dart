@@ -58,34 +58,34 @@ class ProfileScreen extends ConsumerWidget {
             0,
             0,
             0,
-            KharchaSpacing.s32 + MediaQuery.paddingOf(context).bottom,
+            112 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
             PassbookHeader(
               eyebrow: 'PROFILE',
               title: 'Profile',
               titleSize: 28,
-              trailing: SizedBox(
-                width: 40,
-                height: 40,
-                child: Material(
-                  color: colors.surfacePrimary,
-                  shape: CircleBorder(
-                    side: BorderSide(color: colors.borderHairline),
+              trailing: Material(
+                color: colors.surfacePrimary,
+                shape: CircleBorder(
+                  side: BorderSide(color: colors.borderHairline),
+                ),
+                child: IconButton(
+                  tooltip: 'Open settings',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
                   ),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap:
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SettingsScreen(),
-                          ),
+                  onPressed:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SettingsScreen(),
                         ),
-                    child: Icon(
-                      Icons.settings_rounded,
-                      size: 20,
-                      color: colors.textPrimary,
-                    ),
+                      ),
+                  icon: Icon(
+                    Icons.settings_rounded,
+                    size: 20,
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
@@ -204,13 +204,16 @@ class _ProfileIdentity extends StatelessWidget {
         .join();
     final email = user?.email?.trim();
 
-    Widget stat(Widget value, String label) => Expanded(
+    Widget stat(Widget value, String label) => ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 80),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               value,
               const SizedBox(height: 2),
               Text(
                 label,
+                textAlign: TextAlign.center,
                 style: KharchaTypography.labelMeta.copyWith(
                   color: colors.textTertiary,
                 ),
@@ -228,22 +231,27 @@ class _ProfileIdentity extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GestureDetector(
-              onTap: onEditProfile,
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: colors.brandPrimary,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  initials.isEmpty ? 'G' : initials,
-                  style: KharchaTypography.titleSection.copyWith(
-                    color: colors.brandOnPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+            Semantics(
+              button: true,
+              enabled: onEditProfile != null,
+              label: 'Edit profile',
+              child: GestureDetector(
+                onTap: onEditProfile,
+                child: Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: colors.brandPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    initials.isEmpty ? 'G' : initials,
+                    style: KharchaTypography.titleSection.copyWith(
+                      color: colors.brandOnPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -315,7 +323,11 @@ class _ProfileIdentity extends StatelessWidget {
           const SizedBox(height: KharchaSpacing.s12),
           LedgerRule(color: colors.borderHairline),
           const SizedBox(height: KharchaSpacing.s12),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: KharchaSpacing.s16,
+            runSpacing: KharchaSpacing.s12,
             children: [
               stat(
                 RupeeAmountText(
@@ -328,22 +340,20 @@ class _ProfileIdentity extends StatelessWidget {
                 ),
                 'Spent',
               ),
-              Container(width: 1, height: 34, color: colors.borderHairline),
               stat(
                 Text(
                   '$transactionCount',
-                  style: KharchaTypography.titleCard.copyWith(
+                  style: KharchaTypography.amountRow.copyWith(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 'Transactions',
               ),
-              Container(width: 1, height: 34, color: colors.borderHairline),
               stat(
                 Text(
                   '$rulesCount',
-                  style: KharchaTypography.titleCard.copyWith(
+                  style: KharchaTypography.amountRow.copyWith(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
@@ -418,7 +428,12 @@ class _ProfileBudgetCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   ColoredBox(color: colors.surfaceSubtle),
-                  FractionallySizedBox(
+                  AnimatedFractionallySizedBox(
+                    duration:
+                        MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
                     alignment: Alignment.centerLeft,
                     widthFactor: fraction,
                     child: ColoredBox(color: colors.brandPrimary),

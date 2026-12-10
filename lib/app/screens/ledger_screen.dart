@@ -283,6 +283,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                     if (_selectedCategory != null)
                       TextButton(
                         onPressed: () => Navigator.of(sheetContext).pop(''),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         child: Text(
                           'Reset',
                           style: KharchaTypography.labelCaps.copyWith(
@@ -429,41 +432,48 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                       ),
                     ),
                   ),
-                  Material(
-                    color: colors.surfacePrimary,
-                    borderRadius: BorderRadius.circular(999),
-                    child: InkWell(
-                      onTap: _showPeriodPicker,
-                      customBorder: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Container(
-                        height: 36,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KharchaSpacing.s12,
-                        ),
-                        decoration: BoxDecoration(
+                  Semantics(
+                    button: true,
+                    label: 'Select period, ${_monthNames[period.month - 1]}',
+                    child: Material(
+                      color: colors.surfacePrimary,
+                      borderRadius: BorderRadius.circular(999),
+                      child: InkWell(
+                        onTap: _showPeriodPicker,
+                        customBorder: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: colors.borderHairline),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _monthNames[period.month - 1],
-                              style: KharchaTypography.bodyDefault.copyWith(
-                                color: colors.textPrimary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KharchaSpacing.s12,
+                              vertical: KharchaSpacing.s8,
                             ),
-                            const SizedBox(width: KharchaSpacing.s4),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 18,
-                              color: colors.textTertiary,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: colors.borderHairline),
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _monthNames[period.month - 1],
+                                  style: KharchaTypography.bodyDefault.copyWith(
+                                    color: colors.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(width: KharchaSpacing.s4),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: colors.textTertiary,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -555,6 +565,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                       child: TextButton(
                         onPressed: _clearAllFilters,
                         style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
                           padding: const EdgeInsets.symmetric(
                             horizontal: KharchaSpacing.s8,
                           ),
@@ -599,8 +610,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                             },
                           ),
                         ),
-                        const SliverToBoxAdapter(
-                          child: SizedBox(height: KharchaSpacing.s24),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 112 + MediaQuery.paddingOf(context).bottom,
+                          ),
                         ),
                       ],
                     ),
@@ -612,14 +625,15 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   }
 
   Widget _buildSearchField(KharchaColors colors) {
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: colors.surfacePrimary,
-        borderRadius: BorderRadius.circular(KharchaRadius.button),
-        border: Border.all(color: colors.borderHairline, width: 1),
-      ),
-      child: TextField(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surfacePrimary,
+          borderRadius: BorderRadius.circular(KharchaRadius.button),
+          border: Border.all(color: colors.borderHairline, width: 1),
+        ),
+        child: TextField(
         controller: _searchController,
         onChanged: (value) => setState(() => _searchQuery = value),
         style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
@@ -654,6 +668,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                   ),
                 )
               : null,
+        ),
         ),
       ),
     );
@@ -838,13 +853,17 @@ class _LedgerDayGroup extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Text(
-                group.label,
-                style: KharchaTypography.labelCaps.copyWith(
-                  color: colors.textTertiary,
+              Expanded(
+                child: Text(
+                  group.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.textTertiary,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: KharchaSpacing.s8),
               RupeeAmountText(
                 paise: group.totalPaise,
                 masked: masked,
@@ -951,6 +970,9 @@ class _EmptyLedgerState extends StatelessWidget {
               const SizedBox(height: KharchaSpacing.s16),
               TextButton(
                 onPressed: onClearFilters,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
                 child: Text(
                   'CLEAR FILTERS',
                   style: KharchaTypography.labelCaps.copyWith(

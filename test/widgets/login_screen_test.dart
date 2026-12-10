@@ -41,7 +41,7 @@ void main() {
           await tester.pumpAndSettle();
 
           // 1. Top Brand Header (no subtitle)
-          expect(find.text('Kharcha App'), findsOneWidget);
+          expect(find.text('KharchaLens'), findsOneWidget);
           expect(
             find.text(
               'Sign in with email — new accounts are created automatically',
@@ -79,7 +79,7 @@ void main() {
 
           // Verify vertical order:
           // Header < Email < Password < Remember/Forgot < Sign In CTA < Google < Guest
-          final headerY = tester.getCenter(find.text('Kharcha App')).dy;
+          final headerY = tester.getCenter(find.text('KharchaLens')).dy;
           final emailY =
               tester.getCenter(find.widgetWithText(TextField, 'Email')).dy;
           final passwordY =

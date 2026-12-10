@@ -298,7 +298,7 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
             0,
             0,
             0,
-            KharchaSpacing.s32 + MediaQuery.paddingOf(context).bottom,
+            112 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
             PassbookHeader(
@@ -552,8 +552,7 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
           ),
         ],
         const SizedBox(height: KharchaSpacing.s20),
-        // Mockup label; action saves the split (no messaging backend).
-        LedgerButton(label: 'Send reminders', onTap: _saveQuickSplit),
+        LedgerButton(label: 'Save split', onTap: _saveQuickSplit),
       ],
     );
   }
@@ -643,12 +642,17 @@ class _SplitSettleScreenState extends ConsumerState<SplitSettleScreen> {
             ),
           ),
           if (hasValidSplit)
-            Text(
-              isFirst ? '$shareText share' : 'Owes $shareText',
-              style: KharchaTypography.titleCard.copyWith(
-                color:
-                    isFirst ? colors.textPrimary : colors.semanticWarning,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              fit: FlexFit.loose,
+              child: Text(
+                isFirst ? '$shareText share' : 'Owes $shareText',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KharchaTypography.amountRow.copyWith(
+                  color:
+                      isFirst ? colors.textPrimary : colors.semanticWarning,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           if (_participants.length > 1)
@@ -914,26 +918,35 @@ class _ModeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     return Expanded(
-      child: Material(
-        color: selected ? colors.brandPrimary : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Container(
-            height: 40,
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: KharchaTypography.titleCard.copyWith(
-                color:
-                    selected
-                        ? colors.brandOnPrimary
-                        : colors.textSecondary,
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected ? colors.brandPrimary : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s8,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KharchaTypography.titleCard.copyWith(
+                  color:
+                      selected
+                          ? colors.brandOnPrimary
+                          : colors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
             ),
           ),
@@ -1021,22 +1034,22 @@ class _SquareAddButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.transparent,
+        color: colors.surfacePrimary,
+        shape: CircleBorder(
+          side: BorderSide(color: colors.borderHairline, width: 1),
+        ),
         child: InkWell(
           onTap: onTap,
-          child: Container(
+          customBorder: const CircleBorder(),
+          child: SizedBox(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(
-              color: colors.surfacePrimary,
-              borderRadius: BorderRadius.circular(KharchaRadius.button),
-              border: Border.all(color: colors.borderHairline, width: 1),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.add_rounded,
-              size: 20,
-              color: colors.brandPrimary,
+            child: Center(
+              child: Icon(
+                Icons.add_rounded,
+                size: 20,
+                color: colors.brandPrimary,
+              ),
             ),
           ),
         ),
@@ -1182,12 +1195,15 @@ class _SavedSplitRow extends StatelessWidget {
               ],
             ),
           ),
-          RupeeAmountText(
-            paise: group.totalPaise,
-            masked: masked,
-            style: KharchaTypography.titleCard.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            fit: FlexFit.loose,
+            child: RupeeAmountText(
+              paise: group.totalPaise,
+              masked: masked,
+              style: KharchaTypography.amountRow.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           IconButton(

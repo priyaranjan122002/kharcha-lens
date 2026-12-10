@@ -128,7 +128,10 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     }
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration:
+          MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(
         horizontal: KharchaSpacing.s12,
@@ -150,11 +153,13 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
             color: fgColor,
           ),
           const SizedBox(width: KharchaSpacing.s8),
-          Text(
-            label,
-            style: KharchaTypography.labelCaps.copyWith(
-              color: fgColor,
-              letterSpacing: 0.2,
+          Flexible(
+            child: Text(
+              label,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: fgColor,
+                letterSpacing: 0.2,
+              ),
             ),
           ),
         ],
@@ -260,6 +265,12 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       if (mounted) {
         Navigator.of(context).pop();
       }
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _manualError = 'Could not save entry. Please try again.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _isSavingManual = false);
@@ -360,6 +371,12 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                 _smsError =
                     'Could not detect a transaction or mandate in this text.',
           );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _smsError = 'Could not save parsed entry. Please try again.',
+        );
       }
     } finally {
       if (mounted) {
@@ -807,26 +824,30 @@ class _SheetTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? colors.accentMargin : Colors.transparent,
-                  width: 2,
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: selected ? colors.accentMargin : Colors.transparent,
+                    width: 2,
+                  ),
                 ),
               ),
-            ),
-            child: Text(
-              label,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: selected ? colors.textPrimary : colors.textTertiary,
-                letterSpacing: 0.5,
+              child: Text(
+                label,
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: selected ? colors.textPrimary : colors.textTertiary,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ),
@@ -850,27 +871,31 @@ class _UnderlineToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s4),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: selected ? colors.accentMargin : Colors.transparent,
-                width: 2,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? colors.accentMargin : Colors.transparent,
+                  width: 2,
+                ),
               ),
             ),
-          ),
-          child: Text(
-            label,
-            style: KharchaTypography.labelCaps.copyWith(
-              color: selected ? colors.textPrimary : colors.textTertiary,
-              letterSpacing: 0.5,
+            child: Text(
+              label,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: selected ? colors.textPrimary : colors.textTertiary,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
         ),
@@ -897,38 +922,44 @@ class _CategoryToken extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(
-            horizontal: KharchaSpacing.s12,
-            vertical: KharchaSpacing.s8,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? colors.brandTint : Colors.transparent,
-            borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-            border: Border.all(
-              color: selected ? colors.brandPrimary : colors.borderHairline,
-              width: 1,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s12,
+              vertical: KharchaSpacing.s8,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: selected ? colors.textPrimary : colors.textSecondary,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
+            decoration: BoxDecoration(
+              color: selected ? colors.brandTint : Colors.transparent,
+              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+              border: Border.all(
+                color: selected ? colors.brandPrimary : colors.borderHairline,
+                width: 1,
               ),
-            ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color: selected ? colors.textPrimary : colors.textSecondary,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

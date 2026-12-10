@@ -142,13 +142,13 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       backgroundColor: colors.bgCanvas,
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KharchaSpacing.s24,
-                vertical: KharchaSpacing.s24,
-              ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s24,
+              vertical: KharchaSpacing.s24,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 340),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,42 +181,50 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                   ),
                   const SizedBox(height: KharchaSpacing.s32),
                   if (hasPin) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(6, (index) {
-                        final filled = index < _enteredPin.length;
-                        return Container(
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: KharchaSpacing.s8,
-                          ),
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color:
-                                filled ? colors.brandPrimary : Colors.transparent,
-                            border: Border.all(
-                              color: filled
-                                  ? colors.brandPrimary
-                                  : colors.borderHairline,
-                              width: 1,
+                    Semantics(
+                      label:
+                          'PIN entry, ${_enteredPin.length} of 4 digits entered',
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(4, (index) {
+                          final filled = index < _enteredPin.length;
+                          return Container(
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: KharchaSpacing.s8,
                             ),
-                          ),
-                        );
-                      }),
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color:
+                                  filled
+                                      ? colors.brandPrimary
+                                      : Colors.transparent,
+                              border: Border.all(
+                                color:
+                                    filled
+                                        ? colors.brandPrimary
+                                        : colors.borderHairline,
+                                width: 1,
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
                     ),
                     const SizedBox(height: KharchaSpacing.s16),
-                    SizedBox(
-                      height: 20,
-                      child: _errorMessage != null
-                          ? Text(
-                              _errorMessage!,
-                              textAlign: TextAlign.center,
-                              style: KharchaTypography.labelMeta.copyWith(
-                                color: colors.semanticDebitAlert,
-                              ),
-                            )
-                          : null,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 20),
+                      child:
+                          _errorMessage != null
+                              ? Text(
+                                _errorMessage!,
+                                textAlign: TextAlign.center,
+                                style: KharchaTypography.labelMeta.copyWith(
+                                  color: colors.semanticDebitAlert,
+                                ),
+                              )
+                              : null,
                     ),
                     const SizedBox(height: KharchaSpacing.s16),
                     _PinKeypad(
@@ -349,9 +357,8 @@ class _KeypadButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(KharchaRadius.button),
-        child: SizedBox(
-          width: 64,
-          height: 56,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
           child: Center(
             child: Text(
               label,

@@ -84,11 +84,11 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
     borderHairline: Color(0xFFE7E7EC),
     borderFocus: Color(0xFF2563EB),
     textPrimary: Color(0xFF111827),
-    textSecondary: Color(0xFF6B7280),
-    textTertiary: Color(0xFF6B7280),
+    textSecondary: Color(0xFF4B5563),
+    textTertiary: Color(0xFF4B5563),
     brandPrimary: Color(0xFF2563EB),
     brandOnPrimary: Color(0xFFFFFFFF),
-    brandTint: Color(0xFFDBEAFE),
+    brandTint: Color(0xFFEFF6FF),
     semanticCredit: Color(0xFF15803D),
     semanticDebitAlert: Color(0xFFB91C1C),
     semanticWarning: Color(0xFF92400E),
@@ -97,7 +97,7 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
 
   /// Dark — iOS grouped dark: near-black canvas, lifted grey cards.
   static const KharchaColors dark = KharchaColors(
-    bgCanvas: Color(0xFF0A0A0C),
+    bgCanvas: Color(0xFF0E1015),
     surfacePrimary: Color(0xFF1C1C1E),
     surfaceElevated: Color(0xFF2C2C2E),
     surfaceSubtle: Color(0xFF2C2C2E),
@@ -105,12 +105,12 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
     borderFocus: Color(0xFF0A84FF),
     textPrimary: Color(0xFFF2F2F7),
     textSecondary: Color(0xFFAEAEB2),
-    textTertiary: Color(0xFF8E8E93),
+    textTertiary: Color(0xFF9CA3AF),
     brandPrimary: Color(0xFFF2F2F7),
     brandOnPrimary: Color(0xFF111111),
     brandTint: Color(0xFF1C2B4A),
     semanticCredit: Color(0xFF6ED3A8),
-    semanticDebitAlert: Color(0xFFFF6B5A),
+    semanticDebitAlert: Color(0xFFF87171),
     semanticWarning: Color(0xFFF0B45A),
     accentMargin: Color(0xFF48484A),
   );

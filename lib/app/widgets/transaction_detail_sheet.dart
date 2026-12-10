@@ -148,6 +148,16 @@ class _TransactionDetailSheetState
       if (mounted) {
         Navigator.of(context).pop();
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Could not save changes. Please try again.'),
+            ),
+          );
+      }
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -613,35 +623,45 @@ class _CategoryChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-        child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
-          decoration: BoxDecoration(
-            color: selected ? colors.brandTint : Colors.transparent,
-            borderRadius: BorderRadius.circular(KharchaRadius.squircle),
-            border: Border.all(
-              color: selected ? colors.brandPrimary : colors.borderHairline,
-              width: selected ? 1.2 : 1,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s12,
+              vertical: KharchaSpacing.s8,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: iconColor),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: selected ? colors.brandPrimary : colors.textSecondary,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
+            decoration: BoxDecoration(
+              color: selected ? colors.brandTint : Colors.transparent,
+              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+              border: Border.all(
+                color: selected ? colors.brandPrimary : colors.borderHairline,
+                width: selected ? 1.2 : 1,
               ),
-            ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: iconColor),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color:
+                          selected ? colors.brandPrimary : colors.textSecondary,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

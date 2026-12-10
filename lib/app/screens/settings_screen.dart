@@ -228,6 +228,7 @@ class SettingsSectionsContent extends ConsumerWidget {
                   }
                   if (appPin == null || appPin.isEmpty) {
                     final configured = await _showPinSetupDialog(context, ref);
+                    if (!context.mounted) return;
                     if (!configured) return;
                   }
                   ref.read(appLockEnabledProvider.notifier).setEnabled(true);
@@ -409,6 +410,9 @@ class SettingsSectionsContent extends ConsumerWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: Text(
                     'Cancel',
                     style: KharchaTypography.labelMeta.copyWith(
@@ -442,6 +446,9 @@ class SettingsSectionsContent extends ConsumerWidget {
                         );
                     Navigator.of(dialogContext).pop();
                   },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: Text(
                     'Save',
                     style: KharchaTypography.titleCard.copyWith(
@@ -552,6 +559,9 @@ class SettingsSectionsContent extends ConsumerWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: Text(
                     'Cancel',
                     style: KharchaTypography.labelMeta.copyWith(
@@ -594,6 +604,9 @@ class SettingsSectionsContent extends ConsumerWidget {
                         );
                     Navigator.of(dialogContext).pop();
                   },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: Text(
                     'Add rule',
                     style: KharchaTypography.titleCard.copyWith(
@@ -653,6 +666,7 @@ class SettingsSectionsContent extends ConsumerWidget {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Close',
                         onPressed: () => Navigator.of(sheetContext).pop(),
                         icon: Icon(
                           Icons.close_rounded,
@@ -771,6 +785,9 @@ class SettingsSectionsContent extends ConsumerWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: Text(
                     'Cancel',
                     style: KharchaTypography.labelMeta.copyWith(
@@ -797,6 +814,9 @@ class SettingsSectionsContent extends ConsumerWidget {
                     ref.read(appPinProvider.notifier).setPin(pin);
                     Navigator.of(dialogContext).pop(true);
                   },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: Text(
                     'Save PIN',
                     style: KharchaTypography.titleCard.copyWith(
@@ -928,6 +948,7 @@ class _SettingRow extends StatelessWidget {
               const SizedBox(width: KharchaSpacing.s12),
             ],
             Expanded(
+              flex: 2,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -952,7 +973,7 @@ class _SettingRow extends StatelessWidget {
             ),
             if (trailing != null) ...[
               const SizedBox(width: KharchaSpacing.s12),
-              trailing!,
+              Flexible(fit: FlexFit.loose, child: trailing!),
             ],
           ],
         ),
@@ -986,29 +1007,33 @@ class _ThemeModeTabs extends StatelessWidget {
       children: [
         for (var i = 0; i < _options.length; i++)
           Expanded(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => onChanged(_options[i].mode),
-                child: Container(
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: mode == _options[i].mode
-                            ? colors.accentMargin
-                            : colors.borderHairline,
-                        width: mode == _options[i].mode ? 2 : 1,
+            child: Semantics(
+              selected: mode == _options[i].mode,
+              button: true,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => onChanged(_options[i].mode),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: mode == _options[i].mode
+                              ? colors.accentMargin
+                              : colors.borderHairline,
+                          width: mode == _options[i].mode ? 2 : 1,
+                        ),
                       ),
                     ),
-                  ),
-                  child: Text(
-                    _options[i].label,
-                    style: KharchaTypography.labelCaps.copyWith(
-                      color: mode == _options[i].mode
-                          ? colors.textPrimary
-                          : colors.textTertiary,
+                    child: Text(
+                      _options[i].label,
+                      style: KharchaTypography.labelCaps.copyWith(
+                        color: mode == _options[i].mode
+                            ? colors.textPrimary
+                            : colors.textTertiary,
+                      ),
                     ),
                   ),
                 ),
@@ -1217,26 +1242,28 @@ class _SmartRuleRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  _formatConditionType(rule.conditionType),
-                  style: KharchaTypography.labelCaps.copyWith(
-                    color: colors.brandPrimary,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    _formatConditionType(rule.conditionType),
+                    style: KharchaTypography.labelCaps.copyWith(
+                      color: colors.brandPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  rule.pattern,
-                  style: KharchaTypography.titleCard.copyWith(
-                    color: colors.textPrimary,
+                  const SizedBox(height: 2),
+                  Text(
+                    rule.pattern,
+                    style: KharchaTypography.titleCard.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                ],
+              ),
             ),
             Expanded(
               child: targets.isEmpty

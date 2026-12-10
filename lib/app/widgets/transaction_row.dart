@@ -86,6 +86,8 @@ class TransactionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final maxLines = textScale > 1.3 ? 2 : 1;
     final badge = MerchantBadges.resolve(merchant);
     final categoryMeta = CategoryPalette.of(category);
     final leadingColor =
@@ -153,6 +155,7 @@ class TransactionRow extends StatelessWidget {
                   const SizedBox(width: 10),
 
                   Expanded(
+                    flex: 2,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Column(
@@ -164,7 +167,7 @@ class TransactionRow extends StatelessWidget {
                             style: KharchaTypography.titleCard.copyWith(
                               color: colors.textPrimary,
                             ),
-                            maxLines: 1,
+                            maxLines: maxLines,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 1),
@@ -174,7 +177,7 @@ class TransactionRow extends StatelessWidget {
                               color: colors.textSecondary,
                               fontSize: 11.5,
                             ),
-                            maxLines: 1,
+                            maxLines: maxLines,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
@@ -183,33 +186,35 @@ class TransactionRow extends StatelessWidget {
                   ),
                   const SizedBox(width: KharchaSpacing.s12),
 
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      RupeeAmountText(
-                        paise: amountPaise,
-                        isIncome: isIncome,
-                        masked: masked,
-                        style:
-                            iconCircle
-                                ? KharchaTypography.titleCard.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color:
-                                      isIncome
-                                          ? colors.semanticCredit
-                                          : colors.textPrimary,
-                                )
-                                : KharchaTypography.amountRow.copyWith(
-                                  fontSize: 15,
-                                  color:
-                                      isIncome
-                                          ? colors.semanticCredit
-                                          : colors.textPrimary,
-                                ),
-                      ),
-                    ],
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        RupeeAmountText(
+                          paise: amountPaise,
+                          isIncome: isIncome,
+                          masked: masked,
+                          style:
+                              iconCircle
+                                  ? KharchaTypography.titleCard.copyWith(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color:
+                                        isIncome
+                                            ? colors.semanticCredit
+                                            : colors.textPrimary,
+                                  )
+                                  : KharchaTypography.amountRow.copyWith(
+                                    fontSize: 15,
+                                    color:
+                                        isIncome
+                                            ? colors.semanticCredit
+                                            : colors.textPrimary,
+                                  ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(width: KharchaSpacing.s16),
                 ],

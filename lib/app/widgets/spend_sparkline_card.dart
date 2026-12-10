@@ -242,36 +242,40 @@ class _SpendSparklineCardState extends State<SpendSparklineCard> {
             ],
           ),
           const SizedBox(height: KharchaSpacing.s4),
-          SizedBox(
-            height: 64,
-            width: double.infinity,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart:
-                      (d) => _updateScrub(d.localPosition.dx, width),
-                  onHorizontalDragUpdate:
-                      (d) => _updateScrub(d.localPosition.dx, width),
-                  onHorizontalDragEnd: (_) => _clearScrub(),
-                  onHorizontalDragCancel: _clearScrub,
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      size: Size(width, 64),
-                      painter: _SparklinePainter(
-                        points: widget.points,
-                        scrubIndex: _scrubIndex,
-                        strokeColor: colors.brandPrimary,
-                        crosshairColor: colors.textTertiary.withValues(
-                          alpha: 0.4,
+          Semantics(
+            label: 'Spending trend chart',
+            hint: 'Swipe horizontally to inspect daily amounts',
+            child: SizedBox(
+              height: 64,
+              width: double.infinity,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart:
+                        (d) => _updateScrub(d.localPosition.dx, width),
+                    onHorizontalDragUpdate:
+                        (d) => _updateScrub(d.localPosition.dx, width),
+                    onHorizontalDragEnd: (_) => _clearScrub(),
+                    onHorizontalDragCancel: _clearScrub,
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        size: Size(width, 64),
+                        painter: _SparklinePainter(
+                          points: widget.points,
+                          scrubIndex: _scrubIndex,
+                          strokeColor: colors.brandPrimary,
+                          crosshairColor: colors.textTertiary.withValues(
+                            alpha: 0.4,
+                          ),
+                          surfaceColor: colors.surfacePrimary,
                         ),
-                        surfaceColor: colors.surfacePrimary,
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
 

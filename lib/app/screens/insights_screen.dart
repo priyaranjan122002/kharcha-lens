@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/recurring.dart';
@@ -269,12 +270,13 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     return Scaffold(
       backgroundColor: colors.bgCanvas,
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             KharchaSpacing.s16,
             KharchaSpacing.s12,
             KharchaSpacing.s16,
-            KharchaSpacing.s32,
+            112 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
             Row(
@@ -288,41 +290,48 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                     ),
                   ),
                 ),
-                Material(
-                  color: colors.surfacePrimary,
-                  borderRadius: BorderRadius.circular(999),
-                  child: InkWell(
-                    onTap: _showPeriodPicker,
-                    customBorder: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KharchaSpacing.s12,
-                      ),
-                      decoration: BoxDecoration(
+                Semantics(
+                  button: true,
+                  label: 'Select period, ${_fullMonthNames[period.month - 1]}',
+                  child: Material(
+                    color: colors.surfacePrimary,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      onTap: _showPeriodPicker,
+                      customBorder: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: colors.borderHairline),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _fullMonthNames[period.month - 1],
-                            style: KharchaTypography.bodyDefault.copyWith(
-                              color: colors.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KharchaSpacing.s12,
+                            vertical: KharchaSpacing.s8,
                           ),
-                          const SizedBox(width: KharchaSpacing.s4),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: colors.textTertiary,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: colors.borderHairline),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _fullMonthNames[period.month - 1],
+                                style: KharchaTypography.bodyDefault.copyWith(
+                                  color: colors.textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(width: KharchaSpacing.s4),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
+                                color: colors.textTertiary,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -337,6 +346,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             const SizedBox(height: KharchaSpacing.s20),
 
             _DailyTotalCard(
+              range: _range,
               barValues: barValues,
               totalPaise: rangeTotal,
               masked: masked,
@@ -426,28 +436,36 @@ class _RangeSegmented extends StatelessWidget {
         children: [
           for (final r in _InsightsRange.values)
             Expanded(
-              child: Material(
-                color:
-                    value == r ? colors.brandPrimary : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-                child: InkWell(
-                  onTap: () => onChanged(r),
-                  customBorder: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Container(
-                    height: 34,
-                    alignment: Alignment.center,
-                    child: Text(
-                      _label(r),
-                      style: KharchaTypography.titleCard.copyWith(
-                        color:
-                            value == r
-                                ? colors.brandOnPrimary
-                                : colors.textSecondary,
-                        fontSize: 13,
-                        fontWeight:
-                            value == r ? FontWeight.w600 : FontWeight.w500,
+              child: Semantics(
+                selected: value == r,
+                button: true,
+                child: Material(
+                  color:
+                      value == r ? colors.brandPrimary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onChanged(r);
+                    },
+                    customBorder: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Center(
+                        child: Text(
+                          _label(r),
+                          style: KharchaTypography.titleCard.copyWith(
+                            color:
+                                value == r
+                                    ? colors.brandOnPrimary
+                                    : colors.textSecondary,
+                            fontSize: 13,
+                            fontWeight:
+                                value == r ? FontWeight.w600 : FontWeight.w500,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -465,6 +483,7 @@ class _RangeSegmented extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _DailyTotalCard extends StatelessWidget {
+  final _InsightsRange range;
   final List<int> barValues;
   final int totalPaise;
   final bool masked;
@@ -475,6 +494,7 @@ class _DailyTotalCard extends StatelessWidget {
   final String lastDayLabel;
 
   const _DailyTotalCard({
+    required this.range,
     required this.barValues,
     required this.totalPaise,
     required this.masked,
@@ -484,6 +504,12 @@ class _DailyTotalCard extends StatelessWidget {
     required this.firstDayLabel,
     required this.lastDayLabel,
   });
+
+  String get _rangeTitle => switch (range) {
+    _InsightsRange.week => 'Total spent this week',
+    _InsightsRange.month => 'Total spent this month',
+    _InsightsRange.year => 'Total spent this year',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -508,30 +534,38 @@ class _DailyTotalCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Total spent this month',
+                  _rangeTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: KharchaTypography.bodyDefault.copyWith(
                     color: colors.textSecondary,
                   ),
                 ),
               ),
-              if (badgeText != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: KharchaSpacing.s4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    badgeText,
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: badgeColor,
-                      fontWeight: FontWeight.w600,
+              if (badgeText != null) ...[
+                const SizedBox(width: KharchaSpacing.s8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: KharchaSpacing.s4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badgeText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KharchaTypography.labelMeta.copyWith(
+                        color: badgeColor,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 6),
@@ -593,10 +627,14 @@ class _DailyTotalCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Text(
-                firstDayLabel,
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: colors.textSecondary,
+              Flexible(
+                child: Text(
+                  firstDayLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
               Expanded(
@@ -610,11 +648,13 @@ class _DailyTotalCard extends StatelessWidget {
                           color: colors.textSecondary,
                         ),
                       ),
-                      RupeeAmountText(
-                        paise: avgPaise,
-                        masked: masked,
-                        style: KharchaTypography.labelMeta.copyWith(
-                          color: colors.textSecondary,
+                      Flexible(
+                        child: RupeeAmountText(
+                          paise: avgPaise,
+                          masked: masked,
+                          style: KharchaTypography.labelMeta.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                       Text(
@@ -627,14 +667,19 @@ class _DailyTotalCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                lastDayLabel,
-                style: KharchaTypography.labelMeta.copyWith(
-                  color:
-                      highlightLast
-                          ? colors.borderFocus
-                          : colors.textSecondary,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  lastDayLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color:
+                        highlightLast
+                            ? colors.borderFocus
+                            : colors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -667,12 +712,13 @@ class _InsightStrip extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.brandTint,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.borderHairline),
       ),
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           Icon(
-            Icons.auto_awesome_rounded,
+            Icons.trending_up_rounded,
             size: 20,
             color: colors.borderFocus,
           ),
@@ -828,6 +874,7 @@ class _CategoryBudgetRow extends StatelessWidget {
                     Icon(meta.icon, size: 15, color: meta.color(context)),
                     const SizedBox(width: KharchaSpacing.s8),
                     Expanded(
+                      flex: 3,
                       child: Text(
                         budget.category,
                         maxLines: 1,
@@ -839,34 +886,47 @@ class _CategoryBudgetRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: KharchaSpacing.s8),
-                    RupeeAmountText(
-                      paise: spentPaise,
-                      masked: masked,
-                      color:
-                          isOver
-                              ? colors.semanticDebitAlert
-                              : colors.textPrimary,
-                      style: KharchaTypography.amountRow.copyWith(
-                        fontSize: 13,
-                        color:
-                            isOver
-                                ? colors.semanticDebitAlert
-                                : colors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      ' / ',
-                      style: KharchaTypography.labelCaps.copyWith(
-                        color: colors.textTertiary,
-                        fontSize: 9,
-                      ),
-                    ),
-                    RupeeAmountText(
-                      paise: budget.limitPaise,
-                      masked: masked,
-                      style: KharchaTypography.amountRow.copyWith(
-                        fontSize: 12,
-                        color: colors.textSecondary,
+                    Flexible(
+                      flex: 2,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: RupeeAmountText(
+                              paise: spentPaise,
+                              masked: masked,
+                              color:
+                                  isOver
+                                      ? colors.semanticDebitAlert
+                                      : colors.textPrimary,
+                              style: KharchaTypography.amountRow.copyWith(
+                                fontSize: 13,
+                                color:
+                                    isOver
+                                        ? colors.semanticDebitAlert
+                                        : colors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            ' / ',
+                            style: KharchaTypography.labelCaps.copyWith(
+                              color: colors.textTertiary,
+                              fontSize: 9,
+                            ),
+                          ),
+                          Flexible(
+                            child: RupeeAmountText(
+                              paise: budget.limitPaise,
+                              masked: masked,
+                              style: KharchaTypography.amountRow.copyWith(
+                                fontSize: 12,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -1073,7 +1133,6 @@ class _MandatesSection extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Dismiss',
-                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.close_rounded,
                       size: 18,

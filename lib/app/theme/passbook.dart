@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'kharchalens_theme.dart';
 
@@ -298,6 +299,7 @@ class LedgerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final maxLines = MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 2 : 1;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: KharchaSpacing.ledgerRow),
       child: Row(
@@ -345,7 +347,7 @@ class LedgerRow extends StatelessWidget {
                     fontWeight:
                         emphasized ? FontWeight.w600 : FontWeight.w500,
                   ),
-                  maxLines: 1,
+                  maxLines: maxLines,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (subtitle != null) ...[
@@ -354,7 +356,7 @@ class LedgerRow extends StatelessWidget {
                     subtitle!,
                     style: KharchaTypography.labelMeta
                         .copyWith(color: colors.textSecondary),
-                    maxLines: 1,
+                    maxLines: maxLines,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -417,19 +419,38 @@ class _PressableState extends State<Pressable> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final interactive = widget.onTap != null || widget.onLongPress != null;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final duration = disableAnimations
+        ? Duration.zero
+        : (_down ? KharchaMotion.press : KharchaMotion.micro);
+
+    final gesture = GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
+      onTapDown: widget.onTap == null
+          ? null
+          : (_) {
+              if (widget.enableHaptics) {
+                HapticFeedback.selectionClick();
+              }
+              setState(() => _down = true);
+            },
       onTapCancel: () => setState(() => _down = false),
       onTapUp: (_) => setState(() => _down = false),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       child: AnimatedScale(
         scale: _down ? 0.985 : 1,
-        duration: _down ? KharchaMotion.press : KharchaMotion.micro,
+        duration: duration,
         curve: KharchaMotion.out,
         child: widget.child,
       ),
+    );
+
+    if (!interactive) return gesture;
+    return Semantics(
+      button: widget.onTap != null,
+      child: gesture,
     );
   }
 }
@@ -458,9 +479,11 @@ class LedgerButton extends StatelessWidget {
       color: colors.brandOnPrimary,
     );
 
-    return SizedBox(
-      height: 48,
-      width: expanded ? double.infinity : null,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: 48,
+        minWidth: expanded ? double.infinity : 0,
+      ),
       child: FilledButton(
         onPressed: onTap,
         style: FilledButton.styleFrom(
@@ -471,7 +494,10 @@ class LedgerButton extends StatelessWidget {
               colors.brandOnPrimary.withValues(alpha: 0.75),
           elevation: 0,
           minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s20),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KharchaSpacing.s20,
+            vertical: KharchaSpacing.s12,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(KharchaRadius.button),
           ),
@@ -486,7 +512,13 @@ class LedgerButton extends StatelessWidget {
               Icon(icon, size: 18, color: colors.brandOnPrimary),
               const SizedBox(width: KharchaSpacing.s8),
             ],
-            Text(label, style: labelStyle),
+            Flexible(
+              child: Text(
+                label,
+                style: labelStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
           ],
         ),
       ),
@@ -513,23 +545,45 @@ class LaneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final textColor = filled
+        ? (isLight
+            ? (color == colors.brandPrimary
+                ? const Color(0xFF1D4ED8)
+                : colors.textPrimary)
+            : color)
+        : colors.textSecondary;
+
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: filled ? color.withValues(alpha: 0.12) : Colors.transparent,
+        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+        border: Border.all(
+          color: filled ? color.withValues(alpha: 0.35) : colors.borderHairline,
+        ),
+      ),
+      child: Text(
+        label,
+        style: KharchaTypography.labelCaps.copyWith(
+          color: textColor,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+
+    if (onTap == null) {
+      return pill;
+    }
+
     return Pressable(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: filled ? color.withValues(alpha: 0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(KharchaRadius.pill),
-          border: Border.all(
-            color: filled ? color.withValues(alpha: 0.35) : colors.borderHairline,
-          ),
-        ),
-        child: Text(
-          label,
-          style: KharchaTypography.labelCaps.copyWith(
-            color: filled ? color : colors.textSecondary,
-            letterSpacing: 0.4,
-          ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: pill,
         ),
       ),
     );

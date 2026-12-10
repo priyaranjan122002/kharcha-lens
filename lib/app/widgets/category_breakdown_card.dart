@@ -106,33 +106,51 @@ class CategoryBreakdownCard extends StatelessWidget {
                 ),
               ),
             )
-          else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _DonutChart(
-                  slices: slices,
-                  totalPaise: totalPaise,
-                  masked: masked,
-                ),
-                const SizedBox(width: KharchaSpacing.s16),
-                Expanded(
-                  child: Column(
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                final stackVertically =
+                    constraints.maxWidth < 300 || textScale > 1.3;
+                final legend = Column(
+                  children: [
+                    for (final slice in slices)
+                      _LegendRow(
+                        slice: slice,
+                        totalPaise: totalPaise,
+                        masked: masked,
+                        onCategoryTap: onCategoryTap,
+                      ),
+                  ],
+                );
+                if (stackVertically) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      for (final slice in slices)
-                        _LegendRow(
-                          slice: slice,
-                          totalPaise: totalPaise,
-                          masked: masked,
-                          onCategoryTap: onCategoryTap,
-                        ),
+                      _DonutChart(
+                        slices: slices,
+                        totalPaise: totalPaise,
+                        masked: masked,
+                      ),
+                      const SizedBox(height: KharchaSpacing.s16),
+                      legend,
                     ],
-                  ),
-                ),
-              ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _DonutChart(
+                      slices: slices,
+                      totalPaise: totalPaise,
+                      masked: masked,
+                    ),
+                    const SizedBox(width: KharchaSpacing.s16),
+                    Expanded(child: legend),
+                  ],
+                );
+              },
             ),
-
-          ],
         ],
       ),
     );
@@ -143,7 +161,8 @@ class CategoryBreakdownCard extends StatelessWidget {
     List<CategorySpendItem> sorted,
   ) {
     if (sorted.isEmpty) return const [];
-    if (sorted.length <= 5) {
+    final limit = maxVisibleRows.clamp(1, sorted.length);
+    if (sorted.length <= limit) {
       return [
         for (final item in sorted)
           _Slice(
@@ -154,12 +173,13 @@ class CategoryBreakdownCard extends StatelessWidget {
       ];
     }
 
-    final top4 = sorted.take(4);
+    final topCount = (limit - 1).clamp(1, sorted.length);
+    final top = sorted.take(topCount);
     final otherSum = sorted
-        .skip(4)
+        .skip(topCount)
         .fold<int>(0, (sum, e) => sum + e.amountPaise);
     return [
-      for (final item in top4)
+      for (final item in top)
         _Slice(
           label: item.category,
           amountPaise: item.amountPaise,
@@ -209,30 +229,38 @@ class _DonutChart extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          CustomPaint(
-            size: const Size(132, 132),
-            painter: _DonutPainter(slices: slices, totalPaise: totalPaise),
+          RepaintBoundary(
+            child: CustomPaint(
+              size: const Size(132, 132),
+              painter: _DonutPainter(slices: slices, totalPaise: totalPaise),
+            ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RupeeAmountText(
-                paise: totalPaise,
-                masked: masked,
-                textAlign: TextAlign.center,
-                style: KharchaTypography.amountRow.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15,
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RupeeAmountText(
+                    paise: totalPaise,
+                    masked: masked,
+                    textAlign: TextAlign.center,
+                    style: KharchaTypography.amountRow.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
+                  Text(
+                    'total',
+                    style: KharchaTypography.labelMeta.copyWith(
+                      color: colors.textTertiary,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                'total',
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: colors.textTertiary,
-                  fontSize: 10,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -313,7 +341,7 @@ class _LegendRow extends StatelessWidget {
                 ),
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Row(
         children: [
           Expanded(

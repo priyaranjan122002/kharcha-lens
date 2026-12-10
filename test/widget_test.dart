@@ -86,7 +86,7 @@ void main() {
         final db = await pumpApp(tester);
 
         expect(find.byType(LoginScreen), findsOneWidget);
-        expect(find.text('Kharcha App'), findsOneWidget);
+        expect(find.text('KharchaLens'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
         expect(find.text('Continue without an account'), findsOneWidget);
 
@@ -95,7 +95,7 @@ void main() {
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(find.text('Safe to spend'), findsOneWidget);
         expect(find.text('Recent'), findsOneWidget);
-        expect(find.textContaining('NEEDS YOU').first, findsOneWidget);
+        expect(find.textContaining('review').first, findsOneWidget);
       },
     );
 
@@ -231,8 +231,8 @@ void main() {
         expect(find.byType(SplitSettleScreen), findsOneWidget);
         expect(find.text('Split & Settle'), findsOneWidget);
 
-        // Return to Pulse tab and test cross-tab jump via needsReview banner
-        await tester.tap(find.text('Pulse'));
+        // Return to Home tab and test cross-tab jump via needsReview banner
+        await tester.tap(find.text('Home'));
         await tester.pumpAndSettle();
 
         final reviewBanner = find.textContaining('need review').first;
@@ -298,7 +298,7 @@ void main() {
         expect(find.textContaining('₹600'), findsWidgets);
 
         // Save Split
-        final saveSplitBtn = find.text('Send reminders');
+        final saveSplitBtn = find.text('Save split');
         await tester.ensureVisible(saveSplitBtn);
         await tester.tap(saveSplitBtn);
         await tester.pumpAndSettle();

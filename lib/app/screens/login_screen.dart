@@ -250,7 +250,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             const SizedBox(width: KharchaSpacing.s12),
                             Text(
-                              'Kharcha App',
+                              'KharchaLens',
                               style: KharchaTypography.titleCard.copyWith(
                                 color: colors.textPrimary,
                                 fontWeight: FontWeight.w600,
@@ -692,6 +692,7 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
                 hint: 'At least 6 characters',
                 prefixIcon: Icons.lock_outline_rounded,
                 suffixIcon: IconButton(
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
                   onPressed: () => setState(() => _obscure = !_obscure),
                   icon: Icon(
                     _obscure
@@ -739,7 +740,11 @@ class _GoogleContinueButton extends StatelessWidget {
             onTap: isLoading ? null : onPressed,
             borderRadius: BorderRadius.circular(KharchaRadius.button),
             child: Container(
-              height: 48,
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(
+                horizontal: KharchaSpacing.s16,
+                vertical: KharchaSpacing.s8,
+              ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(KharchaRadius.button),
                 border: Border.all(color: colors.borderHairline, width: 1),
@@ -764,10 +769,14 @@ class _GoogleContinueButton extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: KharchaSpacing.s12),
-                  Text(
-                    'Continue with Google',
-                    style: KharchaTypography.titleCard.copyWith(
-                      color: colors.textPrimary,
+                  Flexible(
+                    child: Text(
+                      'Continue with Google',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.textPrimary,
+                      ),
                     ),
                   ),
                 ],

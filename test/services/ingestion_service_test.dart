@@ -396,7 +396,7 @@ void main() {
           .setPeriod(2026, 12);
       expect(container.read(selectedPeriodProvider), (year: 2026, month: 12));
 
-      expect(container.read(themeModeProvider), ThemeMode.system);
+      expect(container.read(themeModeProvider), ThemeMode.light);
       container.read(themeModeProvider.notifier).setThemeMode(ThemeMode.dark);
       expect(container.read(themeModeProvider), ThemeMode.dark);
     });
