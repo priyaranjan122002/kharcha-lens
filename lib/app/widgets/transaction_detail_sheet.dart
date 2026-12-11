@@ -13,10 +13,7 @@ import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 class TransactionDetailSheet extends ConsumerStatefulWidget {
   final TransactionRecord transaction;
 
-  const TransactionDetailSheet({
-    super.key,
-    required this.transaction,
-  });
+  const TransactionDetailSheet({super.key, required this.transaction});
 
   /// Opens [TransactionDetailSheet] as a modal bottom sheet.
   static Future<void> show(BuildContext context, TransactionRecord tx) {
@@ -117,8 +114,8 @@ class _TransactionDetailSheetState
       final newLedgerType = _excludeFromSpend
           ? 'transfer'
           : (tx.ledgerType == 'transfer'
-              ? (tx.isIncome ? 'income' : 'expense')
-              : tx.ledgerType);
+                ? (tx.isIncome ? 'income' : 'expense')
+                : tx.ledgerType);
 
       final updated = tx.copyWith(
         merchant: cleanMerchant,
@@ -133,8 +130,8 @@ class _TransactionDetailSheetState
       if (_alwaysApplyRule) {
         final rawPattern =
             (tx.rawMerchant != null && tx.rawMerchant!.trim().isNotEmpty)
-                ? tx.rawMerchant!.trim()
-                : cleanMerchant;
+            ? tx.rawMerchant!.trim()
+            : cleanMerchant;
         await ingestion.learnCategoryAndRule(
           txId: tx.id,
           rawMerchant: rawPattern,
@@ -234,8 +231,9 @@ class _TransactionDetailSheetState
                         height: 4,
                         decoration: BoxDecoration(
                           color: colors.borderHairline,
-                          borderRadius:
-                              BorderRadius.circular(KharchaRadius.pill),
+                          borderRadius: BorderRadius.circular(
+                            KharchaRadius.pill,
+                          ),
                         ),
                       ),
                     ),
@@ -271,8 +269,9 @@ class _TransactionDetailSheetState
                 decoration: InputDecoration(
                   isDense: true,
                   filled: false,
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: KharchaSpacing.s8,
+                  ),
                   hintText: 'Merchant name',
                   hintStyle: KharchaTypography.titleSection.copyWith(
                     color: colors.textTertiary,
@@ -411,57 +410,61 @@ class _TransactionDetailSheetState
               const SizedBox(height: KharchaSpacing.s8),
 
               Theme(
-                data: Theme.of(context).copyWith(
-                  dividerColor: Colors.transparent,
-                ),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(
-                    bottom: KharchaSpacing.s12,
-                  ),
-                  title: Text(
-                    'RAW ALERT',
-                    style: KharchaTypography.labelCaps.copyWith(
-                      color: colors.textTertiary,
+                data: Theme.of(
+                  context,
+                ).copyWith(dividerColor: Colors.transparent),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(
+                      bottom: KharchaSpacing.s12,
                     ),
-                  ),
-                  iconColor: colors.textSecondary,
-                  collapsedIconColor: colors.textSecondary,
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(KharchaSpacing.s12),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceSubtle,
-                        border: Border.all(color: colors.borderHairline),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (tx.sender != null &&
-                              tx.sender!.trim().isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: KharchaSpacing.s4,
-                              ),
-                              child: MonoRef(
-                                value: 'FROM ${tx.sender!.trim()}',
-                              ),
-                            ),
-                          Text(
-                            (tx.rawBody != null && tx.rawBody!.trim().isNotEmpty)
-                                ? tx.rawBody!.trim()
-                                : 'No raw SMS or notification text recorded.',
-                            style: KharchaTypography.labelMeta.copyWith(
-                              fontFamily: KharchaTypography.fontMono,
-                              color: colors.textSecondary,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
+                    title: Text(
+                      'RAW ALERT',
+                      style: KharchaTypography.labelCaps.copyWith(
+                        color: colors.textTertiary,
                       ),
                     ),
-                  ],
+                    iconColor: colors.textSecondary,
+                    collapsedIconColor: colors.textSecondary,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(KharchaSpacing.s12),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceSubtle,
+                          border: Border.all(color: colors.borderHairline),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (tx.sender != null &&
+                                tx.sender!.trim().isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: KharchaSpacing.s4,
+                                ),
+                                child: MonoRef(
+                                  value: 'FROM ${tx.sender!.trim()}',
+                                ),
+                              ),
+                            Text(
+                              (tx.rawBody != null &&
+                                      tx.rawBody!.trim().isNotEmpty)
+                                  ? tx.rawBody!.trim()
+                                  : 'No raw SMS or notification text recorded.',
+                              style: KharchaTypography.labelMeta.copyWith(
+                                fontFamily: KharchaTypography.fontMono,
+                                color: colors.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: KharchaSpacing.s16),
@@ -654,8 +657,9 @@ class _CategoryChoice extends StatelessWidget {
                   child: Text(
                     label,
                     style: KharchaTypography.labelMeta.copyWith(
-                      color:
-                          selected ? colors.brandPrimary : colors.textSecondary,
+                      color: selected
+                          ? colors.brandPrimary
+                          : colors.textSecondary,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
