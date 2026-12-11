@@ -5,17 +5,37 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: read
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.7'
           channel: 'stable'
-      - run: flutter pub get
-      - run: dart analyze lib/ test/
-      - run: flutter test
-      - run: flutter build web
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: dart analyze lib/ test/
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Build Web (release)
+        run: flutter build web --release --base-href "/kharcha-lens/"
+
+      - name: Upload web artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+          name: kharcha-lens-web

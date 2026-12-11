@@ -1,0 +1,83 @@
+name: Auto Version & Release
+
+# Run on schedule (weekly) or manually
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Manual tag to release (e.g., v1.0.1)'
+        required: false
+        default: ''
+  schedule:
+    # Run every Sunday to check for version bumps
+    cron: '0 4 * * 0'
+
+jobs:
+  check-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: 'stable'
+
+      - name: Get current version
+        id: get_version
+        run: |
+          # Read version from pubspec.yaml
+          VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: //' | sed 's/+.*//')
+          echo "current_version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Current version: $VERSION"
+
+      - name: Calculate next version
+        id: bump_version
+        run: |
+          MAJOR=$(echo $VERSION | cut -d. -f1)
+          MINOR=$(echo $VERSION | cut -d. -f2)
+          PATCH=$(echo $VERSION | cut -d. -f3)
+          
+          # If manual tag provided, use that
+          if [ "${{ github.event.inputs.tag }}" != "" ]; then
+            NEXT_TAG="${{ github.event.inputs.tag }}"
+            echo "next_tag=$NEXT_TAG" >> $GITHUB_OUTPUT
+          else
+            # Auto-bump patch version
+            NEXT_PATCH=$((PATCH + 1))
+            NEXT_TAG="v${MAJOR}.${MINOR}.${NEXT_PATCH}"
+            echo "next_tag=$NEXT_TAG" >> $GITHUB_OUTPUT
+          fi
+          echo "Next tag: $NEXT_TAG"
+
+      - name: Check if tag already exists
+        id: check_tag
+        run:
+          TAG="${{ steps.bump_version.outputs.next_tag }}"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "tag_exists=true" >> $GITHUB_OUTPUT
+            echo "Tag $TAG already exists, skipping release"
+          else
+            echo "tag_exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create git tag
+        if: steps.check_tag.outputs.tag_exists == 'false'
+        run: |
+          TAG="${{ steps.bump_version.outputs.next_tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "$TAG"
+          git push origin "$TAG"
+          echo "created tag $TAG"
+
+      - name: Trigger release workflow
+        if: steps.check_tag.outputs.tag_exists == 'false'
+        run: |
+          echo "Tag pushed, release workflow will auto-run"
