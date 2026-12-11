@@ -8,6 +8,7 @@ import '../engine/unified_engine.dart';
 import '../services/app_lock_service.dart';
 import '../services/auth_service.dart';
 import '../services/firebase_auth_service.dart';
+import '../services/firebase_sync_service.dart';
 import '../services/ingestion_service.dart';
 import '../services/native_capture_bridge.dart';
 import '../services/p2p_contact_resolver.dart';
@@ -228,6 +229,31 @@ final appPinProvider = NotifierProvider<AppPinNotifier, String?>(
 /// Provides the [AuthService] for KharchaLens user authentication & profile state.
 final authServiceProvider = Provider<AuthService>((ref) {
   return FirebaseAuthService(ref.watch(repositoryProvider));
+});
+
+/// Provides real-time Firestore sync & restore for authenticated users.
+final firebaseSyncServiceProvider = Provider<FirebaseSyncService>((ref) {
+  final repo = ref.watch(repositoryProvider);
+  final service = FirebaseSyncService(repo);
+  final authUser = ref.watch(authUserProvider);
+
+  if (authUser != null && authUser.providerType != AuthProviderType.guest) {
+    service.startRealtimeSync(
+      uid: authUser.uid,
+      onDataChanged: () {},
+    );
+    final sub = repo.onChanged.listen((_) {
+      service.syncAll(uid: authUser.uid);
+    });
+    ref.onDispose(() {
+      sub.cancel();
+      service.stopRealtimeSync();
+    });
+  } else {
+    ref.onDispose(service.stopRealtimeSync);
+  }
+
+  return service;
 });
 
 /// Controls the active [AuthUser] session (`null` when signed out).

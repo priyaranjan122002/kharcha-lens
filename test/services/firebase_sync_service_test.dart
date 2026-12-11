@@ -73,5 +73,38 @@ void main() {
       await auth.signOut();
       expect(await auth.currentUser(), isNull);
     });
+
+    test('transactionFromMap round-trips TransactionRecord cleanly', () {
+      final tx = TransactionRecord(
+        id: 'tx_rt_1',
+        amountPaise: 49900,
+        isIncome: false,
+        ledgerType: 'expense',
+        merchant: 'Zomato',
+        category: 'Food & Dining',
+        paymentMethod: 'UPI',
+        timestampMs: 1700000000000,
+        parseSource: 'sms',
+        createdAtMs: 1700000000000,
+      );
+
+      final map = FirebaseSyncService.transactionToMap(tx);
+      final restored = FirebaseSyncService.transactionFromMap(map);
+      expect(restored.id, equals(tx.id));
+      expect(restored.amountPaise, equals(tx.amountPaise));
+      expect(restored.merchant, equals(tx.merchant));
+      expect(restored.category, equals(tx.category));
+      expect(restored.paymentMethod, equals(tx.paymentMethod));
+    });
+
+    test('startRealtimeSync and stopRealtimeSync are safe no-ops when uninitialized',
+        () async {
+      final repo = InMemoryTransactionRepository();
+      addTearDown(repo.dispose);
+      final service = FirebaseSyncService(repo);
+
+      await service.startRealtimeSync(uid: 'u1', onDataChanged: () {});
+      await service.stopRealtimeSync();
+    });
   });
 }

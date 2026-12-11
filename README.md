@@ -11,7 +11,7 @@
 [![Tests 80+](https://img.shields.io/badge/Tests-80%2B%20passing-16A34A)](https://github.com/priyaranjan122002/kharcha-lens/actions)
 [![Offline-First](https://img.shields.io/badge/Offline--First-100%25%20On--Device-111827)](docs/PRIVACY_POLICY.md)
 
-[Live Web Demo](https://priyaranjan122002.github.io/kharcha-lens/) · [Download Android APK (v1.0.3)](https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.3) · [Privacy Policy](docs/PRIVACY_POLICY.md) · [Security Policy](SECURITY.md)
+[Live Web Demo](https://priyaranjan122002.github.io/kharcha-lens/) · [Download Android APK (v1.0.4)](https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.4) · [Privacy Policy](docs/PRIVACY_POLICY.md) · [Security Policy](SECURITY.md)
 
 </div>
 
@@ -127,7 +127,7 @@ flutter build apk --release --split-per-abi
 ## Live Demo & Downloads
 
 - **Live Web App**: [https://priyaranjan122002.github.io/kharcha-lens/](https://priyaranjan122002.github.io/kharcha-lens/)
-- **Latest Android APK (`v1.0.3` · Firebase Google Sign-In + Firestore)**: [https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.3](https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.3)
+- **Latest Android APK (`v1.0.4` · Real-time Firestore Sync + Google Sign-In)**: [https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.4](https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.4)
 
 ---
 
