@@ -7,6 +7,7 @@ import '../data/repositories/transaction_repository.dart';
 import '../engine/unified_engine.dart';
 import '../services/app_lock_service.dart';
 import '../services/auth_service.dart';
+import '../services/firebase_auth_service.dart';
 import '../services/ingestion_service.dart';
 import '../services/native_capture_bridge.dart';
 import '../services/p2p_contact_resolver.dart';
@@ -226,7 +227,7 @@ final appPinProvider = NotifierProvider<AppPinNotifier, String?>(
 
 /// Provides the [AuthService] for KharchaLens user authentication & profile state.
 final authServiceProvider = Provider<AuthService>((ref) {
-  return LocalAuthService(ref.watch(repositoryProvider));
+  return FirebaseAuthService(ref.watch(repositoryProvider));
 });
 
 /// Controls the active [AuthUser] session (`null` when signed out).

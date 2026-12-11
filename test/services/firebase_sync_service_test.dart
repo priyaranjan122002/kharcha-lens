@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kharcha_lens/app/data/repositories/in_memory_transaction_repository.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
+import 'package:kharcha_lens/app/services/firebase_auth_service.dart';
 import 'package:kharcha_lens/app/services/firebase_sync_service.dart';
 
 void main() {
@@ -57,6 +58,20 @@ void main() {
       expect(map['merchant'], equals('Swiggy Instamart'));
       expect(map['category'], equals('Groceries & Essentials'));
       expect(map['paymentMethod'], equals('UPI'));
+    });
+
+    test('FirebaseAuthService falls back to LocalAuthService when Firebase is uninitialized',
+        () async {
+      final repo = InMemoryTransactionRepository();
+      addTearDown(repo.dispose);
+      final auth = FirebaseAuthService(repo);
+
+      final user = await auth.signInWithGoogle();
+      expect(user.uid, isNotEmpty);
+      expect(await auth.currentUser(), isNotNull);
+
+      await auth.signOut();
+      expect(await auth.currentUser(), isNull);
     });
   });
 }
