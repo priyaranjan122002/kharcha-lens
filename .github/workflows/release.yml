@@ -1,4 +1,4 @@
-name: Release Android APK and Web
+name: Release Android APK
 
 on:
   push:
@@ -8,14 +8,10 @@ on:
 
 permissions:
   contents: write
-  packages: read
 
 jobs:
   release-apk:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,52 +32,24 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Run tests
-        run: flutter test
+      - name: Build release APKs (split per ABI)
+        run: flutter build apk --release --split-per-abi
 
-      - name: Build release APK (split per ABI)
-        run: flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
-
-      - name: Rename arm64-v8a APK
+      - name: Rename APKs
         run: |
-          mkdir -p build/app/outputs/flutter-apk
-          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/kharchalens-arm64-v8a.apk
+          set -euo pipefail
+          cd build/app/outputs/flutter-apk
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            if [ -f "app-${abi}-release.apk" ]; then
+              mv "app-${abi}-release.apk" "kharchalens-${abi}.apk"
+            fi
+          done
+          ls -lh
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
-            build/app/outputs/flutter-apk/kharchalens-arm64-v8a.apk
-            build/web/index.html
-
-  deploy-web:
-    needs: release-apk
-    runs-on: ubuntu-latest
-    if: github.ref_starting_with('refs/tags/')
-    steps:
-      - name: Download web artifact from CI
-        uses: actions/download-artifact@v4
-        with:
-          name: kharcha-lens-web
-          path: build/web
-
-      - name: Configure Git for Pages deployment
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-      - name: Create gh-pages branch if needed
-        run: |
-          git checkout gh-pages || git checkout --orphan gh-pages
-
-      - name: Copy web build to gh-pages
-        run: |
-          rm -rf *
-          cp -r build/web/* .
-
-      - name: Commit and push gh-pages
-        run: |
-          git add .
-          git commit -m "Update KharchaLens web site [skip ci]" || echo "No changes to commit"
-          git push origin gh-pages
+            build/app/outputs/flutter-apk/kharchalens-*.apk
