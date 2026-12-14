@@ -507,3 +507,8 @@ final sduiServiceProvider = Provider<SduiService>((ref) {
 final sduiCardProvider = StreamProvider<SduiCardConfig>((ref) {
   return ref.watch(sduiServiceProvider).watchHomeCard();
 });
+
+/// Real-time Full SDUI sections stream for the Home screen.
+final sduiSectionsProvider = StreamProvider<List<SduiSection>>((ref) {
+  return ref.watch(sduiServiceProvider).watchHomeSections();
+});

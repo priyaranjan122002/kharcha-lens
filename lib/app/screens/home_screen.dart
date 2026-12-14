@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kharcha_lens/app/app_shell.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
+import 'package:kharcha_lens/app/widgets/sdui_section_renderer.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/theme/passbook.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
@@ -222,20 +223,10 @@ class HomeScreen extends ConsumerWidget {
                       daysLeft: daysLeft,
                       onTap: () => _showSetBudgetDialog(context, ref, period),
                     ),
-                    if (ref.watch(sduiCardProvider).value case final sdui?
-                        when sdui.isActive) ...[
+                    if (ref.watch(sduiSectionsProvider).value
+                        case final sduiSections? when sduiSections.isNotEmpty) ...[
                       const SizedBox(height: KharchaSpacing.s12),
-                      _SduiBannerCard(
-                        colors: colors,
-                        title: sdui.title,
-                        subtitle: sdui.subtitle,
-                        ctaLabel: sdui.ctaLabel,
-                        onTap: () {
-                          ref
-                              .read(appTabIndexProvider.notifier)
-                              .setTab(sdui.routeTab);
-                        },
-                      ),
+                      SduiSectionList(sections: sduiSections),
                     ],
                   ],
                 ),

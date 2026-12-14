@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kharcha_lens/app/widgets/sdui_section_renderer.dart';
 import 'package:kharcha_lens/app/data/db/kharchalens_database.dart';
 import 'package:kharcha_lens/app/data/db/db_bootstrap.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
@@ -151,6 +154,161 @@ void main() {
       );
       expect(changed, isFalse);
       await syncService.stopRealtimeSync();
+    });
+  });
+
+  group('Full SDUI Sections', () {
+    test('parseSections parses all 5 section types and skips disabled/unknown',
+        () {
+      final sections = SduiService.parseSections(<String, dynamic>{
+        'sections': [
+          {
+            'id': 'hero_1',
+            'type': 'hero_banner',
+            'enabled': true,
+            'title': 'Diwali Budget Check',
+            'subtitle': 'Track festive UPI spends live',
+            'badge': 'NEW',
+            'accentHex': '#006E5B',
+            'action': {
+              'type': 'navigate_tab',
+              'target': '2',
+              'label': 'Budgets',
+            },
+          },
+          {
+            'id': 'kpi_1',
+            'type': 'kpi_strip',
+            'enabled': true,
+            'title': 'Live Metrics',
+            'items': [
+              {'id': 'k1', 'label': 'Burn Rate', 'value': '₹1,240/d'},
+              {'id': 'k2', 'label': 'Savings', 'value': '24%'},
+            ],
+          },
+          {
+            'id': 'qa_1',
+            'type': 'quick_actions',
+            'enabled': true,
+            'items': [
+              {
+                'id': 'q1',
+                'label': 'Split Bill',
+                'icon': 'split',
+                'action': {'type': 'navigate_tab', 'target': '3'},
+              },
+            ],
+          },
+          {
+            'id': 'nudge_1',
+            'type': 'insight_nudge',
+            'enabled': true,
+            'title': 'Food spend up',
+            'subtitle': '80% of monthly budget used',
+            'action': {'type': 'filter_ledger', 'target': 'Food', 'label': 'See'},
+          },
+          {
+            'id': 'tip_1',
+            'type': 'promo_tip',
+            'enabled': true,
+            'subtitle': 'Syncs automatically across all your devices.',
+          },
+          {
+            'id': 'disabled_1',
+            'type': 'hero_banner',
+            'enabled': false,
+            'title': 'Hidden',
+          },
+          {
+            'id': 'unknown_1',
+            'type': 'non_existent_widget',
+            'enabled': true,
+          },
+        ],
+      });
+
+      expect(sections.length, 5);
+      expect(sections[0].type, SduiSectionType.heroBanner);
+      expect(sections[0].action.type, SduiActionType.navigateTab);
+      expect(sections[1].type, SduiSectionType.kpiStrip);
+      expect(sections[1].items.length, 2);
+      expect(sections[2].type, SduiSectionType.quickActions);
+      expect(sections[3].type, SduiSectionType.insightNudge);
+      expect(sections[4].type, SduiSectionType.promoTip);
+    });
+
+    test('parseSections supports legacy single-card payload', () {
+      final sections = SduiService.parseSections(<String, dynamic>{
+        'id': 'legacy_1',
+        'isActive': true,
+        'title': 'Legacy Card',
+        'subtitle': 'Still works',
+        'ctaLabel': 'Go',
+        'routeTab': 2,
+      });
+
+      expect(sections.length, 1);
+      expect(sections.first.type, SduiSectionType.heroBanner);
+      expect(sections.first.title, 'Legacy Card');
+      expect(sections.first.action.target, '2');
+    });
+
+    testWidgets('SduiSectionList renders sections and dispatches tap action',
+        (tester) async {
+      SduiAction? dispatched;
+      const sections = <SduiSection>[
+        SduiSection(
+          id: 'hero',
+          type: SduiSectionType.heroBanner,
+          enabled: true,
+          title: 'Live SDUI Banner',
+          subtitle: 'Updated without app release',
+          badge: 'LIVE',
+          action: SduiAction(
+            type: SduiActionType.navigateTab,
+            target: '2',
+            label: 'Open Budgets',
+          ),
+        ),
+        SduiSection(
+          id: 'kpi',
+          type: SduiSectionType.kpiStrip,
+          enabled: true,
+          title: 'Pulse',
+          subtitle: '',
+          items: [
+            SduiSectionItem(
+              id: 'k1',
+              label: 'Daily Avg',
+              value: '₹850',
+              icon: 'spark',
+            ),
+          ],
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: SduiSectionList(
+                sections: sections,
+                onAction: (action) => dispatched = action,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Live SDUI Banner'), findsOneWidget);
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(find.text('Daily Avg'), findsOneWidget);
+      expect(find.text('₹850'), findsOneWidget);
+
+      await tester.tap(find.text('Open Budgets'));
+      await tester.pump();
+      expect(dispatched?.type, SduiActionType.navigateTab);
+      expect(dispatched?.target, '2');
     });
   });
 }
