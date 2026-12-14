@@ -193,7 +193,7 @@ void main() {
       // 4th category is excluded because only Top 3 are shown.
       expect(find.text('Subscriptions'), findsNothing);
       expect(find.byType(LinearProgressIndicator), findsNWidgets(3));
-      expect(find.text('Tracked 100% offline • KharchaLens'), findsOneWidget);
+      expect(find.text('Synced in real time • KharchaLens'), findsOneWidget);
 
       final pngBytes = await tester.runAsync(
         () => ShareableMonthCard.capturePng(boundaryKey),

@@ -73,7 +73,7 @@ void main() {
           final guestCta = find.text('Continue without an account');
           expect(guestCta, findsOneWidget);
           expect(
-            find.text('100% ON-DEVICE · NO CLOUD'),
+            find.text('REAL-TIME CLOUD SYNC · MULTI-DEVICE'),
             findsOneWidget,
           );
 
@@ -129,6 +129,7 @@ void main() {
           overrides: [databaseProvider.overrideWithValue(db)],
         );
         addTearDown(container.dispose);
+        await container.read(authUserProvider.notifier).loadCurrentUser();
         final createdUser = container.read(authUserProvider);
         expect(createdUser, isNotNull);
         expect(createdUser!.email, 'ananya.sharma@kharchalens.in');

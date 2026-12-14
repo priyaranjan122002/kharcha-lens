@@ -220,7 +220,7 @@ class SettingsSectionsContent extends ConsumerWidget {
               icon: Icons.lock_outline_rounded,
               title: 'App lock',
               subtitle: appLockEnabled
-                  ? 'Biometrics with 4-digit offline PIN fallback'
+                  ? 'Biometrics with 4-digit PIN fallback'
                   : 'Require biometrics or a 4-digit PIN on launch',
               trailing: Switch.adaptive(
                 value: appLockEnabled,
@@ -245,7 +245,7 @@ class SettingsSectionsContent extends ConsumerWidget {
               _SettingRow(
                 icon: Icons.pin_outlined,
                 title: 'Change 4-digit PIN',
-                subtitle: 'Update your offline fallback PIN',
+                subtitle: 'Update your 4-digit fallback PIN',
                 trailing: Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
@@ -332,7 +332,7 @@ class SettingsSectionsContent extends ConsumerWidget {
             _SettingRow(
               icon: Icons.data_object_rounded,
               title: 'Export JSON',
-              subtitle: 'Full offline backup (accounts, rules, splits)',
+              subtitle: 'Full JSON backup (accounts, rules, splits)',
               trailing: Icon(
                 Icons.chevron_right_rounded,
                 size: 20,

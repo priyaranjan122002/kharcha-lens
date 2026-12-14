@@ -2,14 +2,15 @@
 
 # KharchaLens
 
-**100% Offline-First Indian UPI, Bank SMS & Personal Expense Tracker**
+**Real-Time Multi-Device Firebase Sync & SDUI Indian UPI, Bank SMS & Personal Expense Tracker**
 
 **Live Web Demo (Flutter Web): [priyaranjan122002.github.io/kharcha-lens](https://priyaranjan122002.github.io/kharcha-lens/)**
 
 [![KharchaLens CI](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml)
 [![Flutter 3.35.7](https://img.shields.io/badge/Flutter-3.35.7%20stable-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Tests 80+](https://img.shields.io/badge/Tests-80%2B%20passing-16A34A)](https://github.com/priyaranjan122002/kharcha-lens/actions)
-[![Offline-First](https://img.shields.io/badge/Offline--First-100%25%20On--Device-111827)](docs/PRIVACY_POLICY.md)
+[![Firebase Sync & SDUI](https://img.shields.io/badge/Sync-Firebase%20Real--Time%20%26%20SDUI-111827)](docs/PRIVACY_POLICY.md)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 [Live Web Demo](https://priyaranjan122002.github.io/kharcha-lens/) · [Download Android APK (v1.0.4)](https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.4) · [Privacy Policy](docs/PRIVACY_POLICY.md) · [Security Policy](SECURITY.md)
 
@@ -23,7 +24,7 @@ Most expense trackers force a bad trade-off: either upload your sensitive bank S
 
 **KharchaLens** eliminates both problems:
 
-- **Zero Cloud, Zero Bank Logins**: Every parser, rule engine, and SQLite ledger runs 100% locally on your device. Your financial data never leaves your phone.
+- **Real-Time Multi-Device Firebase Sync & SDUI**: Every parser and rule engine runs locally, while Cloud Firestore keeps your ledger, budgets, and Server-Driven UI (SDUI) configurations synchronized in real time across your devices with Google Sign-In.
 - **Built for Indian Payment Rails**: Purpose-built for Indian DLT SMS headers (`-T`, `-S`, `-P`), UPI reference numbers, VPA handles, Indian 3-2-2 number grouping (`₹1,24,500`), and integer-paise arithmetic with zero floating-point drift.
 - **No Duplicate Clutter**: Paying via GPay on an HDFC account generates both a UPI push notification and a bank SMS. KharchaLens automatically merges them into a single enriched transaction.
 
@@ -131,7 +132,8 @@ flutter build apk --release --split-per-abi
 
 ---
 
-## Privacy & Security
+## Privacy, Security & License
 
-- Read our [Privacy Policy](docs/PRIVACY_POLICY.md) to learn how KharchaLens keeps 100% of your data on-device.
+- Read our [Privacy Policy](docs/PRIVACY_POLICY.md) to learn how KharchaLens handles on-device parsing and real-time Firebase sync.
 - Read our [Security Policy](SECURITY.md) for responsible vulnerability reporting.
+- Licensed under the [Apache License, Version 2.0](LICENSE).

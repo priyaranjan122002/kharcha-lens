@@ -208,16 +208,36 @@ class HomeScreen extends ConsumerWidget {
                   KharchaSpacing.s16,
                   0,
                 ),
-                child: _PulseHeroCard(
-                  safePaise: safeToSpendPaise,
-                  spentPaise: summary.totalSpendPaise,
-                  limitPaise: budgetLimitPaise,
-                  hasBudget: hasBudget,
-                  deltaPercent: deltaPercent,
-                  prevMonthLabel: _shortMonths[prevMonthIndex],
-                  masked: isMasked,
-                  daysLeft: daysLeft,
-                  onTap: () => _showSetBudgetDialog(context, ref, period),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _PulseHeroCard(
+                      safePaise: safeToSpendPaise,
+                      spentPaise: summary.totalSpendPaise,
+                      limitPaise: budgetLimitPaise,
+                      hasBudget: hasBudget,
+                      deltaPercent: deltaPercent,
+                      prevMonthLabel: _shortMonths[prevMonthIndex],
+                      masked: isMasked,
+                      daysLeft: daysLeft,
+                      onTap: () => _showSetBudgetDialog(context, ref, period),
+                    ),
+                    if (ref.watch(sduiCardProvider).value case final sdui?
+                        when sdui.isActive) ...[
+                      const SizedBox(height: KharchaSpacing.s12),
+                      _SduiBannerCard(
+                        colors: colors,
+                        title: sdui.title,
+                        subtitle: sdui.subtitle,
+                        ctaLabel: sdui.ctaLabel,
+                        onTap: () {
+                          ref
+                              .read(appTabIndexProvider.notifier)
+                              .setTab(sdui.routeTab);
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -657,6 +677,67 @@ class _DateGroup {
 
 /// Safe-to-spend hero (mockup): label + delta badge, Allo figure,
 /// budget sub-line, progress bar. Tap opens the budget editor.
+class _SduiBannerCard extends StatelessWidget {
+  final KharchaColors colors;
+  final String title;
+  final String subtitle;
+  final String ctaLabel;
+  final VoidCallback onTap;
+
+  const _SduiBannerCard({
+    required this.colors,
+    required this.title,
+    required this.subtitle,
+    required this.ctaLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+        border: Border.all(color: colors.borderHairline, width: 1),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: KharchaTypography.titleCard.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: KharchaSpacing.s12),
+          TextButton(
+            onPressed: onTap,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: colors.brandPrimary,
+            ),
+            child: Text(ctaLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PulseHeroCard extends StatelessWidget {
   final int safePaise;
   final int spentPaise;

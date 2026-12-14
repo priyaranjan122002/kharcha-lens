@@ -312,7 +312,7 @@ class ShareableMonthCard extends StatelessWidget {
             LedgerRule(color: colors.borderHairline),
             const SizedBox(height: KharchaSpacing.s8),
             Text(
-              'Tracked 100% offline • KharchaLens',
+              'Synced in real time • KharchaLens',
               style: KharchaTypography.labelCaps.copyWith(
                 color: colors.textTertiary,
               ),

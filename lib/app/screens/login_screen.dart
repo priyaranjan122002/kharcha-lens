@@ -482,7 +482,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: KharchaSpacing.s24),
                         Center(
                           child: Text(
-                            '100% ON-DEVICE · NO CLOUD',
+                            'REAL-TIME CLOUD SYNC · MULTI-DEVICE',
                             textAlign: TextAlign.center,
                             style: KharchaTypography.labelCaps.copyWith(
                               color: colors.textTertiary,
@@ -649,7 +649,7 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
             ),
             const SizedBox(height: KharchaSpacing.s8),
             Text(
-              'Your account lives offline on this device. Enter your registered '
+              'Enter your registered '
               'email and a new password to reset it locally.',
               style: KharchaTypography.bodyDefault.copyWith(
                 color: colors.textSecondary,

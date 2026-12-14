@@ -12,6 +12,7 @@ import '../services/firebase_sync_service.dart';
 import '../services/ingestion_service.dart';
 import '../services/native_capture_bridge.dart';
 import '../services/p2p_contact_resolver.dart';
+import '../services/sdui_service.dart';
 
 /// Provides the opened native database instance (used in tests).
 ///
@@ -495,4 +496,14 @@ final recurringSubscriptionsProvider =
       )
       .toList();
   return detectRecurring(inputs);
+});
+
+/// Streams the Server-Driven UI (SDUI) home card configuration from Firestore,
+/// falling back to [SduiService.defaultHomeCard] when Firebase is uninitialized.
+final sduiServiceProvider = Provider<SduiService>((ref) {
+  return SduiService();
+});
+
+final sduiCardProvider = StreamProvider<SduiCardConfig>((ref) {
+  return ref.watch(sduiServiceProvider).watchHomeCard();
 });

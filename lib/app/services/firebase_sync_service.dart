@@ -27,6 +27,8 @@ class FirebaseSyncResult {
 class FirebaseSyncService {
   final TransactionRepository _repository;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _txSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _budgetSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _splitSubscription;
   String? _activeUid;
 
   FirebaseSyncService(this._repository);
@@ -72,6 +74,53 @@ class FirebaseSyncService {
       timestampMs: (data['timestampMs'] as num?)?.toInt() ?? nowMs,
       needsReview: (data['needsReview'] as bool?) ?? false,
       parseSource: (data['parseSource'] as String?) ?? 'cloud',
+      createdAtMs: (data['createdAtMs'] as num?)?.toInt() ?? nowMs,
+    );
+  }
+
+  /// Serializes a [BudgetRecord] into a Firestore-safe map.
+  static Map<String, dynamic> budgetToMap(BudgetRecord budget) {
+    return <String, dynamic>{
+      'id': budget.id,
+      'category': budget.category,
+      'limitPaise': budget.limitPaise,
+      'periodMonth': budget.periodMonth,
+      'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+    };
+  }
+
+  /// Deserializes a Firestore document map back into a [BudgetRecord].
+  static BudgetRecord budgetFromMap(Map<String, dynamic> data) {
+    return BudgetRecord(
+      id: (data['id'] as String?) ?? '',
+      category: (data['category'] as String?) ?? 'ALL',
+      limitPaise: (data['limitPaise'] as num?)?.toInt() ?? 0,
+      periodMonth: (data['periodMonth'] as String?) ?? 'ALL',
+    );
+  }
+
+  /// Serializes a [SplitGroupRecord] into a Firestore-safe map.
+  static Map<String, dynamic> splitGroupToMap(SplitGroupRecord group) {
+    return <String, dynamic>{
+      'id': group.id,
+      'title': group.title,
+      'totalPaise': group.totalPaise,
+      'membersJson': group.membersJson,
+      'settlementsJson': group.settlementsJson,
+      'createdAtMs': group.createdAtMs,
+      'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+    };
+  }
+
+  /// Deserializes a Firestore document map back into a [SplitGroupRecord].
+  static SplitGroupRecord splitGroupFromMap(Map<String, dynamic> data) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    return SplitGroupRecord(
+      id: (data['id'] as String?) ?? '',
+      title: (data['title'] as String?) ?? 'Split Group',
+      totalPaise: (data['totalPaise'] as num?)?.toInt() ?? 0,
+      membersJson: (data['membersJson'] as String?) ?? '[]',
+      settlementsJson: (data['settlementsJson'] as String?) ?? '[]',
       createdAtMs: (data['createdAtMs'] as num?)?.toInt() ?? nowMs,
     );
   }
@@ -122,13 +171,77 @@ class FirebaseSyncService {
         onDataChanged();
       }
     });
+
+    _budgetSubscription = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('budgets')
+        .snapshots()
+        .listen((snapshot) {
+      var changed = false;
+      final existingById = {
+        for (final b in _repository.listBudgets()) b.id: b,
+      };
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        if (data['id'] == null) {
+          data['id'] = doc.id;
+        }
+        final remoteBudget = budgetFromMap(data);
+        if (remoteBudget.id.isEmpty) continue;
+
+        final existing = existingById[remoteBudget.id];
+        if (existing == null ||
+            existing.category != remoteBudget.category ||
+            existing.limitPaise != remoteBudget.limitPaise ||
+            existing.periodMonth != remoteBudget.periodMonth) {
+          _repository.upsertBudget(remoteBudget);
+          changed = true;
+        }
+      }
+      if (changed) {
+        onDataChanged();
+      }
+    });
+
+    _splitSubscription = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('splits')
+        .snapshots()
+        .listen((snapshot) {
+      var changed = false;
+      final existingIds = {
+        for (final s in _repository.listSplitGroups()) s.id,
+      };
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        if (data['id'] == null) {
+          data['id'] = doc.id;
+        }
+        final remoteSplit = splitGroupFromMap(data);
+        if (remoteSplit.id.isEmpty) continue;
+
+        if (!existingIds.contains(remoteSplit.id)) {
+          _repository.insertSplitGroup(remoteSplit);
+          changed = true;
+        }
+      }
+      if (changed) {
+        onDataChanged();
+      }
+    });
   }
 
-  /// Stops any active real-time Firestore listener.
+  /// Stops any active real-time Firestore listeners.
   Future<void> stopRealtimeSync() async {
     _activeUid = null;
     await _txSubscription?.cancel();
     _txSubscription = null;
+    await _budgetSubscription?.cancel();
+    _budgetSubscription = null;
+    await _splitSubscription?.cancel();
+    _splitSubscription = null;
   }
 
   /// Mirrors a single [TransactionRecord] to `users/{uid}/transactions/{id}`.
@@ -175,18 +288,42 @@ class FirebaseSyncService {
     }
 
     final allTx = _repository.listTransactions(limit: 500);
-    if (allTx.isEmpty) {
+    final allBudgets = _repository.listBudgets();
+    final allSplits = _repository.listSplitGroups();
+    final totalCount = allTx.length + allBudgets.length + allSplits.length;
+    if (totalCount == 0) {
       return const FirebaseSyncResult(syncedCount: 0);
     }
 
     final db = FirebaseFirestore.instance;
     final batch = db.batch();
-    final col = db.collection('users').doc(uid).collection('transactions');
+    final userDoc = db.collection('users').doc(uid);
+
+    final txCol = userDoc.collection('transactions');
     for (final tx in allTx) {
-      batch.set(col.doc(tx.id), transactionToMap(tx), SetOptions(merge: true));
+      batch.set(txCol.doc(tx.id), transactionToMap(tx), SetOptions(merge: true));
     }
+
+    final budgetCol = userDoc.collection('budgets');
+    for (final budget in allBudgets) {
+      batch.set(
+        budgetCol.doc(budget.id),
+        budgetToMap(budget),
+        SetOptions(merge: true),
+      );
+    }
+
+    final splitCol = userDoc.collection('splits');
+    for (final split in allSplits) {
+      batch.set(
+        splitCol.doc(split.id),
+        splitGroupToMap(split),
+        SetOptions(merge: true),
+      );
+    }
+
     await batch.commit();
 
-    return FirebaseSyncResult(syncedCount: allTx.length);
+    return FirebaseSyncResult(syncedCount: totalCount);
   }
 }

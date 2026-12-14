@@ -186,7 +186,7 @@ class _ProfileIdentity extends StatelessWidget {
     return switch (type) {
       AuthProviderType.google => 'Google Account',
       AuthProviderType.email => 'Email Account',
-      AuthProviderType.guest || null => 'Offline Guest',
+      AuthProviderType.guest || null => 'Guest Account',
     };
   }
 
@@ -195,7 +195,7 @@ class _ProfileIdentity extends StatelessWidget {
     final colors = KharchaColors.of(context);
     final displayName = user?.displayName.trim().isNotEmpty == true
         ? user!.displayName.trim()
-        : 'Offline Guest';
+        : 'Guest Account';
     final initials = displayName
         .split(' ')
         .where((w) => w.isNotEmpty)
@@ -285,7 +285,7 @@ class _ProfileIdentity extends StatelessWidget {
                     ),
                   const SizedBox(height: KharchaSpacing.s4),
                   Text(
-                    'On-device only · No cloud',
+                    'Real-time cloud sync enabled',
                     style: KharchaTypography.bodyDefault.copyWith(
                       color: colors.semanticCredit,
                       fontSize: 12,

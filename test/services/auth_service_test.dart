@@ -493,6 +493,7 @@ void main() {
         overrides: [databaseProvider.overrideWithValue(db)],
       );
       addTearDown(container2.dispose);
+      await container2.read(authUserProvider.notifier).loadCurrentUser();
 
       final restored = container2.read(authUserProvider);
       expect(restored, isNotNull);
