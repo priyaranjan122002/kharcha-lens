@@ -138,7 +138,11 @@ class FirebaseSyncService {
     _activeUid = uid;
 
     // Push any local transactions created before sign-in.
-    unawaited(syncAll(uid: uid));
+    unawaited(
+      syncAll(uid: uid).catchError(
+        (Object _) => const FirebaseSyncResult(syncedCount: 0),
+      ),
+    );
 
     _txSubscription = FirebaseFirestore.instance
         .collection('users')
@@ -296,33 +300,52 @@ class FirebaseSyncService {
     }
 
     final db = FirebaseFirestore.instance;
-    final batch = db.batch();
     final userDoc = db.collection('users').doc(uid);
-
     final txCol = userDoc.collection('transactions');
-    for (final tx in allTx) {
-      batch.set(txCol.doc(tx.id), transactionToMap(tx), SetOptions(merge: true));
+    final budgetCol = userDoc.collection('budgets');
+    final splitCol = userDoc.collection('splits');
+
+    const maxBatchOps = 450;
+    var batch = db.batch();
+    var ops = 0;
+
+    Future<void> flushIfFull() async {
+      if (ops >= maxBatchOps) {
+        await batch.commit();
+        batch = db.batch();
+        ops = 0;
+      }
     }
 
-    final budgetCol = userDoc.collection('budgets');
+    for (final tx in allTx) {
+      batch.set(txCol.doc(tx.id), transactionToMap(tx), SetOptions(merge: true));
+      ops++;
+      await flushIfFull();
+    }
+
     for (final budget in allBudgets) {
       batch.set(
         budgetCol.doc(budget.id),
         budgetToMap(budget),
         SetOptions(merge: true),
       );
+      ops++;
+      await flushIfFull();
     }
 
-    final splitCol = userDoc.collection('splits');
     for (final split in allSplits) {
       batch.set(
         splitCol.doc(split.id),
         splitGroupToMap(split),
         SetOptions(merge: true),
       );
+      ops++;
+      await flushIfFull();
     }
 
-    await batch.commit();
+    if (ops > 0) {
+      await batch.commit();
+    }
 
     return FirebaseSyncResult(syncedCount: totalCount);
   }
