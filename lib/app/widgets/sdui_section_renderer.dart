@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_shell.dart';
 import '../services/sdui_service.dart';
+import '../theme/kharchalens_theme.dart';
 
-/// Renders a list of Server-Driven UI [SduiSection]s on the Home screen.
+/// Renders a list of Server-Driven UI [SduiSection]s on the Home screen
+/// using Passbook/Cashew design tokens and WCAG-compliant touch targets.
 class SduiSectionList extends ConsumerWidget {
   final List<SduiSection> sections;
   final void Function(SduiAction action)? onAction;
@@ -27,7 +29,7 @@ class SduiSectionList extends ConsumerWidget {
             section: sections[i],
             onAction: (action) => _dispatchAction(context, ref, action),
           ),
-          if (i < sections.length - 1) const SizedBox(height: 12),
+          if (i < sections.length - 1) const SizedBox(height: KharchaSpacing.s12),
         ],
       ],
     );
@@ -67,19 +69,6 @@ class _SduiSectionCard extends StatelessWidget {
     required this.onAction,
   });
 
-  Color _resolveAccent(BuildContext context) {
-    final hex = section.accentHex;
-    if (hex != null && hex.isNotEmpty) {
-      final cleaned = hex.replaceFirst('#', '');
-      final value = int.tryParse(
-        cleaned.length == 6 ? 'FF$cleaned' : cleaned,
-        radix: 16,
-      );
-      if (value != null) return Color(value);
-    }
-    return Theme.of(context).colorScheme.primary;
-  }
-
   @override
   Widget build(BuildContext context) {
     switch (section.type) {
@@ -97,152 +86,141 @@ class _SduiSectionCard extends StatelessWidget {
   }
 
   Widget _buildHeroBanner(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = _resolveAccent(context);
+    final colors = KharchaColors.of(context);
     final hasAction = section.action.type != SduiActionType.none;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: hasAction ? () => onAction(section.action) : null,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              accent.withValues(alpha: 0.14),
-              theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
-            ],
-          ),
-          border: Border.all(
-            color: accent.withValues(alpha: 0.24),
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (section.badge != null && section.badge!.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        section.badge!,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
+    return Container(
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+        border: Border.all(color: colors.borderHairline),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (section.badge != null && section.badge!.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: KharchaSpacing.s8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KharchaSpacing.s8,
+                      vertical: 3,
                     ),
-                  if (section.title.isNotEmpty)
-                    Text(
-                      section.title,
-                      style: theme.textTheme.titleMedium?.copyWith(
+                    decoration: BoxDecoration(
+                      color: colors.surfacePrimary,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: colors.borderHairline),
+                    ),
+                    child: Text(
+                      section.badge!,
+                      style: KharchaTypography.labelMeta.copyWith(
+                        color: colors.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  if (section.subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      section.subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  ),
+                if (section.title.isNotEmpty)
+                  Text(
+                    section.title,
+                    style: KharchaTypography.titleCard.copyWith(
+                      color: colors.textPrimary,
                     ),
-                  ],
+                  ),
+                if (section.subtitle.isNotEmpty) ...[
+                  const SizedBox(height: KharchaSpacing.s4),
+                  Text(
+                    section.subtitle,
+                    style: KharchaTypography.bodyDefault.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
                 ],
+              ],
+            ),
+          ),
+          if (hasAction) ...[
+            const SizedBox(width: KharchaSpacing.s12),
+            FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: () => onAction(section.action),
+              child: Text(
+                section.action.label.isNotEmpty
+                    ? section.action.label
+                    : 'Open',
               ),
             ),
-            if (hasAction) ...[
-              const SizedBox(width: 12),
-              FilledButton.tonal(
-                onPressed: () => onAction(section.action),
-                child: Text(
-                  section.action.label.isNotEmpty
-                      ? section.action.label
-                      : 'Open',
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildKpiStrip(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = KharchaColors.of(context);
     if (section.items.isEmpty) return const SizedBox.shrink();
+    final visibleItems = section.items.take(3).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (section.title.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              section.title,
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurfaceVariant,
+          Semantics(
+            header: true,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: KharchaSpacing.s8),
+              child: Text(
+                section.title,
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.textSecondary,
+                ),
               ),
             ),
           ),
         Row(
           children: [
-            for (var i = 0; i < section.items.length; i++) ...[
+            for (var i = 0; i < visibleItems.length; i++) ...[
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                    horizontal: KharchaSpacing.s12,
+                    vertical: KharchaSpacing.s8,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant
-                          .withValues(alpha: 0.4),
-                    ),
+                    color: colors.surfacePrimary,
+                    borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+                    border: Border.all(color: colors.borderHairline),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        section.items[i].label,
-                        maxLines: 1,
+                        visibleItems[i].label,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        style: KharchaTypography.labelMeta.copyWith(
+                          color: colors.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: KharchaSpacing.s4),
                       Text(
-                        section.items[i].value,
+                        visibleItems[i].value,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontFamily: 'SpaceMono',
-                          fontWeight: FontWeight.w700,
+                        style: KharchaTypography.moneyHero.copyWith(fontSize: 16).copyWith(
+                          color: colors.textPrimary,
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-              if (i < section.items.length - 1) const SizedBox(width: 8),
+              if (i < visibleItems.length - 1)
+                const SizedBox(width: KharchaSpacing.s8),
             ],
           ],
         ),
@@ -251,19 +229,22 @@ class _SduiSectionCard extends StatelessWidget {
   }
 
   Widget _buildQuickActions(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = KharchaColors.of(context);
     if (section.items.isEmpty) return const SizedBox.shrink();
 
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: KharchaSpacing.s8,
+      runSpacing: KharchaSpacing.s8,
       children: [
         for (final item in section.items)
           ActionChip(
-            avatar: Icon(
-              _iconFor(item.icon),
-              size: 16,
-              color: theme.colorScheme.primary,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            avatar: ExcludeSemantics(
+              child: Icon(
+                _iconFor(item.icon),
+                size: 16,
+                color: colors.brandPrimary,
+              ),
             ),
             label: Text(item.label),
             onPressed: item.action.type == SduiActionType.none
@@ -275,21 +256,29 @@ class _SduiSectionCard extends StatelessWidget {
   }
 
   Widget _buildInsightNudge(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = _resolveAccent(context);
+    final colors = KharchaColors.of(context);
     final hasAction = section.action.type != SduiActionType.none;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: KharchaSpacing.s12,
+        vertical: KharchaSpacing.s12,
+      ),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: 0.28)),
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+        border: Border.all(color: colors.borderHairline),
       ),
       child: Row(
         children: [
-          Icon(Icons.auto_awesome_rounded, color: accent, size: 20),
-          const SizedBox(width: 10),
+          ExcludeSemantics(
+            child: Icon(
+              Icons.insights_rounded,
+              color: colors.brandPrimary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: KharchaSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,15 +286,15 @@ class _SduiSectionCard extends StatelessWidget {
                 if (section.title.isNotEmpty)
                   Text(
                     section.title,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    style: KharchaTypography.titleCard.copyWith(
+                      color: colors.textPrimary,
                     ),
                   ),
                 if (section.subtitle.isNotEmpty)
                   Text(
                     section.subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    style: KharchaTypography.bodyDefault.copyWith(
+                      color: colors.textSecondary,
                     ),
                   ),
               ],
@@ -313,6 +302,9 @@ class _SduiSectionCard extends StatelessWidget {
           ),
           if (hasAction)
             TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+              ),
               onPressed: () => onAction(section.action),
               child: Text(
                 section.action.label.isNotEmpty
@@ -326,29 +318,29 @@ class _SduiSectionCard extends StatelessWidget {
   }
 
   Widget _buildPromoTip(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = KharchaColors.of(context);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(KharchaSpacing.s12),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(KharchaRadius.heroCard),
+        border: Border.all(color: colors.borderHairline),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.tips_and_updates_outlined,
-            size: 18,
-            color: theme.colorScheme.primary,
+          ExcludeSemantics(
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 18,
+              color: colors.textSecondary,
+            ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: KharchaSpacing.s12),
           Expanded(
             child: Text(
               section.subtitle.isNotEmpty ? section.subtitle : section.title,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              style: KharchaTypography.bodyDefault.copyWith(
+                color: colors.textSecondary,
               ),
             ),
           ),
