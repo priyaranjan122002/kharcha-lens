@@ -74,45 +74,44 @@ class KharchaColors extends ThemeExtension<KharchaColors> {
     required this.accentMargin,
   });
 
-  /// Light — modern grouped style (locked Dec 2026): grey canvas, white
-  /// cards, ink-black primary actions, blue focus.
+  /// Light — Warm Alabaster (Atelier Ledger).
   static const KharchaColors light = KharchaColors(
-    bgCanvas: Color(0xFFF7F8FA),
+    bgCanvas: Color(0xFFF6F5F1),
     surfacePrimary: Color(0xFFFFFFFF),
     surfaceElevated: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFECECF0),
-    borderHairline: Color(0xFFE7E7EC),
-    borderFocus: Color(0xFF2563EB),
-    textPrimary: Color(0xFF111827),
-    textSecondary: Color(0xFF4B5563),
-    textTertiary: Color(0xFF4B5563),
-    brandPrimary: Color(0xFF2563EB),
+    surfaceSubtle: Color(0xFFECEAE3),
+    borderHairline: Color(0xFFE8E6DF),
+    borderFocus: Color(0xFF0F7656),
+    textPrimary: Color(0xFF111318),
+    textSecondary: Color(0xFF555D6B),
+    textTertiary: Color(0xFF646E7A),
+    brandPrimary: Color(0xFF0F7656),
     brandOnPrimary: Color(0xFFFFFFFF),
-    brandTint: Color(0xFFEFF6FF),
-    semanticCredit: Color(0xFF15803D),
-    semanticDebitAlert: Color(0xFFB91C1C),
-    semanticWarning: Color(0xFF92400E),
+    brandTint: Color(0xFFE6F4EF),
+    semanticCredit: Color(0xFF0B7D54),
+    semanticDebitAlert: Color(0xFFC93B3B),
+    semanticWarning: Color(0xFFB45309),
     accentMargin: Color(0xFFD1D1D6),
   );
 
-  /// Dark — iOS grouped dark: near-black canvas, lifted grey cards.
+  /// Dark — Obsidian Vault (Atelier Ledger).
   static const KharchaColors dark = KharchaColors(
-    bgCanvas: Color(0xFF0E1015),
-    surfacePrimary: Color(0xFF1C1C1E),
-    surfaceElevated: Color(0xFF2C2C2E),
-    surfaceSubtle: Color(0xFF2C2C2E),
-    borderHairline: Color(0xFF38383A),
-    borderFocus: Color(0xFF0A84FF),
-    textPrimary: Color(0xFFF2F2F7),
-    textSecondary: Color(0xFFAEAEB2),
-    textTertiary: Color(0xFF9CA3AF),
-    brandPrimary: Color(0xFFF2F2F7),
-    brandOnPrimary: Color(0xFF111111),
-    brandTint: Color(0xFF1C2B4A),
-    semanticCredit: Color(0xFF6ED3A8),
-    semanticDebitAlert: Color(0xFFF87171),
-    semanticWarning: Color(0xFFF0B45A),
-    accentMargin: Color(0xFF48484A),
+    bgCanvas: Color(0xFF090B0F),
+    surfacePrimary: Color(0xFF12151C),
+    surfaceElevated: Color(0xFF1A1F29),
+    surfaceSubtle: Color(0xFF1E2530),
+    borderHairline: Color(0xFF232933),
+    borderFocus: Color(0xFF2EE59D),
+    textPrimary: Color(0xFFEDF1F5),
+    textSecondary: Color(0xFF9CA6B5),
+    textTertiary: Color(0xFF6E7889),
+    brandPrimary: Color(0xFF2EE59D),
+    brandOnPrimary: Color(0xFF062116),
+    brandTint: Color(0xFF0D2920),
+    semanticCredit: Color(0xFF2EE59D),
+    semanticDebitAlert: Color(0xFFF26D6D),
+    semanticWarning: Color(0xFFF5B74B),
+    accentMargin: Color(0xFF2A313D),
   );
 
   static KharchaColors of(BuildContext context) {
