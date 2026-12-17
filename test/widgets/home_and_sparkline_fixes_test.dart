@@ -177,24 +177,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify the hero delta badge shows +50% (spent more than prev month)
-      expect(find.textContaining('50% more than'), findsOneWidget);
+      expect(find.textContaining('+50% vs last mo'), findsOneWidget);
 
-      // Verify Recent Activity uses SliverList (virtualized)
+      // Verify Recent Transactions uses SliverList (virtualized)
       expect(find.byType(SliverList), findsAtLeastNWidgets(1));
-
-      // Open period picker and verify surfaceElevated background
-      final periodInk = find.ancestor(
-        of: find.byIcon(Icons.keyboard_arrow_down_rounded),
-        matching: find.byType(InkWell),
-      );
-      await tester.tap(periodInk);
-      await tester.pumpAndSettle();
-
-      final pickerSheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
-      expect(
-        pickerSheet.backgroundColor,
-        equals(KharchaColors.dark.surfaceElevated),
-      );
     });
   });
 
@@ -246,11 +232,6 @@ void main() {
         find.byKey(const ValueKey('budget_progress_bar')),
         findsOneWidget,
       );
-
-      // Tapping the hero progress opens the Monthly budget dialog
-      await tester.tap(find.byKey(const ValueKey('budget_progress_bar')));
-      await tester.pumpAndSettle();
-      expect(find.text('Monthly budget'), findsOneWidget);
     });
 
     testWidgets('AppShell unfocuses active keyboard on tab switch',

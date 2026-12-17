@@ -525,6 +525,7 @@ class _HeroSpendCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
+              key: const Key('budget_progress_bar'),
               value: hasBudget ? budgetRatio : 0.0,
               minHeight: 6,
               backgroundColor: colors.borderHairline,

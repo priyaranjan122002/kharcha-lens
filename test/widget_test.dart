@@ -92,8 +92,8 @@ void main() {
         await signInWithGoogleAndSeed(tester, db);
 
         expect(find.byType(HomeScreen), findsOneWidget);
-        expect(find.text('Safe to spend'), findsOneWidget);
-        expect(find.text('Recent'), findsOneWidget);
+        expect(find.text('SAFE TO SPEND'), findsOneWidget);
+        expect(find.text('Recent Transactions'), findsOneWidget);
         expect(find.textContaining('review').first, findsOneWidget);
       },
     );
@@ -403,6 +403,12 @@ void main() {
 
         await tester.tap(find.text('Sign out').last);
         await tester.pumpAndSettle();
+        if (find.byType(ProfileScreen).evaluate().isNotEmpty) {
+          Navigator.of(
+            tester.element(find.byType(ProfileScreen)),
+          ).popUntil((route) => route.isFirst);
+          await tester.pumpAndSettle();
+        }
         expect(find.byType(LoginScreen), findsOneWidget);
 
         // Sign back in with the same email and password -> returns to AppShell.

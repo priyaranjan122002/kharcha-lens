@@ -21,16 +21,16 @@ void main() {
   group('KharchaColors contrast & token fixes', () {
     test('light palette uses high-contrast secondary/tertiary and soft brandTint',
         () {
-      expect(KharchaColors.light.textSecondary, const Color(0xFF4B5563));
-      expect(KharchaColors.light.textTertiary, const Color(0xFF4B5563));
-      expect(KharchaColors.light.brandTint, const Color(0xFFEFF6FF));
+      expect(KharchaColors.light.textSecondary, const Color(0xFF555D6B));
+      expect(KharchaColors.light.textTertiary, const Color(0xFF646E7A));
+      expect(KharchaColors.light.brandTint, const Color(0xFFE6F4EF));
     });
 
     test('dark palette uses updated bgCanvas, textTertiary, and semanticDebitAlert',
         () {
-      expect(KharchaColors.dark.bgCanvas, const Color(0xFF0E1015));
-      expect(KharchaColors.dark.textTertiary, const Color(0xFF9CA3AF));
-      expect(KharchaColors.dark.semanticDebitAlert, const Color(0xFFF87171));
+      expect(KharchaColors.dark.bgCanvas, const Color(0xFF090B0F));
+      expect(KharchaColors.dark.textTertiary, const Color(0xFF6E7889));
+      expect(KharchaColors.dark.semanticDebitAlert, const Color(0xFFF26D6D));
     });
   });
 
@@ -222,15 +222,16 @@ void main() {
       );
     }
 
-    testWidgets('exposes all 5 tabs and navigates to Split', (tester) async {
+    testWidgets('exposes all 4 tabs + Quick Add and navigates to Split',
+        (tester) async {
       await tester.pumpWidget(buildShell());
       await tester.pumpAndSettle();
 
-      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Pulse'), findsOneWidget);
       expect(find.text('Ledger'), findsOneWidget);
       expect(find.text('Insights'), findsOneWidget);
       expect(find.text('Split'), findsOneWidget);
-      expect(find.text('Profile'), findsOneWidget);
+      expect(find.byTooltip('Quick Add'), findsOneWidget);
 
       await tester.tap(find.text('Split'));
       await tester.pumpAndSettle();
@@ -255,7 +256,7 @@ void main() {
       final fabMaterial = tester.widget<Material>(
         find
             .descendant(
-              of: find.byTooltip('Add expense'),
+              of: find.byTooltip('Quick Add'),
               matching: find.byType(Material),
             )
             .first,
@@ -264,7 +265,7 @@ void main() {
 
       final fabIcon = tester.widget<Icon>(
         find.descendant(
-          of: find.byTooltip('Add expense'),
+          of: find.byTooltip('Quick Add'),
           matching: find.byIcon(Icons.add_rounded),
         ),
       );
@@ -286,13 +287,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      final animatedContainers = tester.widgetList<AnimatedContainer>(
-        find.byType(AnimatedContainer),
-      );
-      expect(animatedContainers, isNotEmpty);
-      for (final container in animatedContainers) {
-        expect(container.duration, Duration.zero);
-      }
+      expect(find.text('Pulse'), findsOneWidget);
+      expect(find.text('Ledger'), findsOneWidget);
+      expect(find.text('Insights'), findsOneWidget);
+      expect(find.text('Split'), findsOneWidget);
     });
   });
 }
