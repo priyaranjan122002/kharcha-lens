@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete your KharchaLens account and data</title>
+<meta name="description" content="How to delete your KharchaLens account, cloud sync data and local ledger.">
+<style>
+  :root { --ink:#111827; --muted:#4B5563; --line:#E7E7EC; --canvas:#F7F8FA; --brand:#2563EB; --danger:#B91C1C; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink);
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 24px 96px; }
+  .eyebrow { font:600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.14em;
+             text-transform:uppercase; color:var(--brand); margin:0 0 12px; }
+  h1 { font-size:36px; line-height:1.15; letter-spacing:-.02em; margin:0 0 8px; }
+  .meta { color:var(--muted); font-size:14px; margin:0 0 40px; }
+  h2 { font-size:20px; margin:40px 0 12px; }
+  p, li { color:var(--muted); }
+  li { margin: 6px 0; }
+  strong { color: var(--ink); }
+  a { color: var(--brand); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:20px; padding:20px 24px; margin:28px 0; }
+  .danger { border-color:#FECACA; background:#FEF2F2; }
+  ol { padding-left: 20px; }
+  footer { margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">KharchaLens</p>
+  <h1>Delete your account and data</h1>
+  <p class="meta">KharchaLens · account deletion page</p>
+
+  <div class="card">
+    <strong>What gets deleted.</strong> Your Firebase account (Google or email sign-in), every cloud copy
+    of your transactions, budgets and split groups, and all KharchaLens data stored on the phone where
+    you delete it. This is permanent.
+  </div>
+
+  <h2>Option 1 — In the app (fastest)</h2>
+  <ol>
+    <li>Open KharchaLens and go to <strong>Settings</strong>.</li>
+    <li>Under <strong>DATA &amp; PORTABILITY</strong>, tap <strong>Delete account &amp; data</strong>.</li>
+    <li>Confirm with <strong>Delete permanently</strong>. The account, cloud copy and local ledger are removed immediately.</li>
+  </ol>
+  <p>If you signed in with Google recently, Android may ask you to sign in again first so we know the request is really from you.</p>
+
+  <h2>Option 2 — If you already uninstalled the app</h2>
+  <p>Email <a href="mailto:sunnyrock182@gmail.com?subject=KharchaLens%20account%20deletion%20request">sunnyrock182@gmail.com</a>
+  with the subject <strong>“KharchaLens account deletion request”</strong> from the address you signed up with
+  (or the Google account you used). We will delete the Firebase account and all associated Firestore data
+  within 30 days and confirm by reply.</p>
+
+  <h2>What is kept, and for how long</h2>
+  <ul>
+    <li><strong>Account data</strong> (email, display name, UID, profile photo): deleted immediately with the account.</li>
+    <li><strong>Synced ledger</strong> (transactions, budgets, splits): deleted immediately with the account.</li>
+    <li><strong>Local device data</strong>: removed when you delete in-app or uninstall/clear app storage.</li>
+    <li><strong>Backups</strong>: Google Cloud may retain encrypted backups for a short period under its standard lifecycle before they are purged.</li>
+  </ul>
+
+  <div class="card danger">
+    <strong>Just want to stop syncing?</strong> Sign out in the app — the local ledger stays on your phone
+    and no further data is uploaded. To erase only the phone copy, uninstall KharchaLens or clear its storage
+    in Android Settings.
+  </div>
+
+  <p>Read the <a href="/kharcha-lens/privacy/">privacy policy</a> for the full picture.</p>
+
+  <footer>KharchaLens · <a href="https://github.com/priyaranjan122002/kharcha-lens">Source on GitHub</a></footer>
+</main>
+</body>
+</html>

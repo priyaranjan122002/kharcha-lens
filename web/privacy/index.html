@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy — KharchaLens</title>
-<meta name="description" content="KharchaLens privacy policy: an offline-first UPI expense tracker. Your financial data stays on your phone.">
+<meta name="description" content="KharchaLens privacy policy: offline-first UPI expense tracking, optional account sync, and how to delete your data.">
 <style>
   :root { --ink:#111827; --muted:#4B5563; --line:#E7E7EC; --canvas:#F7F8FA; --brand:#2563EB; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--canvas); color:var(--ink);
          font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 56px 24px 96px; }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 24px 96px; }
   .eyebrow { font:600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.14em;
              text-transform:uppercase; color:var(--brand); margin:0 0 12px; }
   h1 { font-size:38px; line-height:1.15; letter-spacing:-.02em; margin:0 0 8px; }
@@ -30,51 +30,67 @@
 <main>
   <p class="eyebrow">KharchaLens</p>
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective 10 December 2026 · Applies to the KharchaLens Android app and web demo</p>
+  <p class="meta">Effective 18 December 2026 · Applies to the KharchaLens Android app and web demo</p>
 
   <div class="card">
-    <strong>The one-line version.</strong> KharchaLens has no account, no server and no telemetry.
-    Everything it reads is parsed and stored on your device, and it never leaves.
+    <strong>The short version.</strong> KharchaLens works fully offline in guest mode — everything stays
+    on your device. If you choose to sign in with Google or email, your transactions, budgets and split
+    groups are synced to your private Firebase (Google Cloud Firestore) space so you can restore them,
+    and you can delete the account and all of that data from Settings or from our
+    <a href="/kharcha-lens/delete-account/">account deletion page</a>.
   </div>
 
-  <h2>1. What KharchaLens stores</h2>
+  <h2>1. Information we handle</h2>
+  <p><strong>Stored on your device.</strong> Whether or not you sign in, KharchaLens keeps a local
+  SQLite database in the app's private storage containing:</p>
   <ul>
-    <li><strong>Transactions</strong> you add manually or that are captured from your own payment notifications and SMS: amount, merchant, category, date, and account.</li>
-    <li><strong>Your settings</strong>: budgets, smart rules, categories, theme, and the app-lock preference.</li>
-    <li><strong>An app-lock PIN</strong>, stored only as a salted SHA-256 hash — never in plain text.</li>
+    <li>Transactions you add manually or that are captured from your payment notifications and SMS: amount, merchant, category, date, payment method and account.</li>
+    <li>Budgets, smart rules, categories, split groups and your app settings (theme, app-lock preference).</li>
+    <li>An app-lock PIN, stored only as a salted SHA-256 hash — never in plain text.</li>
   </ul>
-  <p>All of this lives in a local SQLite database in the app's private storage. Android Auto Backup and device-to-device transfer are disabled, so the database is not copied off the device by the operating system.</p>
+  <p>Android Auto Backup and device-to-device transfer are disabled, so the operating system does not copy this database off the device.</p>
 
-  <h2>2. What KharchaLens reads, and why</h2>
-  <p><strong>Notification access.</strong> When you grant it, Android lets the app read the text of notifications. KharchaLens only keeps messages that parse as a payment from a bank or UPI app (GPay, PhonePe, Paytm, CRED, Amazon Pay, BHIM and similar). Anything that does not parse as a payment is discarded immediately and never written to storage.</p>
-  <p><strong>SMS.</strong> If you grant SMS permission, KharchaLens reads bank and UPI messages to build your history, and can re-scan the inbox on request. Messages that are not financial are ignored.</p>
-  <p><strong>Contacts.</strong> If you grant contacts permission, KharchaLens can show a saved contact name in place of a phone number for a transfer. Contact data is read at that moment and is not copied into the database.</p>
-  <p><strong>Biometrics.</strong> If you enable the app lock, the app asks Android to confirm your fingerprint or device PIN. KharchaLens never receives or stores biometric data.</p>
-  <p>Every permission is optional. The app is fully usable with manual entry alone, and you can revoke any of them from Android Settings at any time.</p>
-
-  <h2>3. What KharchaLens never does</h2>
+  <p><strong>If you create an account.</strong> Signing in uses Firebase Authentication, provided by Google LLC. We receive and store:</p>
   <ul>
-    <li>No servers, no cloud sync, no remote database.</li>
-    <li>No analytics, crash reporting, advertising SDKs or tracking pixels.</li>
-    <li>No account, sign-in, email or phone number collection.</li>
-    <li>No sale, sharing or transfer of your data to anyone — there is nothing to sell.</li>
-    <li>No third-party SDKs that receive your financial data.</li>
+    <li>Your email address and display name (from Google Sign-In or entered at sign-up).</li>
+    <li>Your Firebase user ID (UID) and a profile photo if you set one.</li>
+    <li>Your account creation time.</li>
   </ul>
+  <p>Guest mode creates a local-only profile; it is not uploaded and can be removed by clearing app data.</p>
 
-  <h2>4. Data you choose to export</h2>
+  <p><strong>If you are signed in.</strong> The app mirrors your transactions (amount, merchant, category, payment method, timestamps), budgets and split groups to Cloud Firestore under <code>users/{your UID}</code>, so they can be restored on a reinstall or another device. Firebase may also process an app-instance identifier to deliver this service.</p>
+
+  <p><strong>What is not collected.</strong> We do not collect precise location, contacts lists, browsing history, advertising identifiers, or any analytics or crash telemetry. We do not sell or rent data to anyone, and we do not use your data for advertising.</p>
+
+  <h2>2. Permissions the app may ask for</h2>
+  <p><strong>Notification access (optional).</strong> When you grant it, Android lets the app read the text of notifications. KharchaLens only keeps messages that parse as a payment from a bank or UPI app (GPay, PhonePe, Paytm, CRED, Amazon Pay, BHIM and similar). Anything that does not parse as a payment is discarded immediately and never written to storage.</p>
+  <p><strong>SMS (optional).</strong> If you grant SMS permission, KharchaLens reads bank and UPI messages to build your history, and can re-scan the inbox on request. Messages that are not financial are ignored.</p>
+  <p><strong>Contacts (optional).</strong> If you grant contacts permission, KharchaLens can show a saved contact name in place of a phone number for a transfer. Contact data is read at that moment and is not copied into the database.</p>
+  <p><strong>Biometrics (optional).</strong> If you enable the app lock, Android confirms your fingerprint or device PIN. KharchaLens never receives or stores biometric data.</p>
+  <p>Every permission is optional. The app is fully usable with manual entry alone, and you can revoke any of them in Android Settings at any time. Declining notification or SMS access simply leaves those messages unread.</p>
+
+  <h2>3. Service providers</h2>
+  <p>When you use an account, Firebase Authentication and Cloud Firestore (Google LLC) process the data described above on our behalf as a service provider. Data is transmitted over HTTPS/TLS. We do not share data with any other third party, and there are no advertising or analytics partners.</p>
+
+  <h2>4. How long data is kept and how to delete it</h2>
+  <ul>
+    <li><strong>In the app:</strong> Settings → Data &amp; portability → Delete account &amp; data. This permanently deletes your Firebase account, every Firestore document under <code>users/{your UID}</code>, and all local data on that phone.</li>
+    <li><strong>On the web:</strong> you can request deletion at <a href="/kharcha-lens/delete-account/">/delete-account/</a> even if you have already uninstalled the app.</li>
+    <li><strong>Guest mode:</strong> clearing app storage or uninstalling KharchaLens removes the local database, settings and PIN hash.</li>
+  </ul>
+  <p>Signing out stops cloud sync but leaves your local ledger on the device. Data is retained only for as long as you keep the account; deleted accounts are removed immediately, with short-lived backups purged on Google's standard cycle.</p>
+
+  <h2>5. Data you choose to export</h2>
   <p>CSV and JSON exports are created on your device and handed to the share sheet or clipboard at your request. Once exported, the file is outside KharchaLens and is governed by wherever you send it.</p>
-
-  <h2>5. Deleting your data</h2>
-  <p>Transactions can be deleted individually. Clearing app storage or uninstalling KharchaLens removes the database, settings and PIN hash permanently. Because nothing is stored on a server, there is no remote copy and no deletion request to make.</p>
 
   <h2>6. Children</h2>
   <p>KharchaLens is a personal finance tool and is not directed at children under 13. It does not knowingly collect information from children.</p>
 
   <h2>7. Changes to this policy</h2>
-  <p>If a future version changes what the app reads or stores, this page will be updated before that version ships, and the effective date above will change.</p>
+  <p>If a future version changes what the app collects or stores, this page will be updated before that version ships, and the effective date above will change.</p>
 
   <h2>8. Contact</h2>
-  <p>Questions about this policy or the app: open an issue at
+  <p>Questions about this policy, or deletion requests once the app is uninstalled: open an issue at
   <a href="https://github.com/priyaranjan122002/kharcha-lens/issues">github.com/priyaranjan122002/kharcha-lens</a>.</p>
 
   <footer>KharchaLens · <a href="https://github.com/priyaranjan122002/kharcha-lens">Source on GitHub</a></footer>

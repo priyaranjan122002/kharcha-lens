@@ -155,6 +155,11 @@ abstract class AuthService {
   });
 
   Future<void> signOut();
+
+  /// Permanently deletes the signed-in account and its data.
+  ///
+  /// Play requires apps with accounts to offer in-app account deletion.
+  Future<void> deleteAccount();
 }
 
 /// Offline-first [AuthService] implementation backed by [TransactionRepository]
@@ -448,6 +453,20 @@ class LocalAuthService implements AuthService {
 
   @override
   Future<void> signOut() async {
+    _repository.setSetting(currentUserSettingKey, '');
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final current = currentUserSync();
+    if (current != null) {
+      final registered = _readRegisteredUsers();
+      registered.removeWhere((_, entry) {
+        final userMap = entry['user'];
+        return userMap is Map && userMap['uid'] == current.uid;
+      });
+      _writeRegisteredUsers(registered);
+    }
     _repository.setSetting(currentUserSettingKey, '');
   }
 

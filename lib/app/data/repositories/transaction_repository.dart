@@ -499,6 +499,10 @@ abstract class TransactionRepository {
   void deleteSplitGroup(String id);
 
   /// Reads a persisted setting by [key], or `null` if not set.
+  /// Removes every local row (transactions, budgets, rules, groups, settings)
+  /// and restores the built-in defaults. Used by account deletion.
+  void deleteAllUserData();
+
   String? getSetting(String key);
 
   /// Persists a setting [value] for [key].

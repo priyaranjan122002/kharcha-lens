@@ -50,7 +50,8 @@ $bmp.Save("store/screens/01-home-1080.png", [System.Drawing.Imaging.ImageFormat]
 - **Store listing** → copy from `listing.md` (title 25 chars, short 73, full 1972 — all within limits)
 - **Graphics** → icon 512×512, feature graphic 1024×500, phone screenshots 2–8
 - **Privacy policy** → https://priyaranjan122002.github.io/kharcha-lens/privacy/
-- **Data safety** → answers in `../docs/PLAY-DATA-SAFETY.md` (No data collected, no data shared)
+- **Data safety** → answers in `../docs/PLAY-DATA-SAFETY.md` (optional Firebase account: Name, Email, User ID, Other financial info, Device or other IDs; no sharing; deletion available)
+- **Account deletion** → https://priyaranjan122002.github.io/kharcha-lens/delete-account/ (required because Google/email sign-in creates accounts; in-app path is Settings → Data & portability → Delete account & data)
 - **App content** → ads: none, IAP: none, no login (a "Continue without an account" path exists)
 - **Closed testing** → 12 testers × 14 days if this is a new personal developer account
 

@@ -374,10 +374,85 @@ class SettingsSectionsContent extends ConsumerWidget {
                 }
               },
             ),
+            const LedgerRule(indent: KharchaSpacing.s16),
+            _SettingRow(
+              icon: Icons.delete_forever_outlined,
+              title: 'Delete account & data',
+              subtitle: 'Removes your account, cloud copy and local ledger',
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: colors.semanticDebitAlert,
+              ),
+              onTap: () => _confirmDeleteAccount(context, ref),
+            ),
           ],
         ),
       ],
     );
+  }
+
+  /// Play requires an in-app route to delete an account and its data.
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final c = KharchaColors.of(dialogContext);
+        return AlertDialog(
+          backgroundColor: c.surfaceElevated,
+          shape: _dialogShape(c),
+          title: Text(
+            'Delete account?',
+            style: KharchaTypography.titleSection.copyWith(
+              color: c.textPrimary,
+            ),
+          ),
+          content: Text(
+            'This permanently removes your account, the cloud copy of your '
+            'transactions, budgets and splits, and every local record on '
+            'this phone. This cannot be undone.',
+            style: KharchaTypography.bodyDefault.copyWith(
+              color: c.textSecondary,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Delete permanently',
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: c.semanticDebitAlert,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(authUserProvider.notifier).deleteAccount();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Account and local data deleted')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('AuthException: ', ''),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _showEditBudgetDialog(
