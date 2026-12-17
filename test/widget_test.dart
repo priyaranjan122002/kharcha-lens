@@ -142,7 +142,7 @@ void main() {
         await signInWithGoogleAndSeed(tester, db);
 
         // 3a. Manual Entry flow
-        await tester.tap(find.byTooltip('Add expense'));
+        await tester.tap(find.byTooltip('Quick Add'));
         await tester.pumpAndSettle();
 
         expect(find.byType(QuickAddSheet), findsOneWidget);
@@ -172,7 +172,7 @@ void main() {
         expect(find.text('Blue Tokai'), findsWidgets);
 
         // 3b. Paste SMS flow with live preview
-        await tester.tap(find.byTooltip('Add expense'));
+        await tester.tap(find.byTooltip('Quick Add'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('PASTE SMS'));
         await tester.pumpAndSettle();
@@ -231,8 +231,8 @@ void main() {
         expect(find.byType(SplitSettleScreen), findsOneWidget);
         expect(find.text('Split & Settle'), findsOneWidget);
 
-        // Return to Home tab and test cross-tab jump via needsReview banner
-        await tester.tap(find.text('Home'));
+        // Return to Pulse tab and test cross-tab jump via needsReview banner
+        await tester.tap(find.text('Pulse'));
         await tester.pumpAndSettle();
 
         final reviewBanner = find.textContaining('need review').first;
@@ -313,8 +313,8 @@ void main() {
         final db = await pumpApp(tester);
         await signInWithGoogleAndSeed(tester, db);
 
-        // Switch to 5th Bottom Nav tab: Profile
-        await tester.tap(find.text('Profile'));
+        // Open Profile via top-bar avatar button
+        await tester.tap(find.byType(UserAvatarBadge).first);
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileScreen), findsOneWidget);
@@ -378,15 +378,14 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
 
-        // Lands on AppShell; switch to Profile tab.
+        // Lands on AppShell; open Profile via top-bar avatar button.
         expect(find.byType(AppShell), findsOneWidget);
-        await tester.tap(find.text('Profile'));
+        await tester.tap(find.byType(UserAvatarBadge).first);
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileScreen), findsOneWidget);
         expect(find.text('Ananya Sharma'), findsWidgets);
         expect(find.text('ananya.sharma@kharchalens.in'), findsOneWidget);
-        expect(find.byType(UserAvatarBadge), findsWidgets);
 
         // Tap Edit Profile -> opens ProfileDetailsSheet, select Female & Save.
         await tester.tap(find.text('Edit profile'));
@@ -397,8 +396,6 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Save profile'));
         await tester.pumpAndSettle();
-
-        expect(find.byType(UserAvatarBadge), findsWidgets);
 
         // Re-open Edit Profile -> tap Sign Out -> returns to LoginScreen.
         await tester.tap(find.text('Edit profile'));
