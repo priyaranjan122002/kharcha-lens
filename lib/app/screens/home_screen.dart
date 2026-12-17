@@ -254,10 +254,13 @@ class HomeScreen extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Recent Transactions',
-                      style: KharchaTypography.titleCard.copyWith(
-                        color: colors.textPrimary,
+                    Expanded(
+                      child: Text(
+                        'Recent Transactions',
+                        overflow: TextOverflow.ellipsis,
+                        style: KharchaTypography.titleCard.copyWith(
+                          color: colors.textPrimary,
+                        ),
                       ),
                     ),
                     if (onSeeAllLedger != null)

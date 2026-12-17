@@ -15,7 +15,6 @@ import 'package:kharcha_lens/app/screens/split_settle_screen.dart';
 import 'package:kharcha_lens/app/services/ingestion_service.dart';
 import 'package:kharcha_lens/app/widgets/profile_details_sheet.dart';
 import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
-import 'package:kharcha_lens/app/widgets/user_avatar_badge.dart';
 import 'package:kharcha_lens/main.dart';
 
 void main() {
@@ -108,7 +107,7 @@ void main() {
         expect(find.text('₹•••••'), findsNothing);
 
         // Privacy toggle lives on Ledger in the modern design.
-        await tester.tap(find.text('Ledger'));
+        await tester.tap(find.text('Ledger').last);
         await tester.pumpAndSettle();
 
         final hideToggle = find.descendant(
@@ -214,7 +213,7 @@ void main() {
         await signInWithGoogleAndSeed(tester, db);
 
         // Navigate to Ledger tab
-        await tester.tap(find.text('Ledger'));
+        await tester.tap(find.text('Ledger').last);
         await tester.pumpAndSettle();
         expect(find.byType(LedgerScreen), findsOneWidget);
         expect(find.text('Ledger'), findsWidgets);
@@ -313,8 +312,8 @@ void main() {
         final db = await pumpApp(tester);
         await signInWithGoogleAndSeed(tester, db);
 
-        // Open Profile via top-bar avatar button
-        await tester.tap(find.byType(UserAvatarBadge).first);
+        // Open Profile via top-bar Profile button
+        await tester.tap(find.byTooltip('Profile'));
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileScreen), findsOneWidget);
@@ -378,9 +377,9 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
 
-        // Lands on AppShell; open Profile via top-bar avatar button.
+        // Lands on AppShell; open Profile via top-bar Profile button.
         expect(find.byType(AppShell), findsOneWidget);
-        await tester.tap(find.byType(UserAvatarBadge).first);
+        await tester.tap(find.byTooltip('Profile'));
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileScreen), findsOneWidget);
