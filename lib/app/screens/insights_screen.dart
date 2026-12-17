@@ -358,6 +358,15 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             ),
             const SizedBox(height: KharchaSpacing.s20),
 
+            _MonthOutlookCard(
+              totalSpendPaise: summary.totalSpendPaise,
+              prevTotalSpendPaise: prevSummary.totalSpendPaise,
+              year: period.year,
+              month: period.month,
+              masked: masked,
+            ),
+            const SizedBox(height: KharchaSpacing.s20),
+
             CategoryBreakdownCard(
               title: 'By category',
               items: rangeItems,
@@ -481,6 +490,112 @@ class _RangeSegmented extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Daily total card (bars) + insight strip
 // ---------------------------------------------------------------------------
+
+class _MonthOutlookCard extends StatelessWidget {
+  final int totalSpendPaise;
+  final int prevTotalSpendPaise;
+  final int year;
+  final int month;
+  final bool masked;
+
+  const _MonthOutlookCard({
+    required this.totalSpendPaise,
+    required this.prevTotalSpendPaise,
+    required this.year,
+    required this.month,
+    required this.masked,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final now = DateTime.now();
+    final isCurrentMonth = year == now.year && month == now.month;
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final elapsedDays = isCurrentMonth ? now.day.clamp(1, daysInMonth) : daysInMonth;
+    final dailyAvgPaise = (totalSpendPaise / elapsedDays).round();
+    final projectedPaise =
+        isCurrentMonth ? (dailyAvgPaise * daysInMonth) : totalSpendPaise;
+    final daysLeft = isCurrentMonth ? (daysInMonth - elapsedDays) : 0;
+
+    return Container(
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
+      decoration: KharchaTheme.cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'MONTH OUTLOOK',
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.textTertiary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                isCurrentMonth ? '$daysLeft days left' : 'Closed',
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: KharchaSpacing.s12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isCurrentMonth ? 'Projected spend' : 'Total spend',
+                      style: KharchaTypography.bodyDefault.copyWith(
+                        color: colors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: KharchaSpacing.s4),
+                    RupeeAmountText(
+                      paise: projectedPaise,
+                      masked: masked,
+                      style: KharchaTypography.titleCard.copyWith(
+                        color: colors.textPrimary,
+                        fontSize: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Daily avg',
+                    style: KharchaTypography.bodyDefault.copyWith(
+                      color: colors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: KharchaSpacing.s4),
+                  RupeeAmountText(
+                    paise: dailyAvgPaise,
+                    masked: masked,
+                    style: KharchaTypography.amountRow.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _DailyTotalCard extends StatelessWidget {
   final _InsightsRange range;
