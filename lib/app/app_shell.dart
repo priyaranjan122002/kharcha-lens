@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'providers/app_providers.dart';
 import 'screens/home_screen.dart';
 import 'screens/insights_screen.dart';
 import 'screens/ledger_screen.dart';
@@ -104,9 +105,9 @@ typedef InsightsTabBuilder = Widget Function(
   required ValueChanged<String> onCategoryTap,
 });
 
-/// KharchaLens 5-tab root shell: content under a floating Liquid Glass
-/// pill nav (5 tabs), with a separate glass FAB above it (bottom-end).
-/// The FAB is shell-level — always visible — and opens Quick Add.
+/// KharchaLens root shell: 4-tab Floating Capsule (`Pulse`, `Ledger`,
+/// `Insights`, `Split`) over a bottom scroll-edge fade gradient, plus a
+/// separate `52×52` circular `+` FAB floating above bottom-right.
 class AppShell extends ConsumerWidget {
   final PulseTabBuilder? pulseBuilder;
   final LedgerTabBuilder? ledgerBuilder;
@@ -130,6 +131,10 @@ class AppShell extends ConsumerWidget {
   static const int tabSplit = 3;
   static const int tabProfile = 4;
 
+  static const double _capsuleBottomMargin = 12.0;
+  static const double _capsuleMinHeight = 62.0;
+  static const double _fabGapAboveCapsule = 16.0;
+
   /// Jumps directly to the Ledger tab with an optional pre-applied filter.
   static void jumpToLedger(
     WidgetRef ref, {
@@ -146,18 +151,23 @@ class AppShell extends ConsumerWidget {
     ref.read(appTabIndexProvider.notifier).setTab(tabLedger);
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final activeIndex = ref.watch(appTabIndexProvider);
-    final jumpFilter = ref.watch(ledgerJumpFilterProvider);
-    final colors = KharchaColors.of(context);
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+  int _watchNeedsReviewCount(WidgetRef ref) {
+    try {
+      return ref.watch(monthlySummaryProvider).needsReviewCount;
+    } catch (_) {
+      return 0;
+    }
+  }
 
-    final tabs = <Widget>[
+  List<Widget> _buildTabs(
+    BuildContext context,
+    WidgetRef ref,
+    LedgerJumpFilter? jumpFilter,
+  ) {
+    return <Widget>[
       pulseBuilder?.call(
             context,
-            onNeedsReviewTap: () =>
-                jumpToLedger(ref, needsReviewOnly: true),
+            onNeedsReviewTap: () => jumpToLedger(ref, needsReviewOnly: true),
           ) ??
           HomeScreen(
             onNavigateToNeedsReview: () =>
@@ -185,6 +195,100 @@ class AppShell extends ConsumerWidget {
       splitBuilder?.call(context) ?? const SplitSettleScreen(),
       profileBuilder?.call(context) ?? const ProfileScreen(),
     ];
+  }
+
+  void _handleTabTap(
+    BuildContext context,
+    WidgetRef ref,
+    int activeIndex,
+    int index,
+  ) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (index == activeIndex) {
+      _scrollActiveTabToTop(context);
+      return;
+    }
+    HapticFeedback.selectionClick();
+    ref.read(appTabIndexProvider.notifier).setTab(index);
+  }
+
+  void _scrollActiveTabToTop(BuildContext context) {
+    final controller = PrimaryScrollController.maybeOf(context);
+    if (controller == null || !controller.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.jumpTo(0);
+    } else {
+      controller.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  Widget _buildCapsuleLayer({
+    required BuildContext context,
+    required WidgetRef ref,
+    required int activeIndex,
+    required int needsReviewCount,
+    required double bottomInset,
+    required bool keyboardVisible,
+    required bool reduceMotion,
+  }) {
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: _capsuleBottomMargin + bottomInset,
+      child: _AutoHideChrome(
+        hidden: keyboardVisible,
+        reduceMotion: reduceMotion,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: _FloatingCapsule(
+            currentIndex: activeIndex,
+            needsReviewCount: needsReviewCount,
+            onTap: (index) => _handleTabTap(context, ref, activeIndex, index),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickAddFabLayer({
+    required BuildContext context,
+    required double bottomInset,
+    required bool keyboardVisible,
+    required bool reduceMotion,
+  }) {
+    final fabBottom = _capsuleBottomMargin +
+        bottomInset +
+        _capsuleMinHeight +
+        _fabGapAboveCapsule;
+    return Positioned(
+      right: 18,
+      bottom: fabBottom,
+      child: _AutoHideChrome(
+        hidden: keyboardVisible,
+        reduceMotion: reduceMotion,
+        child: _ShellQuickAddFab(
+          onTap: () {
+            HapticFeedback.lightImpact();
+            QuickAddSheet.show(context, initialTab: 0);
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activeIndex = ref.watch(appTabIndexProvider);
+    final jumpFilter = ref.watch(ledgerJumpFilterProvider);
+    final needsReviewCount = _watchNeedsReviewCount(ref);
+    final colors = KharchaColors.of(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
@@ -193,40 +297,27 @@ class AppShell extends ConsumerWidget {
         children: [
           IndexedStack(
             index: activeIndex,
-            children: tabs,
+            children: _buildTabs(context, ref, jumpFilter),
           ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 12 + bottomInset,
-            child: _AtelierDock(
-              currentIndex: activeIndex,
-              onTap: (index) {
-                FocusManager.instance.primaryFocus?.unfocus();
-                if (index == activeIndex) {
-                  final controller =
-                      PrimaryScrollController.maybeOf(context);
-                  if (controller != null && controller.hasClients) {
-                    if (MediaQuery.disableAnimationsOf(context)) {
-                      controller.jumpTo(0);
-                    } else {
-                      controller.animateTo(
-                        0,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                      );
-                    }
-                  }
-                  return;
-                }
-                HapticFeedback.selectionClick();
-                ref.read(appTabIndexProvider.notifier).setTab(index);
-              },
-              onQuickAddTap: () {
-                HapticFeedback.lightImpact();
-                QuickAddSheet.show(context, initialTab: 0);
-              },
-            ),
+          _ScrollEdgeFade(
+            bottomInset: bottomInset,
+            hidden: keyboardVisible,
+            reduceMotion: reduceMotion,
+          ),
+          _buildCapsuleLayer(
+            context: context,
+            ref: ref,
+            activeIndex: activeIndex,
+            needsReviewCount: needsReviewCount,
+            bottomInset: bottomInset,
+            keyboardVisible: keyboardVisible,
+            reduceMotion: reduceMotion,
+          ),
+          _buildQuickAddFabLayer(
+            context: context,
+            bottomInset: bottomInset,
+            keyboardVisible: keyboardVisible,
+            reduceMotion: reduceMotion,
           ),
         ],
       ),
@@ -234,20 +325,126 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// Unified floating bottom dock (Atelier Ledger):
-/// 5 slots: Pulse, Ledger, centered Emerald + Quick Add, Insights, Split.
-class _AtelierDock extends StatelessWidget {
-  final int currentIndex;
-  final ValueChanged<int> onTap;
-  final VoidCallback onQuickAddTap;
+class _AutoHideChrome extends StatelessWidget {
+  final bool hidden;
+  final bool reduceMotion;
+  final Widget child;
 
-  const _AtelierDock({
-    required this.currentIndex,
-    required this.onTap,
-    required this.onQuickAddTap,
+  const _AutoHideChrome({
+    required this.hidden,
+    required this.reduceMotion,
+    required this.child,
   });
 
-  static const _leftItems = [
+  @override
+  Widget build(BuildContext context) {
+    final duration = reduceMotion ? Duration.zero : KharchaMotion.micro;
+    return IgnorePointer(
+      ignoring: hidden,
+      child: ExcludeSemantics(
+        excluding: hidden,
+        child: AnimatedSlide(
+          offset: hidden ? const Offset(0, 1.2) : Offset.zero,
+          duration: duration,
+          curve: KharchaMotion.out,
+          child: AnimatedOpacity(
+            opacity: hidden ? 0.0 : 1.0,
+            duration: duration,
+            curve: KharchaMotion.out,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScrollEdgeFade extends StatelessWidget {
+  final double bottomInset;
+  final bool hidden;
+  final bool reduceMotion;
+
+  const _ScrollEdgeFade({
+    required this.bottomInset,
+    required this.hidden,
+    required this.reduceMotion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 104 + bottomInset,
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: hidden ? 0.0 : 1.0,
+          duration: reduceMotion ? Duration.zero : KharchaMotion.micro,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  colors.bgCanvas.withValues(alpha: 0.0),
+                  colors.bgCanvas.withValues(alpha: 0.85),
+                  colors.bgCanvas,
+                ],
+                stops: const [0.0, 0.55, 1.0],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShellQuickAddFab extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _ShellQuickAddFab({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      width: 52,
+      height: 52,
+      child: FloatingActionButton(
+        key: const Key('shell_quick_add_fab'),
+        tooltip: 'Quick Add',
+        backgroundColor: colors.brandPrimary,
+        foregroundColor: colors.brandOnPrimary,
+        elevation: dark ? 6 : 4,
+        highlightElevation: 2,
+        shape: const CircleBorder(),
+        onPressed: onTap,
+        child: Icon(
+          Icons.add_rounded,
+          size: 26,
+          color: colors.brandOnPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingCapsule extends StatelessWidget {
+  final int currentIndex;
+  final int needsReviewCount;
+  final ValueChanged<int> onTap;
+
+  const _FloatingCapsule({
+    required this.currentIndex,
+    required this.needsReviewCount,
+    required this.onTap,
+  });
+
+  static const _items = [
     (
       tabIndex: AppShell.tabPulse,
       label: 'Pulse',
@@ -260,9 +457,6 @@ class _AtelierDock extends StatelessWidget {
       icon: Icons.receipt_long_outlined,
       activeIcon: Icons.receipt_long_rounded,
     ),
-  ];
-
-  static const _rightItems = [
     (
       tabIndex: AppShell.tabInsights,
       label: 'Insights',
@@ -281,80 +475,38 @@ class _AtelierDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(30),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            color: colors.surfacePrimary.withValues(alpha: dark ? 0.86 : 0.90),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(
-              color: colors.borderHairline,
-              width: 1,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final hasCapsuleTab = currentIndex >= 0 && currentIndex < _items.length;
+    final pillAlignX = hasCapsuleTab ? (-1.0 + (2.0 * currentIndex / 3.0)) : 0.0;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420, minHeight: 62),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(KharchaRadius.pill),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.42 : 0.09),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? 0.36 : 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              for (final item in _leftItems)
-                Expanded(
-                  child: _DockTabItem(
-                    label: item.label,
-                    icon: item.icon,
-                    activeIcon: item.activeIcon,
-                    selected: currentIndex == item.tabIndex,
-                    onTap: () => onTap(item.tabIndex),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Tooltip(
-                  message: 'Quick Add',
-                  child: Semantics(
-                    button: true,
-                    label: 'Quick Add',
-                    child: Material(
-                      key: const Key('dock_quick_add_button'),
-                      color: colors.brandPrimary,
-                      shape: const CircleBorder(),
-                      elevation: 0,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: onQuickAddTap,
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Icon(
-                            Icons.add_rounded,
-                            size: 26,
-                            color: colors.brandOnPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              for (final item in _rightItems)
-                Expanded(
-                  child: _DockTabItem(
-                    label: item.label,
-                    icon: item.icon,
-                    activeIcon: item.activeIcon,
-                    selected: currentIndex == item.tabIndex,
-                    onTap: () => onTap(item.tabIndex),
-                  ),
-                ),
-            ],
+          ],
+        ),
+        child: ClipRRect(
+          key: const Key('floating_nav_capsule'),
+          borderRadius: BorderRadius.circular(KharchaRadius.pill),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: _CapsuleBody(
+              colors: colors,
+              dark: dark,
+              reduceMotion: reduceMotion,
+              hasCapsuleTab: hasCapsuleTab,
+              pillAlignX: pillAlignX,
+              currentIndex: currentIndex,
+              needsReviewCount: needsReviewCount,
+              onTap: onTap,
+            ),
           ),
         ),
       ),
@@ -362,18 +514,137 @@ class _AtelierDock extends StatelessWidget {
   }
 }
 
-class _DockTabItem extends StatelessWidget {
+class _CapsuleBody extends StatelessWidget {
+  final KharchaColors colors;
+  final bool dark;
+  final bool reduceMotion;
+  final bool hasCapsuleTab;
+  final double pillAlignX;
+  final int currentIndex;
+  final int needsReviewCount;
+  final ValueChanged<int> onTap;
+
+  const _CapsuleBody({
+    required this.colors,
+    required this.dark,
+    required this.reduceMotion,
+    required this.hasCapsuleTab,
+    required this.pillAlignX,
+    required this.currentIndex,
+    required this.needsReviewCount,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _CapsuleRimPainter(
+        topRimColor: Colors.white.withValues(alpha: dark ? 0.18 : 0.72),
+        bottomRimColor: Colors.black.withValues(alpha: dark ? 0.36 : 0.08),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 62),
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: colors.surfacePrimary.withValues(alpha: dark ? 0.84 : 0.90),
+          borderRadius: BorderRadius.circular(KharchaRadius.pill),
+          border: Border.all(color: colors.borderHairline, width: 1),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (hasCapsuleTab)
+              Positioned.fill(
+                child: AnimatedAlign(
+                  alignment: Alignment(pillAlignX, 0),
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  curve: KharchaMotion.out,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / 4,
+                    heightFactor: 1.0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.brandTint,
+                        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Row(
+              children: [
+                for (final item in _FloatingCapsule._items)
+                  Expanded(
+                    child: _CapsuleTabItem(
+                      label: item.label,
+                      icon: item.icon,
+                      activeIcon: item.activeIcon,
+                      selected: currentIndex == item.tabIndex,
+                      badgeCount:
+                          item.tabIndex == AppShell.tabLedger ? needsReviewCount : 0,
+                      onTap: () => onTap(item.tabIndex),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CapsuleRimPainter extends CustomPainter {
+  final Color topRimColor;
+  final Color bottomRimColor;
+
+  const _CapsuleRimPainter({
+    required this.topRimColor,
+    required this.bottomRimColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.5),
+      Radius.circular(size.height / 2),
+    );
+    final shaderPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..shader = ui.Gradient.linear(
+        Offset(0, rect.top),
+        Offset(0, rect.bottom),
+        [topRimColor, Colors.transparent, bottomRimColor],
+        [0.0, 0.45, 1.0],
+      );
+    canvas.drawRRect(rrect, shaderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CapsuleRimPainter oldDelegate) {
+    return oldDelegate.topRimColor != topRimColor ||
+        oldDelegate.bottomRimColor != bottomRimColor;
+  }
+}
+
+class _CapsuleTabItem extends StatelessWidget {
   final String label;
   final IconData icon;
   final IconData activeIcon;
   final bool selected;
+  final int badgeCount;
   final VoidCallback onTap;
 
-  const _DockTabItem({
+  const _CapsuleTabItem({
     required this.label,
     required this.icon,
     required this.activeIcon,
     required this.selected,
+    required this.badgeCount,
     required this.onTap,
   });
 
@@ -381,19 +652,38 @@ class _DockTabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final fg = selected ? colors.brandPrimary : colors.textSecondary;
+
+    final iconWidget = Icon(
+      selected ? activeIcon : icon,
+      size: 22,
+      color: fg,
+    );
+
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(KharchaRadius.pill),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              selected ? activeIcon : icon,
-              size: 22,
-              color: fg,
-            ),
+            if (badgeCount > 0)
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  iconWidget,
+                  Positioned(
+                    right: -7,
+                    top: -4,
+                    child: _LedgerReviewBadge(
+                      count: badgeCount,
+                      colors: colors,
+                    ),
+                  ),
+                ],
+              )
+            else
+              iconWidget,
             const SizedBox(height: 2),
             Text(
               label,
@@ -406,6 +696,47 @@ class _DockTabItem extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LedgerReviewBadge extends StatelessWidget {
+  final int count;
+  final KharchaColors colors;
+
+  const _LedgerReviewBadge({
+    required this.count,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = count > 9 ? '9+' : '$count';
+    return Container(
+      key: const Key('ledger_review_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      constraints: const BoxConstraints(minWidth: 15, minHeight: 15),
+      decoration: BoxDecoration(
+        color: colors.semanticWarning,
+        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+        border: Border.all(color: colors.surfacePrimary, width: 1.2),
+      ),
+      child: Center(
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.noScaling,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              height: 1.0,
+              color: colors.brandOnPrimary,
+            ),
+          ),
         ),
       ),
     );
