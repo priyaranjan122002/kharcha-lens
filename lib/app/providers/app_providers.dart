@@ -264,7 +264,10 @@ class AuthUserNotifier extends Notifier<AuthUser?> {
     try {
       final service = ref.read(authServiceProvider);
       if (service is LocalAuthService) {
-        return service.currentUserSync();
+        return _nonGuestOrNull(service.currentUserSync());
+      }
+      if (service is FirebaseAuthService) {
+        return _nonGuestOrNull(service.currentUserSync());
       }
       Future.microtask(loadCurrentUser);
       return null;
@@ -273,9 +276,17 @@ class AuthUserNotifier extends Notifier<AuthUser?> {
     }
   }
 
+  AuthUser? _nonGuestOrNull(AuthUser? user) {
+    if (user == null || user.providerType == AuthProviderType.guest) {
+      return null;
+    }
+    return user;
+  }
+
   Future<void> loadCurrentUser() async {
     try {
-      state = await ref.read(authServiceProvider).currentUser();
+      final user = await ref.read(authServiceProvider).currentUser();
+      state = _nonGuestOrNull(user);
     } catch (_) {}
   }
 

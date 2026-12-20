@@ -6,11 +6,10 @@ import 'package:kharcha_lens/app/services/auth_service.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/widgets/pressable_scale.dart';
 
-/// Kharcha local-first authentication screen.
+/// Kharcha authentication screen requiring explicit account sign-in or creation.
 ///
-/// Supports unified email + password sign-in (auto-creating a local account on
-/// first sign-in), persisted "Remember me", local password reset, 1-tap Google
-/// sign-in, and zero-lock-in guest access.
+/// Supports explicit Sign In and Create Account tabs with email + password,
+/// persisted "Remember me", local/cloud password reset, and 1-tap Google sign-in.
 class LoginScreen extends ConsumerStatefulWidget {
   final VoidCallback? onAuthenticated;
 
@@ -24,9 +23,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   static const String _rememberMeKey = 'auth_remember_me';
   static const String _rememberedEmailKey = 'auth_remembered_email';
 
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  bool _isCreateAccount = false;
   bool _obscurePassword = true;
   bool _rememberMe = false;
   bool _isLoading = false;
@@ -62,6 +63,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -112,22 +114,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     HapticFeedback.mediumImpact();
     await _runAuthAction(
-      () async {
-        await ref
-            .read(authUserProvider.notifier)
-            .signInOrRegisterWithEmail(email: email, password: password);
-        _persistRememberMe(email);
-      },
+      () => _submitCredentials(email: email, password: password),
       fallbackError: 'Authentication failed. Please check your details.',
     );
   }
 
-  Future<void> _handleContinueAsGuest() async {
-    HapticFeedback.selectionClick();
-    await _runAuthAction(
-      () => ref.read(authUserProvider.notifier).continueAsGuest(),
-      fallbackError: 'Could not start guest session. Please try again.',
-    );
+  Future<void> _submitCredentials({
+    required String email,
+    required String password,
+  }) async {
+    final notifier = ref.read(authUserProvider.notifier);
+    if (_isCreateAccount) {
+      final rawName = _nameController.text.trim();
+      final displayName =
+          rawName.isNotEmpty ? rawName : _deriveDisplayNameFromEmail(email);
+      await notifier.signUpWithEmail(
+        displayName: displayName,
+        email: email,
+        password: password,
+        gender: UserGender.other,
+      );
+      return;
+    }
+    await notifier.signInWithEmail(email: email, password: password);
+    _persistRememberMe(email);
+  }
+
+  String _deriveDisplayNameFromEmail(String email) {
+    final localPart = email.trim().toLowerCase().split('@').first;
+    final words = localPart
+        .split(RegExp(r'[._\-+]+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .toList();
+    return words.isEmpty ? 'KharchaLens User' : words.join(' ');
   }
 
   Future<void> _openForgotPasswordSheet() async {
@@ -147,7 +167,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (updated == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Local password updated. You can now sign in.'),
+          content: Text('Password reset completed. You can now sign in.'),
         ),
       );
     }
@@ -185,12 +205,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const _BrandHeaderBlock(),
         const SizedBox(height: KharchaSpacing.s24),
         _AuthCard(
+          isCreateAccount: _isCreateAccount,
+          nameController: _nameController,
           emailController: _emailController,
           passwordController: _passwordController,
           obscurePassword: _obscurePassword,
           rememberMe: _rememberMe,
           isLoading: _isLoading,
           errorMessage: _errorMessage,
+          onModeChanged: _handleModeChanged,
           onToggleObscure: () =>
               setState(() => _obscurePassword = !_obscurePassword),
           onToggleRemember: (v) {
@@ -207,11 +230,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           isLoading: _isLoading,
           onPressed: _handleGoogleSignIn,
         ),
-        const SizedBox(height: KharchaSpacing.s12),
-        _GuestContinuePill(
-          isLoading: _isLoading,
-          onPressed: _handleContinueAsGuest,
-        ),
         const SizedBox(height: KharchaSpacing.s20),
         Center(
           child: Text(
@@ -225,6 +243,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
       ],
     );
+  }
+
+  void _handleModeChanged(bool createAccount) {
+    if (_isLoading || _isCreateAccount == createAccount) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _isCreateAccount = createAccount;
+      _errorMessage = null;
+    });
   }
 }
 
@@ -316,30 +343,124 @@ class _OfflineTrustPill extends StatelessWidget {
   }
 }
 
+class _AuthModeSwitch extends StatelessWidget {
+  final bool isCreateAccount;
+  final bool isLoading;
+  final ValueChanged<bool> onChanged;
+
+  const _AuthModeSwitch({
+    required this.isCreateAccount,
+    required this.isLoading,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+        border: Border.all(color: colors.borderHairline, width: 1),
+      ),
+      child: Row(
+        children: [
+          _AuthModeSegment(
+            label: 'Sign In',
+            selected: !isCreateAccount,
+            onTap: isLoading ? null : () => onChanged(false),
+          ),
+          _AuthModeSegment(
+            label: 'Create Account',
+            selected: isCreateAccount,
+            onTap: isLoading ? null : () => onChanged(true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AuthModeSegment extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _AuthModeSegment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: PressableScale(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? colors.brandPrimary : Colors.transparent,
+              borderRadius: BorderRadius.circular(KharchaRadius.pill),
+            ),
+            child: Text(
+              label,
+              style: KharchaTypography.labelMeta.copyWith(
+                color: selected ? colors.brandOnPrimary : colors.textSecondary,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AuthCard extends StatelessWidget {
+  final bool isCreateAccount;
+  final TextEditingController nameController;
   final TextEditingController emailController;
   final TextEditingController passwordController;
   final bool obscurePassword;
   final bool rememberMe;
   final bool isLoading;
   final String? errorMessage;
+  final ValueChanged<bool> onModeChanged;
   final VoidCallback onToggleObscure;
   final ValueChanged<bool> onToggleRemember;
   final VoidCallback onForgotPassword;
   final VoidCallback onSubmit;
 
   const _AuthCard({
+    required this.isCreateAccount,
+    required this.nameController,
     required this.emailController,
     required this.passwordController,
     required this.obscurePassword,
     required this.rememberMe,
     required this.isLoading,
     required this.errorMessage,
+    required this.onModeChanged,
     required this.onToggleObscure,
     required this.onToggleRemember,
     required this.onForgotPassword,
     required this.onSubmit,
   });
+
+  String get _submitLabel {
+    if (isLoading) {
+      return isCreateAccount ? 'Creating account…' : 'Signing in…';
+    }
+    return isCreateAccount ? 'Create Account' : 'Sign In';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -354,26 +475,54 @@ class _AuthCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _AuthModeSwitch(
+            isCreateAccount: isCreateAccount,
+            isLoading: isLoading,
+            onChanged: onModeChanged,
+          ),
+          const SizedBox(height: KharchaSpacing.s16),
+          if (isCreateAccount) ...[
+            _buildNameField(colors),
+            const SizedBox(height: KharchaSpacing.s12),
+          ],
           _buildEmailField(colors),
           const SizedBox(height: KharchaSpacing.s12),
           _buildPasswordField(colors),
-          const SizedBox(height: KharchaSpacing.s8),
-          _RememberForgotRow(
-            rememberMe: rememberMe,
-            isLoading: isLoading,
-            onToggleRemember: onToggleRemember,
-            onForgotPassword: onForgotPassword,
-          ),
+          if (!isCreateAccount) ...[
+            const SizedBox(height: KharchaSpacing.s8),
+            _RememberForgotRow(
+              rememberMe: rememberMe,
+              isLoading: isLoading,
+              onToggleRemember: onToggleRemember,
+              onForgotPassword: onForgotPassword,
+            ),
+          ],
           if (errorMessage != null) ...[
             const SizedBox(height: KharchaSpacing.s12),
             _InlineErrorBanner(message: errorMessage!),
           ],
           const SizedBox(height: KharchaSpacing.s16),
           _PillFilledButton(
-            label: isLoading ? 'Signing in…' : 'Sign In',
+            label: _submitLabel,
             onPressed: isLoading ? null : onSubmit,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNameField(KharchaColors colors) {
+    return TextField(
+      controller: nameController,
+      enabled: !isLoading,
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.next,
+      style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+      decoration: _roundedField(
+        colors,
+        label: 'Full Name',
+        hint: 'Optional · e.g. Ananya Sharma',
+        prefixIcon: Icons.person_outline_rounded,
       ),
     );
   }
@@ -406,7 +555,7 @@ class _AuthCard extends StatelessWidget {
       decoration: _roundedField(
         colors,
         label: 'Password',
-        hint: 'Enter your password',
+        hint: isCreateAccount ? 'At least 6 characters' : 'Enter your password',
         prefixIcon: Icons.lock_outline_rounded,
         suffixIcon: IconButton(
           onPressed: onToggleObscure,
@@ -670,7 +819,7 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not update local password.');
+      if (mounted) setState(() => _error = 'Could not reset password.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -862,22 +1011,7 @@ class _GoogleContinueButton extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: colors.brandTint,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'G',
-                    style: KharchaTypography.titleCard.copyWith(
-                      color: colors.brandPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+                const _GoogleBadge(),
                 const SizedBox(width: KharchaSpacing.s12),
                 Flexible(
                   child: Text(
@@ -899,31 +1033,25 @@ class _GoogleContinueButton extends StatelessWidget {
   }
 }
 
-class _GuestContinuePill extends StatelessWidget {
-  final bool isLoading;
-  final VoidCallback onPressed;
-
-  const _GuestContinuePill({required this.isLoading, required this.onPressed});
+class _GoogleBadge extends StatelessWidget {
+  const _GoogleBadge();
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return PressableScale(
-      onTap: isLoading ? null : onPressed,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(KharchaRadius.pill),
-          border: Border.all(color: colors.borderHairline, width: 1),
-        ),
-        child: Text(
-          'Continue without an account',
-          style: KharchaTypography.labelMeta.copyWith(
-            color: colors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colors.brandTint,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        'G',
+        style: KharchaTypography.titleCard.copyWith(
+          color: colors.brandPrimary,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
