@@ -71,7 +71,7 @@ class FirebaseAuthService implements AuthService {
   static String? _mapSignUpError(String code) {
     return switch (code) {
       'email-already-in-use' =>
-        'An account already exists with this email. Switch to Sign In or use Continue with Google.',
+        'An account already exists with this email. Switch to Sign In, or tap Forgot password? to verify and reset it.',
       'weak-password' => 'Password must be at least 6 characters.',
       'invalid-email' => 'Please enter a valid email address.',
       _ => null,

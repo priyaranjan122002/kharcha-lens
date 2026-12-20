@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kharcha_lens/app/data/repositories/in_memory_transaction_repository.dart';
 import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
+import 'package:kharcha_lens/app/screens/login_screen.dart';
 import 'package:kharcha_lens/app/screens/profile_screen.dart';
 import 'package:kharcha_lens/app/screens/settings_screen.dart';
 import 'package:kharcha_lens/app/screens/split_settle_screen.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/widgets/grouped_list.dart';
 import 'package:kharcha_lens/app/widgets/wavy_meter.dart';
+import 'package:kharcha_lens/main.dart';
 
 void _usePhoneViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(412, 915);
@@ -295,6 +297,39 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(find.text('Delete account?'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'ProfileScreen shows Back button when pushed and Sign out returns straight to LoginScreen',
+      (tester) async {
+        _usePhoneViewport(tester);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [repositoryProvider.overrideWithValue(repo)],
+            child: const KharchaLensApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Continue with Google'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileScreen), findsOneWidget);
+        expect(find.byTooltip('Back'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileScreen), findsNothing);
+
+        await tester.tap(find.byTooltip('Profile'));
+        await tester.pumpAndSettle();
+        await _scrollAndTap(tester, find.text('Sign out'));
+
+        expect(find.byType(ProfileScreen), findsNothing);
+        expect(find.byType(LoginScreen), findsOneWidget);
       },
     );
   });

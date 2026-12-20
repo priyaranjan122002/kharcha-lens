@@ -345,7 +345,7 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
     try {
       await ref.read(authUserProvider.notifier).signOut();
       if (!mounted) return;
-      Navigator.of(context).pop();
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);

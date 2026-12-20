@@ -151,6 +151,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onTap: () async {
               HapticFeedback.mediumImpact();
               await ref.read(authUserProvider.notifier).signOut();
+              if (context.mounted) {
+                Navigator.of(context).popUntil((route) => route.isFirst);
+              }
             },
           ),
         ],
@@ -219,8 +222,28 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final canPop = Navigator.of(context).canPop();
     return Row(
       children: [
+        if (canPop) ...[
+          Material(
+            color: colors.surfacePrimary,
+            shape: CircleBorder(
+              side: BorderSide(color: colors.borderHairline),
+            ),
+            child: IconButton(
+              tooltip: 'Back',
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: Icon(
+                Icons.arrow_back_rounded,
+                size: 20,
+                color: colors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: KharchaSpacing.s12),
+        ],
         Expanded(
           child: Text(
             'Profile',

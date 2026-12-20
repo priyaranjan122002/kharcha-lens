@@ -66,7 +66,7 @@ void _testSignUpErrors() {
       'email-already-in-use',
       flow: FirebaseAuthFlow.signUp,
     ),
-    'An account already exists with this email. Switch to Sign In or use Continue with Google.',
+    'An account already exists with this email. Switch to Sign In, or tap Forgot password? to verify and reset it.',
   );
   expect(
     FirebaseAuthService.mapAuthErrorMessage(

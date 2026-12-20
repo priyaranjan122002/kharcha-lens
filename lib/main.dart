@@ -9,6 +9,7 @@ import 'app/data/db/db_bootstrap.dart';
 import 'app/providers/app_providers.dart';
 import 'app/screens/email_verification_screen.dart';
 import 'app/screens/login_screen.dart';
+import 'app/services/auth_service.dart';
 import 'app/theme/kharchalens_theme.dart';
 import 'app/widgets/app_lock_gate.dart';
 
@@ -35,7 +36,7 @@ Future<void> main() async {
 }
 
 /// Root KharchaLens application widget.
-class KharchaLensApp extends ConsumerWidget {
+class KharchaLensApp extends ConsumerStatefulWidget {
   final WidgetBuilder? homeBuilder;
 
   const KharchaLensApp({
@@ -44,12 +45,25 @@ class KharchaLensApp extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KharchaLensApp> createState() => _KharchaLensAppState();
+}
+
+class _KharchaLensAppState extends ConsumerState<KharchaLensApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final authUser = ref.watch(authUserProvider);
     ref.watch(firebaseSyncServiceProvider);
+    ref.listen<AuthUser?>(authUserProvider, (prev, next) {
+      if (next == null) {
+        _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'KharchaLens',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
@@ -60,7 +74,7 @@ class KharchaLensApp extends ConsumerWidget {
           : !authUser.emailVerified
               ? const EmailVerificationScreen()
               : AppLockGate(
-                  child: homeBuilder?.call(context) ?? const AppShell(),
+                  child: widget.homeBuilder?.call(context) ?? const AppShell(),
                 ),
     );
   }

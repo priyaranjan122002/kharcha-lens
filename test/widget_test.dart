@@ -416,7 +416,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ProfileDetailsSheet), findsOneWidget);
 
-        await tester.tap(find.text('Sign out').last);
+        final signOutBtn = find.text('Sign out').last;
+        await tester.ensureVisible(signOutBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(signOutBtn);
         await tester.pumpAndSettle();
         if (find.byType(ProfileScreen).evaluate().isNotEmpty) {
           Navigator.of(
