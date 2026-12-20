@@ -710,6 +710,12 @@ class InMemoryTransactionRepository extends TransactionRepository {
   }
 
   @override
+  void deleteSetting(String key) {
+    _settings.remove(key);
+    _notifyChanged();
+  }
+
+  @override
   List<AccountRecord> listAccounts() {
     return _accounts.values.toList()
       ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));

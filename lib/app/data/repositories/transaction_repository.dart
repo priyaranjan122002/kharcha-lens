@@ -805,6 +805,9 @@ abstract class TransactionRepository {
   /// Persists a setting [value] for [key].
   void setSetting(String key, String value);
 
+  /// Deletes [key] from `app_settings`.
+  void deleteSetting(String key) => setSetting(key, '');
+
   /// Lists discovered bank accounts/cards ordered by most recently updated.
   List<AccountRecord> listAccounts();
 

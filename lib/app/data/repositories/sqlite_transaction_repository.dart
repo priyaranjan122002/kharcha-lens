@@ -983,6 +983,12 @@ class SqliteTransactionRepository extends TransactionRepository {
   }
 
   @override
+  void deleteSetting(String key) {
+    _db.deleteSetting(key);
+    _notifyChanged();
+  }
+
+  @override
   List<AccountRecord> listAccounts() {
     final rows = _raw.select(
       'SELECT * FROM accounts ORDER BY updated_at_ms DESC;',
