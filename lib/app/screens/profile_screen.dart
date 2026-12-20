@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,10 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
 import '../theme/kharchalens_theme.dart';
-import '../theme/passbook.dart';
 import '../utils/currency_formatter.dart';
+import '../widgets/pressable_scale.dart';
 import '../widgets/profile_details_sheet.dart';
 import '../widgets/rupee_amount_text.dart';
+import '../widgets/wavy_meter.dart';
 import 'settings_screen.dart';
 
 const List<String> _fullMonthNames = [
@@ -27,154 +30,327 @@ const List<String> _fullMonthNames = [
 ];
 
 /// Unified Profile & Settings tab for KharchaLens.
-///
-/// Shows the identity stamp — avatar, name, mono account refs — above the
-/// paper settings sections, and a plain-text sign-out at the foot of the page.
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  bool _searchActive = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _activateSearch() {
+    HapticFeedback.selectionClick();
+    setState(() => _searchActive = true);
+  }
+
+  void _clearSearch() {
+    HapticFeedback.selectionClick();
+    _searchCtrl.clear();
+    setState(() {
+      _searchQuery = '';
+      _searchActive = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final authUser = ref.watch(authUserProvider);
-    final summary = ref.watch(monthlySummaryProvider);
-    final masked = ref.watch(privacyMaskProvider);
-    final rules = ref.watch(smartRulesProvider);
-    final budget = ref.watch(effectiveMonthlyBudgetProvider);
-    final period = ref.watch(selectedPeriodProvider);
-    final nowP = DateTime.now();
-    final isCurrentP = period.year == nowP.year && period.month == nowP.month;
-    final daysLeftP =
-        isCurrentP
-            ? DateTime(period.year, period.month + 1, 0).day - nowP.day
-            : 0;
+    final isSearching = _searchQuery.trim().isNotEmpty;
 
     return Scaffold(
       backgroundColor: colors.bgCanvas,
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            0,
-            0,
-            0,
-            112 + MediaQuery.paddingOf(context).bottom,
-          ),
+        child: Column(
           children: [
-            PassbookHeader(
-              eyebrow: 'PROFILE',
-              title: 'Profile',
-              titleSize: 28,
-              trailing: Material(
-                color: colors.surfacePrimary,
-                shape: CircleBorder(
-                  side: BorderSide(color: colors.borderHairline),
-                ),
-                child: IconButton(
-                  tooltip: 'Open settings',
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
-                  ),
-                  onPressed:
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      ),
-                  icon: Icon(
-                    Icons.settings_rounded,
-                    size: 20,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KharchaSpacing.s16,
+              padding: const EdgeInsets.fromLTRB(
+                KharchaSpacing.s16,
+                KharchaSpacing.s12,
+                KharchaSpacing.s16,
+                KharchaSpacing.s12,
               ),
-              child: _ProfileIdentity(
-                user: authUser,
-                spentPaise: summary.totalSpendPaise,
-                transactionCount: summary.transactionCount,
-                rulesCount: rules.length,
-                masked: masked,
-                onEditProfile: authUser == null
-                    ? null
-                    : () {
-                        HapticFeedback.selectionClick();
-                        ProfileDetailsSheet.show(context);
-                      },
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KharchaSpacing.s16,
-              ),
-              child: _ProfileBudgetCard(
-                title: '${_fullMonthNames[period.month - 1]} budget',
-                limitPaise: budget?.limitPaise,
-                spentPaise: summary.totalSpendPaise,
-                masked: masked,
-                daysLeft: daysLeftP,
-              ),
-            ),
-            const SizedBox(height: KharchaSpacing.s16),
-            const Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: KharchaSpacing.s16,
-              ),
-              child: SettingsSectionsContent(),
-            ),
-            if (authUser != null) ...[
-              const SizedBox(height: KharchaSpacing.s16),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s16,
-                ),
-                child: Align(
-                  alignment: Alignment.center,
-                  child: TextButton(
-                    onPressed: () async {
-                      HapticFeedback.mediumImpact();
-                      await ref.read(authUserProvider.notifier).signOut();
-                    },
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.semanticDebitAlert,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KharchaSpacing.s8,
-                      ),
-                    ),
-                    child: Text(
-                      'Sign out',
-                      style: KharchaTypography.titleCard.copyWith(
-                        color: colors.semanticDebitAlert,
+              child: Column(
+                children: [
+                  _ProfileHeader(
+                    onOpenSettings: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SettingsScreen(),
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: KharchaSpacing.s12),
+                  _StickySearchBar(
+                    controller: _searchCtrl,
+                    active: _searchActive,
+                    hasQuery: isSearching,
+                    onActivate: _activateSearch,
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    onClear: _clearSearch,
+                  ),
+                ],
               ),
-            ],
+            ),
+            Expanded(child: _buildScrollBody(context, authUser, isSearching)),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScrollBody(
+    BuildContext context,
+    AuthUser? authUser,
+    bool isSearching,
+  ) {
+    final colors = KharchaColors.of(context);
+    final summary = ref.watch(monthlySummaryProvider);
+    final masked = ref.watch(privacyMaskProvider);
+    final rules = ref.watch(smartRulesProvider);
+    final budget = ref.watch(effectiveMonthlyBudgetProvider);
+    final period = ref.watch(selectedPeriodProvider);
+    final daysLeft = _daysLeftInPeriod(period);
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        KharchaSpacing.s16,
+        KharchaSpacing.s4,
+        KharchaSpacing.s16,
+        112 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        if (!isSearching)
+          ..._buildSummaryCards(
+            context,
+            authUser: authUser,
+            spentPaise: summary.totalSpendPaise,
+            transactionCount: summary.transactionCount,
+            rulesCount: rules.length,
+            limitPaise: budget?.limitPaise,
+            masked: masked,
+            period: period,
+            daysLeft: daysLeft,
+          ),
+        SettingsSectionsContent(searchQuery: _searchQuery),
+        if (authUser != null && !isSearching) ...[
+          const SizedBox(height: KharchaSpacing.s16),
+          _SignOutButton(
+            color: colors.semanticDebitAlert,
+            onTap: () async {
+              HapticFeedback.mediumImpact();
+              await ref.read(authUserProvider.notifier).signOut();
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _buildSummaryCards(
+    BuildContext context, {
+    required AuthUser? authUser,
+    required int spentPaise,
+    required int transactionCount,
+    required int rulesCount,
+    required int? limitPaise,
+    required bool masked,
+    required ({int year, int month}) period,
+    required int daysLeft,
+  }) {
+    return [
+      _ProfileIdentityCard(
+        user: authUser,
+        spentPaise: spentPaise,
+        transactionCount: transactionCount,
+        rulesCount: rulesCount,
+        masked: masked,
+        onBackup: () => showKharchaExportModal(
+          context,
+          title: 'JSON Backup',
+          content: ref.read(repositoryProvider).exportJson(),
+          successMessage: 'Copied JSON backup to clipboard',
+        ),
+        onEditProfile: authUser == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                ProfileDetailsSheet.show(context);
+              },
+      ),
+      const SizedBox(height: KharchaSpacing.s16),
+      _ProfileBudgetCard(
+        title: '${_fullMonthNames[period.month - 1]} budget',
+        limitPaise: limitPaise,
+        spentPaise: spentPaise,
+        masked: masked,
+        daysLeft: daysLeft,
+      ),
+      if (limitPaise != null && limitPaise > 0)
+        const SizedBox(height: KharchaSpacing.s20),
+    ];
+  }
+
+  int _daysLeftInPeriod(({int year, int month}) period) {
+    final now = DateTime.now();
+    final isCurrent = period.year == now.year && period.month == now.month;
+    return isCurrent
+        ? DateTime(period.year, period.month + 1, 0).day - now.day
+        : 0;
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  final VoidCallback onOpenSettings;
+
+  const _ProfileHeader({required this.onOpenSettings});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Profile',
+            style: KharchaTypography.displayHero.copyWith(
+              color: colors.textPrimary,
+              fontSize: 28,
+            ),
+          ),
+        ),
+        Material(
+          color: colors.surfacePrimary,
+          shape: CircleBorder(
+            side: BorderSide(color: colors.borderHairline),
+          ),
+          child: IconButton(
+            tooltip: 'Open settings',
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            onPressed: onOpenSettings,
+            icon: Icon(
+              Icons.settings_rounded,
+              size: 20,
+              color: colors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StickySearchBar extends StatelessWidget {
+  final TextEditingController controller;
+  final bool active;
+  final bool hasQuery;
+  final VoidCallback onActivate;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  const _StickySearchBar({
+    required this.controller,
+    required this.active,
+    required this.hasQuery,
+    required this.onActivate,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final box = Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: active ? colors.borderFocus : colors.borderHairline,
+          width: active ? 1.5 : 1,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded, size: 20, color: colors.textTertiary),
+          const SizedBox(width: KharchaSpacing.s8),
+          Expanded(
+            child: active ? _buildField(colors) : _buildPlaceholder(colors),
+          ),
+          if (active || hasQuery)
+            IconButton(
+              tooltip: 'Clear search',
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              onPressed: onClear,
+              icon: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: colors.textTertiary,
+              ),
+            ),
+        ],
+      ),
+    );
+    return active ? box : PressableScale(onTap: onActivate, child: box);
+  }
+
+  Widget _buildPlaceholder(KharchaColors colors) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(
+        'Search settings',
+        style: KharchaTypography.bodyDefault.copyWith(
+          color: colors.textTertiary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildField(KharchaColors colors) {
+    return TextField(
+      controller: controller,
+      autofocus: true,
+      onChanged: onChanged,
+      style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+      decoration: InputDecoration(
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        hintText: 'Search settings',
+        hintStyle: KharchaTypography.bodyDefault.copyWith(
+          color: colors.textTertiary,
         ),
       ),
     );
   }
 }
 
-class _ProfileIdentity extends StatelessWidget {
+class _ProfileIdentityCard extends StatelessWidget {
   final AuthUser? user;
+  final VoidCallback onBackup;
   final VoidCallback? onEditProfile;
   final int spentPaise;
   final int transactionCount;
   final int rulesCount;
   final bool masked;
 
-  const _ProfileIdentity({
+  const _ProfileIdentityCard({
     required this.user,
+    required this.onBackup,
     required this.onEditProfile,
     required this.spentPaise,
     required this.transactionCount,
@@ -182,185 +358,310 @@ class _ProfileIdentity extends StatelessWidget {
     required this.masked,
   });
 
-  String _providerLabel(AuthProviderType? type) {
-    return switch (type) {
-      AuthProviderType.google => 'Google Account',
-      AuthProviderType.email => 'Email Account',
-      AuthProviderType.guest || null => 'Guest Account',
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final displayName = user?.displayName.trim().isNotEmpty == true
         ? user!.displayName.trim()
         : 'Guest Account';
+    final email = user?.email?.trim();
+    final isGuest =
+        user == null || user!.providerType == AuthProviderType.guest;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colors.borderHairline, width: 1),
+      ),
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildIdentityRow(
+            context,
+            colors: colors,
+            displayName: displayName,
+            email: email,
+            isGuest: isGuest,
+          ),
+          const SizedBox(height: KharchaSpacing.s12),
+          _IdentityStatsRow(
+            spentPaise: spentPaise,
+            transactionCount: transactionCount,
+            rulesCount: rulesCount,
+            masked: masked,
+          ),
+          if (onEditProfile != null) ...[
+            const SizedBox(height: KharchaSpacing.s8),
+            _EditProfileRow(onTap: onEditProfile!),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIdentityRow(
+    BuildContext context, {
+    required KharchaColors colors,
+    required String displayName,
+    required String? email,
+    required bool isGuest,
+  }) {
+    final statusText = isGuest
+        ? 'On-device local vault'
+        : 'Real-time cloud sync enabled';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _AvatarTile(user: user, displayName: displayName, onTap: onEditProfile),
+        const SizedBox(width: KharchaSpacing.s12),
+        Expanded(
+          child: _IdentityInfoColumn(
+            colors: colors,
+            displayName: displayName,
+            email: email,
+            statusText: statusText,
+            isGuest: isGuest,
+          ),
+        ),
+        const SizedBox(width: KharchaSpacing.s8),
+        _BackupPillButton(colors: colors, onTap: onBackup),
+      ],
+    );
+  }
+}
+
+class _IdentityInfoColumn extends StatelessWidget {
+  final KharchaColors colors;
+  final String displayName;
+  final String? email;
+  final String statusText;
+  final bool isGuest;
+
+  const _IdentityInfoColumn({
+    required this.colors,
+    required this.displayName,
+    required this.email,
+    required this.statusText,
+    required this.isGuest,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final emailText = email;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          displayName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: KharchaTypography.titleSection.copyWith(
+            color: colors.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (emailText != null && emailText.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            emailText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: KharchaTypography.labelMeta.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 2),
+        Text(
+          statusText,
+          style: KharchaTypography.labelMeta.copyWith(
+            color: isGuest ? colors.textTertiary : colors.semanticCredit,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BackupPillButton extends StatelessWidget {
+  final KharchaColors colors;
+  final VoidCallback onTap;
+
+  const _BackupPillButton({required this.colors, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: KharchaSpacing.s12,
+          vertical: KharchaSpacing.s8,
+        ),
+        decoration: BoxDecoration(
+          color: colors.brandPrimary,
+          borderRadius: BorderRadius.circular(KharchaRadius.pill),
+        ),
+        child: Text(
+          'Back up',
+          style: KharchaTypography.labelMeta.copyWith(
+            color: colors.brandOnPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AvatarTile extends StatelessWidget {
+  final AuthUser? user;
+  final String displayName;
+  final VoidCallback? onTap;
+
+  const _AvatarTile({
+    required this.user,
+    required this.displayName,
+    required this.onTap,
+  });
+
+  Uint8List? _decodePhoto(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final trimmed = raw.trim();
+    final idx = trimmed.indexOf(',');
+    final payload = trimmed.startsWith('data:') && idx != -1
+        ? trimmed.substring(idx + 1)
+        : trimmed;
+    try {
+      final bytes = base64Decode(payload);
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final photo = _decodePhoto(user?.photoBase64);
     final initials = displayName
         .split(' ')
         .where((w) => w.isNotEmpty)
         .take(2)
         .map((w) => w.characters.first.toUpperCase())
         .join();
-    final email = user?.email?.trim();
-
-    Widget stat(Widget value, String label) => ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 80),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              value,
-              const SizedBox(height: 2),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: KharchaTypography.labelMeta.copyWith(
-                  color: colors.textTertiary,
-                ),
+    final tile = Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: colors.brandTint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.borderHairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      child: photo != null
+          ? Image.memory(photo, width: 52, height: 52, fit: BoxFit.cover)
+          : Text(
+              initials.isEmpty ? 'G' : initials,
+              style: KharchaTypography.titleSection.copyWith(
+                color: colors.brandPrimary,
+                fontWeight: FontWeight.w700,
               ),
-            ],
-          ),
-        );
+            ),
+    );
+    if (onTap == null) return tile;
+    return PressableScale(onTap: onTap, child: tile);
+  }
+}
 
+class _IdentityStatsRow extends StatelessWidget {
+  final int spentPaise;
+  final int transactionCount;
+  final int rulesCount;
+  final bool masked;
+
+  const _IdentityStatsRow({
+    required this.spentPaise,
+    required this.transactionCount,
+    required this.rulesCount,
+    required this.masked,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
     return Container(
-      decoration: KharchaTheme.cardDecoration(context),
-      padding: const EdgeInsets.all(KharchaSpacing.s16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KharchaSpacing.s12,
+        vertical: KharchaSpacing.s12,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              button: true,
-              enabled: onEditProfile != null,
-              label: 'Edit profile',
-              child: GestureDetector(
-                onTap: onEditProfile,
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: colors.brandPrimary,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    initials.isEmpty ? 'G' : initials,
-                    style: KharchaTypography.titleSection.copyWith(
-                      color: colors.brandOnPrimary,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+          _statItem(
+            colors,
+            RupeeAmountText(
+              paise: spentPaise,
+              masked: masked,
+              style: KharchaTypography.amountRow.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(width: KharchaSpacing.s16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KharchaTypography.titleSection.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: KharchaSpacing.s4),
-                  if (email != null && email.isNotEmpty)
-                    Text(
-                      email,
-                      style: KharchaTypography.bodyDefault.copyWith(
-                        color: colors.textSecondary,
-                        fontSize: 13,
-                      ),
-                    )
-                  else
-                    MonoRef(
-                      value: _providerLabel(user?.providerType).toUpperCase(),
-                    ),
-                  const SizedBox(height: KharchaSpacing.s4),
-                  Text(
-                    'Real-time cloud sync enabled',
-                    style: KharchaTypography.bodyDefault.copyWith(
-                      color: colors.semanticCredit,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+            'Spent',
+          ),
+          _statItem(
+            colors,
+            Text(
+              '$transactionCount',
+              style: KharchaTypography.amountRow.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ],
-        ),
-        if (onEditProfile != null) ...[
-          const SizedBox(height: KharchaSpacing.s8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: onEditProfile,
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: Text(
-                'Edit profile',
-                style: KharchaTypography.titleCard.copyWith(
-                  color: colors.brandPrimary,
-                ),
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: colors.brandPrimary,
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KharchaSpacing.s8,
-                ),
+            'Transactions',
+          ),
+          _statItem(
+            colors,
+            Text(
+              '$rulesCount',
+              style: KharchaTypography.amountRow.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
             ),
+            'Smart rules',
           ),
         ],
-          const SizedBox(height: KharchaSpacing.s12),
-          LedgerRule(color: colors.borderHairline),
-          const SizedBox(height: KharchaSpacing.s12),
-          Wrap(
-            alignment: WrapAlignment.spaceEvenly,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: KharchaSpacing.s16,
-            runSpacing: KharchaSpacing.s12,
-            children: [
-              stat(
-                RupeeAmountText(
-                  paise: spentPaise,
-                  masked: masked,
-                  textAlign: TextAlign.center,
-                  style: KharchaTypography.amountRow.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                'Spent',
+      ),
+    );
+  }
+
+  Widget _statItem(KharchaColors colors, Widget value, String label) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(fit: BoxFit.scaleDown, child: value),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: KharchaTypography.labelMeta.copyWith(
+                color: colors.textTertiary,
               ),
-              stat(
-                Text(
-                  '$transactionCount',
-                  style: KharchaTypography.amountRow.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                'Transactions',
-              ),
-              stat(
-                Text(
-                  '$rulesCount',
-                  style: KharchaTypography.amountRow.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                'Smart rules',
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -368,7 +669,48 @@ class _ProfileIdentity extends StatelessWidget {
   }
 }
 
-/// Monthly budget summary card (mockup): month cap, progress, safe figure.
+class _EditProfileRow extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _EditProfileRow({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
+        decoration: BoxDecoration(
+          color: colors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.edit_outlined, size: 18, color: colors.brandPrimary),
+            const SizedBox(width: KharchaSpacing.s8),
+            Expanded(
+              child: Text(
+                'Edit profile',
+                style: KharchaTypography.titleCard.copyWith(
+                  color: colors.brandPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: colors.textTertiary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ProfileBudgetCard extends StatelessWidget {
   final String title;
   final int? limitPaise;
@@ -392,8 +734,12 @@ class _ProfileBudgetCard extends StatelessWidget {
     final safe = (limit - spentPaise).clamp(0, limit);
     final fraction = (spentPaise / limit).clamp(0.0, 1.0);
     return Container(
-      decoration: KharchaTheme.cardDecoration(context),
-      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colors.borderHairline, width: 1),
+      ),
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -419,39 +765,45 @@ class _ProfileBudgetCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: KharchaSpacing.s12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: SizedBox(
-              height: 10,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(color: colors.surfaceSubtle),
-                  AnimatedFractionallySizedBox(
-                    duration:
-                        MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 300),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.centerLeft,
-                    widthFactor: fraction,
-                    child: ColoredBox(color: colors.brandPrimary),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          WavyMeter(value: fraction),
           const SizedBox(height: KharchaSpacing.s8),
           Text(
             '${formatRupees(safe, masked: masked)} safe to spend · '
             '$daysLeft days left',
-            style: KharchaTypography.bodyDefault.copyWith(
+            style: KharchaTypography.labelMeta.copyWith(
               color: colors.textSecondary,
-              fontSize: 12,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SignOutButton extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+
+  const _SignOutButton({required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.center,
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: color,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s12),
+        ),
+        child: Text(
+          'Sign out',
+          style: KharchaTypography.titleCard.copyWith(
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }
