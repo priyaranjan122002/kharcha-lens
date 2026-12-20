@@ -19,6 +19,7 @@ void main() {
 void _registerErrorMappingTests() {
   test('maps signIn error codes cleanly without misleading messages', _testSignInErrors);
   test('maps signUp error codes cleanly', _testSignUpErrors);
+  test('maps password linking error codes cleanly', _testLinkPasswordErrors);
 }
 
 void _testSignInErrors() {
@@ -80,6 +81,37 @@ void _testSignUpErrors() {
       flow: FirebaseAuthFlow.signUp,
     ),
     'Please enter a valid email address.',
+  );
+}
+
+void _testLinkPasswordErrors() {
+  expect(
+    FirebaseAuthService.mapAuthErrorMessage(
+      'provider-already-linked',
+      flow: FirebaseAuthFlow.signIn,
+    ),
+    contains('already'),
+  );
+  expect(
+    FirebaseAuthService.mapAuthErrorMessage(
+      'weak-password',
+      flow: FirebaseAuthFlow.signIn,
+    ),
+    'Password must be at least 6 characters.',
+  );
+  expect(
+    FirebaseAuthService.mapAuthErrorMessage(
+      'requires-recent-login',
+      flow: FirebaseAuthFlow.signIn,
+    ),
+    contains('sign in again'),
+  );
+  expect(
+    FirebaseAuthService.mapAuthErrorMessage(
+      'credential-already-in-use',
+      flow: FirebaseAuthFlow.signIn,
+    ),
+    contains('already'),
   );
 }
 

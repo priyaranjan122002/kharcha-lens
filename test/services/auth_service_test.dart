@@ -34,11 +34,50 @@ void main() {
         displayName: 'Aarav S.',
         gender: UserGender.other,
         photoBase64: 'eHl6',
+        emailVerified: false,
+        hasPasswordProvider: true,
       );
       expect(updated.uid, equals('u_123'));
       expect(updated.displayName, equals('Aarav S.'));
       expect(updated.gender, equals(UserGender.other));
       expect(updated.photoBase64, equals('eHl6'));
+      expect(updated.emailVerified, isFalse);
+      expect(updated.hasPasswordProvider, isTrue);
+    });
+
+    test('defaults emailVerified=true and infers hasPasswordProvider for legacy JSON',
+        () {
+      final legacyEmailUser = AuthUser.fromJson({
+        'uid': 'u_email',
+        'displayName': 'Legacy Email',
+        'email': 'legacy@example.com',
+        'providerType': 'email',
+        'createdAtMs': 1700000000000,
+      });
+      expect(legacyEmailUser.emailVerified, isTrue);
+      expect(legacyEmailUser.hasPasswordProvider, isTrue);
+
+      final legacyGoogleUser = AuthUser.fromJson({
+        'uid': 'u_google',
+        'displayName': 'Legacy Google',
+        'email': 'google@example.com',
+        'providerType': 'google',
+        'createdAtMs': 1700000000000,
+      });
+      expect(legacyGoogleUser.emailVerified, isTrue);
+      expect(legacyGoogleUser.hasPasswordProvider, isFalse);
+
+      final unverified = AuthUser.fromJson({
+        'uid': 'u_unverified',
+        'displayName': 'Unverified',
+        'email': 'new@example.com',
+        'providerType': 'email',
+        'createdAtMs': 1700000000000,
+        'emailVerified': false,
+        'hasPasswordProvider': true,
+      });
+      expect(unverified.emailVerified, isFalse);
+      expect(unverified.hasPasswordProvider, isTrue);
     });
   });
 
@@ -441,6 +480,93 @@ void main() {
           password: '12345',
         ),
         throwsA(isA<AuthException>()),
+      );
+    });
+
+    test('linkEmailPassword enables Email+Password sign-in after Google sign-in',
+        () async {
+      final googleUser = await authService.signInWithGoogle(
+        gender: UserGender.female,
+      );
+      expect(googleUser.hasPasswordProvider, isFalse);
+      expect(googleUser.emailVerified, isTrue);
+
+      final linked = await authService.linkEmailPassword(
+        password: 'googleLinked123',
+      );
+      expect(linked.uid, equals(googleUser.uid));
+      expect(linked.providerType, equals(AuthProviderType.google));
+      expect(linked.hasPasswordProvider, isTrue);
+
+      await authService.signOut();
+      expect(await authService.currentUser(), isNull);
+
+      final signedIn = await authService.signInWithEmail(
+        email: googleUser.email!,
+        password: 'googleLinked123',
+      );
+      expect(signedIn.uid, equals(googleUser.uid));
+      expect(signedIn.hasPasswordProvider, isTrue);
+    });
+
+    test('multi-account E2E isolates transactions and resets budget to 30000',
+        () async {
+      final account1 = await authService.signUpWithEmail(
+        displayName: 'Account One',
+        email: 'one.e2e@example.com',
+        password: 'password1',
+        gender: UserGender.male,
+      );
+      final now = DateTime.now();
+      final period =
+          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
+      repo.insertTransaction(
+        TransactionRecord(
+          id: 'tx_acc1',
+          amountPaise: 75000,
+          isIncome: false,
+          ledgerType: 'expense',
+          merchant: 'Zomato',
+          category: 'Food & Dining',
+          paymentMethod: 'UPI',
+          timestampMs: now.millisecondsSinceEpoch,
+          parseSource: 'manual',
+          createdAtMs: now.millisecondsSinceEpoch,
+        ),
+      );
+      repo.upsertBudget(
+        BudgetRecord(
+          id: 'budget_total_$period',
+          category: 'ALL',
+          limitPaise: 5500000,
+          periodMonth: period,
+        ),
+      );
+
+      await authService.signOut();
+      expect(repo.listTransactions(), isEmpty);
+
+      await authService.signUpWithEmail(
+        displayName: 'Account Two',
+        email: 'two.e2e@example.com',
+        password: 'password2',
+        gender: UserGender.female,
+      );
+      expect(repo.listTransactions(), isEmpty);
+      final acc2Budget = repo.getEffectiveMonthlyBudget(now.year, now.month);
+      expect(acc2Budget, isNotNull);
+      expect(acc2Budget!.limitPaise, equals(3000000));
+
+      await authService.signOut();
+      final backToOne = await authService.signInWithEmail(
+        email: account1.email!,
+        password: 'password1',
+      );
+      expect(backToOne.uid, equals(account1.uid));
+      expect(repo.listTransactions().map((t) => t.id), equals(['tx_acc1']));
+      expect(
+        repo.getEffectiveMonthlyBudget(now.year, now.month)!.limitPaise,
+        equals(5500000),
       );
     });
   });
