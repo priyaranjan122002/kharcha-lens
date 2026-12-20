@@ -29,6 +29,230 @@ class SqliteTransactionRepository extends TransactionRepository {
   }
 
   @override
+  void resetWorkspaceToDefaults() {
+    _db.resetWorkspaceToDefaults();
+    _notifyChanged();
+  }
+
+  @override
+  Future<void> switchUserWorkspace(
+    String? newUid, {
+    bool isNewUser = false,
+    bool isCloudActive = false,
+  }) {
+    return performWorkspaceSwitch(
+      newUid: newUid,
+      isNewUser: isNewUser,
+      isCloudActive: isCloudActive,
+      readUserSettings: _db.listUserSettings,
+      writeSettingSilent: _writeSettingRaw,
+      deleteSetting: _db.deleteSetting,
+      applySnapshot: _applySnapshot,
+      resetWorkspaceOnly: _db.resetWorkspaceToDefaults,
+      notifyChanged: _notifyChanged,
+    );
+  }
+
+  void _writeSettingRaw(String key, String value) {
+    _raw.execute(
+      '''
+      INSERT INTO app_settings (key, value) VALUES (?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+      ''',
+      [key, value],
+    );
+  }
+
+  void _applySnapshot(WorkspaceSnapshot snapshot) {
+    _db.runInTransaction(() {
+      _db.clearWorkspaceTables();
+      _insertSnapshotTransactions(snapshot.transactions);
+      _insertSnapshotAccounts(snapshot.accounts);
+      _insertSnapshotRulesAndMandates(snapshot);
+      _insertSnapshotBudgetsSplitsSettings(snapshot);
+    });
+    _db.seedDefaults();
+  }
+
+  void _insertSnapshotTransactions(List<TransactionRecord> txns) {
+    if (txns.isEmpty) return;
+    final stmt = _raw.prepare('''
+      INSERT OR REPLACE INTO transactions (
+        id, amount_paise, is_income, ledger_type, merchant, raw_merchant,
+        category, upi_ref, account_last4, bank_name, balance_paise,
+        payment_method, note, raw_body, sender, timestamp_ms, content_hash,
+        parse_source, needs_review, is_refund, is_deleted, created_at_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    ''');
+    try {
+      for (final txn in txns) {
+        stmt.execute([
+          txn.id,
+          txn.amountPaise,
+          txn.isIncome ? 1 : 0,
+          txn.ledgerType,
+          txn.merchant,
+          txn.rawMerchant,
+          txn.category,
+          txn.upiRef,
+          txn.accountLast4,
+          txn.bankName,
+          txn.balancePaise,
+          txn.paymentMethod,
+          txn.note,
+          txn.rawBody,
+          txn.sender,
+          txn.timestampMs,
+          txn.contentHash,
+          txn.parseSource,
+          txn.needsReview ? 1 : 0,
+          txn.isRefund ? 1 : 0,
+          txn.isDeleted ? 1 : 0,
+          txn.createdAtMs,
+        ]);
+      }
+    } finally {
+      stmt.dispose();
+    }
+  }
+
+  void _insertSnapshotAccounts(List<AccountRecord> accounts) {
+    if (accounts.isEmpty) return;
+    final stmt = _raw.prepare('''
+      INSERT OR REPLACE INTO accounts (
+        id, bank_name, account_last4, account_type, balance_paise,
+        credit_limit_paise, updated_at_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?);
+    ''');
+    try {
+      for (final a in accounts) {
+        stmt.execute([
+          a.id,
+          a.bankName,
+          a.accountLast4,
+          a.accountType,
+          a.balancePaise,
+          a.creditLimitPaise,
+          a.updatedAtMs,
+        ]);
+      }
+    } finally {
+      stmt.dispose();
+    }
+  }
+
+  void _insertSnapshotRulesAndMandates(WorkspaceSnapshot snapshot) {
+    if (snapshot.smartRules.isNotEmpty) {
+      final stmt = _raw.prepare('''
+        INSERT OR REPLACE INTO smart_rules (
+          id, condition_type, pattern, normalized_merchant, category,
+          priority, created_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?);
+      ''');
+      try {
+        for (final r in snapshot.smartRules) {
+          stmt.execute([
+            r.id,
+            r.conditionType,
+            r.pattern,
+            r.normalizedMerchant,
+            r.category,
+            r.priority,
+            r.createdAtMs,
+          ]);
+        }
+      } finally {
+        stmt.dispose();
+      }
+    }
+    _insertSnapshotCategoryRulesAndMandates(snapshot);
+  }
+
+  void _insertSnapshotCategoryRulesAndMandates(WorkspaceSnapshot snapshot) {
+    if (snapshot.categoryRules.isNotEmpty) {
+      final stmt = _raw.prepare('''
+        INSERT OR REPLACE INTO category_rules (
+          id, pattern, category, rule_type, priority
+        ) VALUES (?, ?, ?, ?, ?);
+      ''');
+      try {
+        for (final r in snapshot.categoryRules) {
+          stmt.execute([r.id, r.pattern, r.category, r.ruleType, r.priority]);
+        }
+      } finally {
+        stmt.dispose();
+      }
+    }
+    if (snapshot.upcomingMandates.isNotEmpty) {
+      final stmt = _raw.prepare('''
+        INSERT OR REPLACE INTO upcoming_mandates (
+          id, merchant, amount_paise, due_date_text, bank_name, upi_ref,
+          raw_body, detected_at_ms, is_dismissed
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+      ''');
+      try {
+        for (final m in snapshot.upcomingMandates) {
+          stmt.execute([
+            m.id,
+            m.merchant,
+            m.amountPaise,
+            m.dueDateText,
+            m.bankName,
+            m.upiRef,
+            m.rawBody,
+            m.detectedAtMs,
+            m.isDismissed ? 1 : 0,
+          ]);
+        }
+      } finally {
+        stmt.dispose();
+      }
+    }
+  }
+
+  void _insertSnapshotBudgetsSplitsSettings(WorkspaceSnapshot snapshot) {
+    if (snapshot.budgets.isNotEmpty) {
+      final stmt = _raw.prepare('''
+        INSERT OR REPLACE INTO budgets (id, category, limit_paise, period_month)
+        VALUES (?, ?, ?, ?);
+      ''');
+      try {
+        for (final b in snapshot.budgets) {
+          stmt.execute([b.id, b.category, b.limitPaise, b.periodMonth]);
+        }
+      } finally {
+        stmt.dispose();
+      }
+    }
+    if (snapshot.splitGroups.isNotEmpty) {
+      final stmt = _raw.prepare('''
+        INSERT OR REPLACE INTO split_groups (
+          id, title, total_paise, members_json, settlements_json, created_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?);
+      ''');
+      try {
+        for (final g in snapshot.splitGroups) {
+          stmt.execute([
+            g.id,
+            g.title,
+            g.totalPaise,
+            g.membersJson,
+            g.settlementsJson,
+            g.createdAtMs,
+          ]);
+        }
+      } finally {
+        stmt.dispose();
+      }
+    }
+    for (final entry in snapshot.settings.entries) {
+      if (TransactionRepository.isUserAppSettingKey(entry.key)) {
+        _writeSettingRaw(entry.key, entry.value);
+      }
+    }
+  }
+
+  @override
   void dispose() {
     if (!_changesController.isClosed) {
       _changesController.close();

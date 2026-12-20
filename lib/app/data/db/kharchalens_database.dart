@@ -201,13 +201,74 @@ class KharchaLensDatabase {
     }
   }
 
+  /// Runs [action] inside an immediate SQLite transaction with rollback safety.
+  void runInTransaction(void Function() action) {
+    _db.execute('BEGIN IMMEDIATE;');
+    try {
+      action();
+      _db.execute('COMMIT;');
+    } catch (_) {
+      try {
+        _db.execute('ROLLBACK;');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// Clears live workspace tables and non-auth user settings without re-seeding.
+  void clearWorkspaceTables() {
+    for (final table in const [
+      'transactions',
+      'accounts',
+      'smart_rules',
+      'category_rules',
+      'upcoming_mandates',
+      'split_groups',
+      'budgets',
+    ]) {
+      _db.execute('DELETE FROM $table;');
+    }
+    _db.execute(
+      "DELETE FROM app_settings "
+      "WHERE key NOT LIKE 'auth_%' "
+      "AND key NOT LIKE 'workspace_snapshot_%' "
+      "AND key != 'last_authenticated_uid';",
+    );
+  }
+
+  /// Deletes a single entry from `app_settings` by [key].
+  void deleteSetting(String key) {
+    _db.execute('DELETE FROM app_settings WHERE key = ?;', [key]);
+  }
+
+  /// Returns non-auth, non-snapshot user settings stored in `app_settings`.
+  Map<String, String> listUserSettings() {
+    final rows = _db.select(
+      "SELECT key, value FROM app_settings "
+      "WHERE key NOT LIKE 'auth_%' "
+      "AND key NOT LIKE 'workspace_snapshot_%' "
+      "AND key != 'last_authenticated_uid';",
+    );
+    return {
+      for (final row in rows) row['key'] as String: row['value'] as String,
+    };
+  }
+
+  /// Clears live workspace tables + non-auth settings and re-seeds defaults.
+  void resetWorkspaceToDefaults() {
+    runInTransaction(clearWorkspaceTables);
+    _seedDefaults();
+  }
+
+  /// Seeds default category rules and overall monthly budget when empty.
+  void seedDefaults() => _seedDefaults();
+
   /// Deletes every row in every table, then re-seeds the built-in defaults.
   ///
   /// Used by account deletion from Settings: local data must go with the
   /// account, not outlive it.
   void resetAllData() {
-    _db.execute('BEGIN IMMEDIATE;');
-    try {
+    runInTransaction(() {
       for (final table in const [
         'transactions',
         'accounts',
@@ -220,11 +281,7 @@ class KharchaLensDatabase {
       ]) {
         _db.execute('DELETE FROM $table;');
       }
-      _db.execute('COMMIT;');
-    } catch (_) {
-      _db.execute('ROLLBACK;');
-      rethrow;
-    }
+    });
     _seedDefaults();
   }
 
