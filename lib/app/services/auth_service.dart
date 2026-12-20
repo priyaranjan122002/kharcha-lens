@@ -28,6 +28,8 @@ class AuthUser {
   final String? photoBase64;
   final AuthProviderType providerType;
   final int createdAtMs;
+  final bool emailVerified;
+  final bool hasPasswordProvider;
 
   const AuthUser({
     required this.uid,
@@ -37,7 +39,10 @@ class AuthUser {
     this.photoBase64,
     required this.providerType,
     required this.createdAtMs,
-  });
+    this.emailVerified = true,
+    bool? hasPasswordProvider,
+  }) : hasPasswordProvider =
+            hasPasswordProvider ?? (providerType == AuthProviderType.email);
 
   AuthUser copyWith({
     String? uid,
@@ -49,6 +54,8 @@ class AuthUser {
     bool clearPhotoBase64 = false,
     AuthProviderType? providerType,
     int? createdAtMs,
+    bool? emailVerified,
+    bool? hasPasswordProvider,
   }) {
     return AuthUser(
       uid: uid ?? this.uid,
@@ -58,6 +65,8 @@ class AuthUser {
       photoBase64: clearPhotoBase64 ? null : (photoBase64 ?? this.photoBase64),
       providerType: providerType ?? this.providerType,
       createdAtMs: createdAtMs ?? this.createdAtMs,
+      emailVerified: emailVerified ?? this.emailVerified,
+      hasPasswordProvider: hasPasswordProvider ?? this.hasPasswordProvider,
     );
   }
 
@@ -69,11 +78,17 @@ class AuthUser {
         'photoBase64': photoBase64,
         'providerType': providerType.name,
         'createdAtMs': createdAtMs,
+        'emailVerified': emailVerified,
+        'hasPasswordProvider': hasPasswordProvider,
       };
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     final genderRaw = json['gender'] as String?;
     final providerRaw = json['providerType'] as String?;
+    final providerType = AuthProviderType.values.firstWhere(
+      (p) => p.name == providerRaw,
+      orElse: () => AuthProviderType.guest,
+    );
 
     return AuthUser(
       uid: json['uid'] as String? ?? '',
@@ -84,11 +99,11 @@ class AuthUser {
         orElse: () => UserGender.other,
       ),
       photoBase64: json['photoBase64'] as String?,
-      providerType: AuthProviderType.values.firstWhere(
-        (p) => p.name == providerRaw,
-        orElse: () => AuthProviderType.guest,
-      ),
+      providerType: providerType,
       createdAtMs: (json['createdAtMs'] as num?)?.toInt() ?? 0,
+      emailVerified: json['emailVerified'] as bool? ?? true,
+      hasPasswordProvider: json['hasPasswordProvider'] as bool? ??
+          (providerType == AuthProviderType.email),
     );
   }
 
@@ -102,7 +117,9 @@ class AuthUser {
         other.gender == gender &&
         other.photoBase64 == photoBase64 &&
         other.providerType == providerType &&
-        other.createdAtMs == createdAtMs;
+        other.createdAtMs == createdAtMs &&
+        other.emailVerified == emailVerified &&
+        other.hasPasswordProvider == hasPasswordProvider;
   }
 
   @override
@@ -114,6 +131,8 @@ class AuthUser {
         photoBase64,
         providerType,
         createdAtMs,
+        emailVerified,
+        hasPasswordProvider,
       );
 }
 
@@ -153,6 +172,12 @@ abstract class AuthService {
     required String email,
     required String newPassword,
   });
+
+  Future<AuthUser> linkEmailPassword({required String password});
+
+  Future<void> sendEmailVerification();
+
+  Future<AuthUser?> reloadVerificationStatus();
 
   Future<void> signOut();
 
@@ -205,6 +230,13 @@ class LocalAuthService implements AuthService {
       gender: gender,
       providerType: AuthProviderType.google,
       createdAtMs: nowMs,
+      emailVerified: true,
+      hasPasswordProvider: false,
+    );
+    await _repository.switchUserWorkspace(
+      user.uid,
+      isNewUser: false,
+      isCloudActive: false,
     );
     _persistCurrentUser(user);
     return user;
@@ -288,13 +320,13 @@ class LocalAuthService implements AuthService {
     );
   }
 
-  AuthUser _registerAndSignIn({
+  Future<AuthUser> _registerAndSignIn({
     required Map<String, Map<String, dynamic>> registered,
     required String normalizedEmail,
     required String displayName,
     required String password,
     required UserGender gender,
-  }) {
+  }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final user = AuthUser(
       uid: 'email_${DateTime.now().microsecondsSinceEpoch}',
@@ -303,23 +335,30 @@ class LocalAuthService implements AuthService {
       gender: gender,
       providerType: AuthProviderType.email,
       createdAtMs: nowMs,
+      emailVerified: true,
+      hasPasswordProvider: true,
     );
 
     registered[normalizedEmail] = {
       'passwordHash': hashSecretWithSalt(password),
       'user': user.toJson(),
     };
+    await _repository.switchUserWorkspace(
+      user.uid,
+      isNewUser: true,
+      isCloudActive: false,
+    );
     _writeRegisteredUsers(registered);
     _persistCurrentUser(user);
     return user;
   }
 
-  AuthUser _authenticateEntry(
+  Future<AuthUser> _authenticateEntry(
     String normalizedEmail,
     Map<String, Map<String, dynamic>> registered,
     Map<String, dynamic> entry,
     String password,
-  ) {
+  ) async {
     final storedHash = entry['passwordHash'] as String?;
     final legacyPassword = entry['password'] as String?;
     bool passwordValid = false;
@@ -348,6 +387,11 @@ class LocalAuthService implements AuthService {
     }
 
     final user = AuthUser.fromJson(userMap);
+    await _repository.switchUserWorkspace(
+      user.uid,
+      isNewUser: false,
+      isCloudActive: false,
+    );
     _persistCurrentUser(user);
     return user;
   }
@@ -384,7 +428,8 @@ class LocalAuthService implements AuthService {
     final previous = currentUserSync();
     var effectiveUpdated = updated;
 
-    if (updated.providerType == AuthProviderType.email &&
+    if ((updated.providerType == AuthProviderType.email ||
+            updated.hasPasswordProvider) &&
         updated.email != null) {
       final normalizedEmail = _validateAndNormalizeEmail(updated.email!);
       effectiveUpdated = updated.copyWith(email: normalizedEmail);
@@ -452,8 +497,48 @@ class LocalAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() async {
+  Future<AuthUser> linkEmailPassword({required String password}) async {
+    _validatePassword(password);
+    final current = currentUserSync();
+    if (current == null) {
+      throw const AuthException('No active signed-in account.');
+    }
+    if (current.providerType == AuthProviderType.guest) {
+      throw const AuthException(
+        'Guest accounts cannot link an email password.',
+      );
+    }
+    final email = current.email;
+    if (email == null || email.trim().isEmpty) {
+      throw const AuthException('Account does not have an email address.');
+    }
+    final normalizedEmail = _validateAndNormalizeEmail(email);
+    final updated = current.copyWith(hasPasswordProvider: true);
+
+    final registered = _readRegisteredUsers();
+    final existing = registered[normalizedEmail];
+    final updatedEntry = existing != null
+        ? Map<String, dynamic>.from(existing)
+        : <String, dynamic>{};
+    updatedEntry['passwordHash'] = hashSecretWithSalt(password);
+    updatedEntry.remove('password');
+    updatedEntry['user'] = updated.toJson();
+    registered[normalizedEmail] = updatedEntry;
+    _writeRegisteredUsers(registered);
+    _persistCurrentUser(updated);
+    return updated;
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  Future<AuthUser?> reloadVerificationStatus() async => currentUserSync();
+
+  @override
+  Future<void> signOut({bool isCloudActive = false}) async {
     _repository.setSetting(currentUserSettingKey, '');
+    await _repository.switchUserWorkspace(null, isCloudActive: isCloudActive);
   }
 
   @override

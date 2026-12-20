@@ -647,6 +647,11 @@ class _ProfileDetailsSheetState extends ConsumerState<ProfileDetailsSheet> {
                 ],
               ),
               const SizedBox(height: KharchaSpacing.s24),
+              if (user.providerType == AuthProviderType.google &&
+                  !user.hasPasswordProvider) ...[
+                _GooglePasswordLinkCard(isParentBusy: _isSaving),
+                const SizedBox(height: KharchaSpacing.s20),
+              ],
 
               if (_isSaving)
                 Container(
@@ -874,6 +879,202 @@ class _PresetAvatarOption extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _GooglePasswordLinkCard extends ConsumerStatefulWidget {
+  final bool isParentBusy;
+
+  const _GooglePasswordLinkCard({required this.isParentBusy});
+
+  @override
+  ConsumerState<_GooglePasswordLinkCard> createState() =>
+      _GooglePasswordLinkCardState();
+}
+
+class _GooglePasswordLinkCardState
+    extends ConsumerState<_GooglePasswordLinkCard> {
+  final _passwordController = TextEditingController();
+  bool _expanded = false;
+  bool _obscure = true;
+  bool _linking = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitLink() async {
+    if (_linking || widget.isParentBusy) return;
+    final password = _passwordController.text;
+    if (password.length < 6) {
+      setState(() => _error = 'Password must be at least 6 characters.');
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _linking = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authUserProvider.notifier)
+          .linkEmailPassword(password: password);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email & password login enabled')),
+      );
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not link password. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _linking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
+      decoration: BoxDecoration(
+        color: colors.surfacePrimary,
+        borderRadius: BorderRadius.circular(KharchaRadius.groupedList),
+        border: Border.all(color: colors.borderHairline, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeader(colors),
+          if (_expanded) ...[
+            const SizedBox(height: KharchaSpacing.s12),
+            _buildPasswordInput(colors),
+            if (_error != null) ...[
+              const SizedBox(height: KharchaSpacing.s8),
+              Text(
+                _error!,
+                style: KharchaTypography.labelCaps.copyWith(
+                  color: colors.semanticDebitAlert,
+                ),
+              ),
+            ],
+            const SizedBox(height: KharchaSpacing.s12),
+            _buildActions(colors),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(KharchaColors colors) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Enable Email & Password Login',
+                style: KharchaTypography.titleCard.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Set a password to also sign in with your email.',
+                style: KharchaTypography.labelMeta.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!_expanded)
+          TextButton(
+            onPressed: widget.isParentBusy
+                ? null
+                : () => setState(() => _expanded = true),
+            style: TextButton.styleFrom(
+              foregroundColor: colors.brandPrimary,
+              minimumSize: const Size(48, 48),
+            ),
+            child: const Text('Set password'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordInput(KharchaColors colors) {
+    return TextField(
+      controller: _passwordController,
+      enabled: !_linking && !widget.isParentBusy,
+      obscureText: _obscure,
+      style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+      decoration: InputDecoration(
+        labelText: 'Password',
+        hintText: 'At least 6 characters',
+        filled: true,
+        fillColor: colors.surfaceSubtle.withValues(alpha: 0.45),
+        isDense: true,
+        suffixIcon: IconButton(
+          tooltip: _obscure ? 'Show password' : 'Hide password',
+          onPressed: () => setState(() => _obscure = !_obscure),
+          icon: Icon(
+            _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            size: 18,
+            color: colors.textSecondary,
+          ),
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.borderHairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.borderHairline),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActions(KharchaColors colors) {
+    return Row(
+      children: [
+        TextButton(
+          onPressed: _linking
+              ? null
+              : () => setState(() {
+                    _expanded = false;
+                    _error = null;
+                    _passwordController.clear();
+                  }),
+          style: TextButton.styleFrom(
+            foregroundColor: colors.textSecondary,
+            minimumSize: const Size(48, 48),
+          ),
+          child: const Text('Cancel'),
+        ),
+        const SizedBox(width: KharchaSpacing.s8),
+        Expanded(
+          child: FilledButton(
+            onPressed: _linking || widget.isParentBusy ? null : _submitLink,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: colors.brandPrimary,
+              foregroundColor: colors.brandOnPrimary,
+              shape: const StadiumBorder(),
+            ),
+            child: Text(_linking ? 'Linking…' : 'Link Password'),
+          ),
+        ),
+      ],
     );
   }
 }

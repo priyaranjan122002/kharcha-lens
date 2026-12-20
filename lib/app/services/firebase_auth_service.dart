@@ -99,6 +99,13 @@ class FirebaseAuthService implements AuthService {
   static String? _mapSharedError(String code) {
     return switch (code) {
       'invalid-email' => 'Please enter a valid email address.',
+      'weak-password' => 'Password must be at least 6 characters.',
+      'provider-already-linked' =>
+        'Email & password login is already enabled for this account.',
+      'requires-recent-login' =>
+        'For security, please sign out and sign in again before linking a password.',
+      'credential-already-in-use' =>
+        'An account already exists with this email credential.',
       'too-many-requests' =>
         'Too many attempts. Please wait a moment and try again.',
       'network-request-failed' =>
@@ -150,9 +157,16 @@ class FirebaseAuthService implements AuthService {
       if (fbUser == null) {
         throw const AuthException('Google sign-in returned no user.');
       }
+      await _repository.switchUserWorkspace(
+        fbUser.uid,
+        isNewUser: false,
+        isCloudActive: true,
+      );
+      final remoteProfile = await _tryFetchRemoteProfile(fbUser.uid);
       final user = _fromFirebaseUser(
         fbUser,
-        _local.currentUserSync(),
+        _sameUidLocal(fbUser.uid),
+        remoteProfile: remoteProfile,
         fallbackGender: gender,
         providerType: AuthProviderType.google,
       );
@@ -191,14 +205,22 @@ class FirebaseAuthService implements AuthService {
       if (displayName.trim().isNotEmpty) {
         await fbUser.updateDisplayName(displayName.trim());
       }
+      await _repository.switchUserWorkspace(
+        fbUser.uid,
+        isNewUser: true,
+        isCloudActive: true,
+      );
+      await fbUser.sendEmailVerification();
       final user = _fromFirebaseUser(
         fbUser,
         null,
         fallbackName: displayName.trim(),
         fallbackGender: gender,
         providerType: AuthProviderType.email,
+        hasPasswordOverride: true,
       );
       await _local.updateProfile(user);
+      await _trySyncUserProfile(user);
       return user;
     } on fb.FirebaseAuthException catch (e) {
       throw mapFirebaseAuthException(e, flow: FirebaseAuthFlow.signUp);
@@ -220,9 +242,16 @@ class FirebaseAuthService implements AuthService {
       if (fbUser == null) {
         throw const AuthException('Sign in returned no user.');
       }
+      await _repository.switchUserWorkspace(
+        fbUser.uid,
+        isNewUser: false,
+        isCloudActive: true,
+      );
+      final remoteProfile = await _tryFetchRemoteProfile(fbUser.uid);
       final user = _fromFirebaseUser(
         fbUser,
-        _local.currentUserSync(),
+        _sameUidLocal(fbUser.uid),
+        remoteProfile: remoteProfile,
         providerType: AuthProviderType.email,
       );
       await _local.updateProfile(user);
@@ -263,6 +292,78 @@ class FirebaseAuthService implements AuthService {
         await fbUser.updateDisplayName(updated.displayName.trim());
       }
     }
+    final saved = await _local.updateProfile(updated);
+    if (_useFirebase) {
+      await _trySyncUserProfile(saved);
+    }
+    return saved;
+  }
+
+  @override
+  Future<AuthUser> linkEmailPassword({required String password}) async {
+    if (password.length < 6) {
+      throw const AuthException('Password must be at least 6 characters long.');
+    }
+    if (!_useFirebase) {
+      return _local.linkEmailPassword(password: password);
+    }
+    final fbUser = fb.FirebaseAuth.instance.currentUser;
+    final email = fbUser?.email;
+    if (fbUser == null || email == null || email.trim().isEmpty) {
+      throw const AuthException(
+        'No active account with an email address was found.',
+      );
+    }
+    if (fbUser.providerData.any((p) => p.providerId == 'password')) {
+      throw AuthException(mapAuthErrorMessage('provider-already-linked'));
+    }
+    try {
+      final credential = fb.EmailAuthProvider.credential(
+        email: email.trim(),
+        password: password,
+      );
+      await fbUser.linkWithCredential(credential);
+    } on fb.FirebaseAuthException catch (e) {
+      throw mapFirebaseAuthException(e, flow: FirebaseAuthFlow.signIn);
+    }
+    final current = _sameUidLocal(fbUser.uid) ?? _fromFirebaseUser(fbUser, null);
+    return _local.updateProfile(current.copyWith(hasPasswordProvider: true));
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    if (!_useFirebase) {
+      return _local.sendEmailVerification();
+    }
+    final fbUser = fb.FirebaseAuth.instance.currentUser;
+    if (fbUser == null) {
+      throw const AuthException('No active signed-in account.');
+    }
+    try {
+      await fbUser.sendEmailVerification();
+    } on fb.FirebaseAuthException catch (e) {
+      throw mapFirebaseAuthException(e, flow: FirebaseAuthFlow.signIn);
+    }
+  }
+
+  @override
+  Future<AuthUser?> reloadVerificationStatus() async {
+    if (!_useFirebase) {
+      return _local.reloadVerificationStatus();
+    }
+    final fbUser = fb.FirebaseAuth.instance.currentUser;
+    if (fbUser == null) return null;
+    try {
+      await fbUser.reload();
+    } on fb.FirebaseAuthException catch (e) {
+      throw mapFirebaseAuthException(e, flow: FirebaseAuthFlow.signIn);
+    }
+    final refreshed = fb.FirebaseAuth.instance.currentUser;
+    if (refreshed == null) return null;
+    final updated = _fromFirebaseUser(
+      refreshed,
+      _sameUidLocal(refreshed.uid),
+    );
     return _local.updateProfile(updated);
   }
 
@@ -302,9 +403,10 @@ class FirebaseAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     if (_useFirebase) {
+      await FirebaseSyncService(_repository).stopRealtimeSync();
       await fb.FirebaseAuth.instance.signOut();
     }
-    await _local.signOut();
+    await _local.signOut(isCloudActive: _useFirebase);
   }
 
   @override
@@ -340,33 +442,85 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
+  AuthUser? _sameUidLocal(String uid) {
+    final local = _local.currentUserSync();
+    return local?.uid == uid ? local : null;
+  }
+
+  Future<Map<String, dynamic>?> _tryFetchRemoteProfile(String uid) async {
+    try {
+      return await FirebaseSyncService(_repository).fetchUserProfile(uid);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _trySyncUserProfile(AuthUser user) async {
+    try {
+      await FirebaseSyncService(_repository).syncUserProfile(
+        uid: user.uid,
+        profileData: FirebaseSyncService.userProfileToMap(
+          displayName: user.displayName,
+          email: user.email,
+          gender: user.gender.name,
+          photoBase64: user.photoBase64,
+        ),
+      );
+    } catch (_) {
+      // Offline-first: local profile persistence stays authoritative until online.
+    }
+  }
+
   AuthUser _fromFirebaseUser(
     fb.User fbUser,
     AuthUser? existingLocal, {
+    Map<String, dynamic>? remoteProfile,
     String? fallbackName,
     UserGender fallbackGender = UserGender.other,
     AuthProviderType? providerType,
+    bool? hasPasswordOverride,
   }) {
     final resolvedProvider = providerType ??
         existingLocal?.providerType ??
         (fbUser.providerData.any((p) => p.providerId == 'google.com')
             ? AuthProviderType.google
             : AuthProviderType.email);
+    final remoteName = (remoteProfile?['displayName'] as String?)?.trim();
     final name = (fbUser.displayName?.trim().isNotEmpty ?? false)
         ? fbUser.displayName!.trim()
-        : (fallbackName ??
-            fbUser.email?.split('@').first ??
-            'KharchaLens User');
+        : (remoteName != null && remoteName.isNotEmpty
+            ? remoteName
+            : (fallbackName ??
+                fbUser.email?.split('@').first ??
+                'KharchaLens User'));
+    final remoteGender = _parseGender(remoteProfile?['gender'] as String?);
+    final remotePhoto = remoteProfile?['photoBase64'] as String?;
+    final hasPassword = hasPasswordOverride ??
+        fbUser.providerData.any((p) => p.providerId == 'password');
     return AuthUser(
       uid: fbUser.uid,
       displayName: name,
       email: fbUser.email ?? existingLocal?.email,
-      gender: existingLocal?.gender ?? fallbackGender,
-      photoBase64: existingLocal?.photoBase64,
+      gender: remoteGender ?? existingLocal?.gender ?? fallbackGender,
+      photoBase64: (remotePhoto != null && remotePhoto.isNotEmpty)
+          ? remotePhoto
+          : existingLocal?.photoBase64,
       providerType: resolvedProvider,
       createdAtMs: fbUser.metadata.creationTime?.millisecondsSinceEpoch ??
           existingLocal?.createdAtMs ??
           DateTime.now().millisecondsSinceEpoch,
+      emailVerified: resolvedProvider == AuthProviderType.google
+          ? true
+          : fbUser.emailVerified,
+      hasPasswordProvider: hasPassword,
     );
+  }
+
+  UserGender? _parseGender(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    for (final value in UserGender.values) {
+      if (value.name == raw) return value;
+    }
+    return null;
   }
 }
