@@ -253,6 +253,8 @@ Future<void> _testLoginScreenVisualSystem(WidgetTester tester) async {
     find.text('100% offline-first · on-device UPI ledger'),
     findsOneWidget,
   );
+  expect(find.text('Continue without an account'), findsNothing);
+  expect(find.text('Create Account'), findsOneWidget);
 
   for (final tf in tester.widgetList<TextField>(find.byType(TextField))) {
     expect(tf.decoration?.border, isNot(isA<UnderlineInputBorder>()));
@@ -267,4 +269,10 @@ Future<void> _testLoginScreenVisualSystem(WidgetTester tester) async {
   });
   expect(cardFinder, findsOneWidget);
   expect(find.byType(PressableScale), findsWidgets);
+
+  await tester.tap(find.text('Create Account'));
+  await tester.pumpAndSettle();
+  expect(find.widgetWithText(TextField, 'Full Name'), findsOneWidget);
+  expect(find.widgetWithText(FilledButton, 'Create Account'), findsOneWidget);
+  expect(cardFinder, findsOneWidget);
 }
