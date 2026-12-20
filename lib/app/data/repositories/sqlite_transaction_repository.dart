@@ -23,6 +23,12 @@ class SqliteTransactionRepository extends TransactionRepository {
   Stream<void> get onChanged => _changesController.stream;
 
   @override
+  void deleteAllUserData() {
+    _db.resetAllData();
+    _notifyChanged();
+  }
+
+  @override
   void dispose() {
     if (!_changesController.isClosed) {
       _changesController.close();

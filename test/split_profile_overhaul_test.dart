@@ -268,5 +268,34 @@ void main() {
         expect(container.read(themeModeProvider), ThemeMode.light);
       },
     );
+
+    testWidgets(
+      'SettingsScreen renders DANGER ZONE Delete account row in GroupedList',
+      (tester) async {
+        _usePhoneViewport(tester);
+        await tester.pumpWidget(_wrapApp(const SettingsScreen(), repo: repo));
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.text('Delete account & data'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('DANGER ZONE'), findsOneWidget);
+        expect(find.text('Delete account & data'), findsOneWidget);
+
+        await tester.tap(find.text('Delete account & data'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Delete account?'), findsOneWidget);
+        expect(find.text('Delete permanently'), findsOneWidget);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Delete account?'), findsNothing);
+      },
+    );
   });
 }

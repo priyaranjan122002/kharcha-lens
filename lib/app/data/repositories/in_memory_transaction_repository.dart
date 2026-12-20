@@ -46,6 +46,20 @@ class InMemoryTransactionRepository extends TransactionRepository {
   Stream<void> get onChanged => _changesController.stream;
 
   @override
+  void deleteAllUserData() {
+    _transactions.clear();
+    _accounts.clear();
+    _smartRules.clear();
+    _categoryRules.clear();
+    _mandates.clear();
+    _budgets.clear();
+    _splitGroups.clear();
+    _settings.clear();
+    _seedDefaults();
+    _notifyChanged();
+  }
+
+  @override
   void dispose() {
     if (!_changesController.isClosed) {
       _changesController.close();

@@ -361,6 +361,12 @@ class AuthUserNotifier extends Notifier<AuthUser?> {
     await ref.read(authServiceProvider).signOut();
     state = null;
   }
+
+  /// Permanently deletes the account, cloud copy and local data.
+  Future<void> deleteAccount() async {
+    await ref.read(authServiceProvider).deleteAccount();
+    state = null;
+  }
 }
 
 final authUserProvider = NotifierProvider<AuthUserNotifier, AuthUser?>(

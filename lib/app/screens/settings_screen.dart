@@ -572,6 +572,22 @@ class SettingsSectionsContent extends ConsumerWidget {
           onTap: () => _confirmClearRules(context, ref),
         ),
       ),
+      _SearchItem(
+        searchText: 'danger zone delete account data remove local ledger',
+        child: _SettingRow(
+          icon: Icons.delete_forever_outlined,
+          iconColor: colors.semanticDebitAlert,
+          title: 'Delete account & data',
+          titleColor: colors.semanticDebitAlert,
+          subtitle: 'Removes your account, cloud copy and local ledger',
+          trailing: Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: colors.textTertiary,
+          ),
+          onTap: () => _confirmDeleteAccount(context, ref),
+        ),
+      ),
     ];
   }
 
@@ -660,6 +676,30 @@ class SettingsSectionsContent extends ConsumerWidget {
       repo.deleteSmartRule(rule.id);
     }
     _showToast(context, 'Cleared smart rules');
+  }
+
+  /// Play requires an in-app route to delete an account and its data.
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await _confirmDangerAction(
+      context,
+      title: 'Delete account?',
+      message: 'This permanently removes your account, the cloud copy of your '
+          'transactions, budgets and splits, and every local record on '
+          'this phone. This cannot be undone.',
+      confirmLabel: 'Delete permanently',
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      await ref.read(authUserProvider.notifier).deleteAccount();
+      if (!context.mounted) return;
+      _showToast(context, 'Account and local data deleted');
+    } catch (e) {
+      if (!context.mounted) return;
+      _showToast(context, e.toString().replaceFirst('AuthException: ', ''));
+    }
   }
 
   void _showToast(BuildContext context, String message) {

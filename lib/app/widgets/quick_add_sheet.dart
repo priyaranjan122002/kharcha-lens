@@ -6,13 +6,100 @@ import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/services/ingestion_service.dart';
 import 'package:kharcha_lens/app/theme/category_palette.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
-import 'package:kharcha_lens/app/theme/passbook.dart';
+import 'package:kharcha_lens/app/utils/currency_formatter.dart';
+import 'package:kharcha_lens/app/widgets/pressable_scale.dart';
 import 'package:kharcha_lens/app/widgets/rupee_amount_text.dart';
 
-/// Paper sheet for quick manual entry or 1-tap Indian bank/UPI SMS parsing.
-///
-/// 16dp top corners, mono underline tabs, hairline fields, one ink action.
-/// Parsing and preview logic is untouched.
+/// Evaluates an amount string or simple arithmetic expression (`+`, `-`, `*`, `/`)
+/// into exact integer paise, returning `null` if invalid or `<= 0`.
+int? evaluateAmountExpressionPaise(String raw) {
+  final cleaned = raw.replaceAll(',', '').replaceAll('₹', '').trim();
+  if (cleaned.isEmpty) return null;
+  final parser = _ExprParser(cleaned.replaceAll(' ', ''));
+  final value = parser.parse();
+  if (value == null || value.isNaN || value.isInfinite || value <= 0) {
+    return null;
+  }
+  return (value * 100).round();
+}
+
+/// Returns `true` when [raw] contains an arithmetic operator between operands.
+bool hasMathExpressionOperator(String raw) {
+  final s = raw.replaceAll(',', '').replaceAll(' ', '');
+  for (var i = 1; i < s.length; i++) {
+    final ch = s[i];
+    if (ch == '+' || ch == '-' || ch == '*' || ch == '/') return true;
+  }
+  return false;
+}
+
+class _ExprParser {
+  final String _s;
+  int _pos = 0;
+
+  _ExprParser(this._s);
+
+  double? parse() {
+    final result = _parseAddSub();
+    if (result == null || _pos != _s.length) return null;
+    return result;
+  }
+
+  double? _parseAddSub() {
+    final first = _parseMulDiv();
+    if (first == null) return null;
+    var left = first;
+    while (_pos < _s.length) {
+      final op = _s[_pos];
+      if (op != '+' && op != '-') break;
+      _pos++;
+      final right = _parseMulDiv();
+      if (right == null) return null;
+      left = op == '+' ? left + right : left - right;
+    }
+    return left;
+  }
+
+  double? _parseMulDiv() {
+    final first = _parseNumber();
+    if (first == null) return null;
+    var left = first;
+    while (_pos < _s.length) {
+      final op = _s[_pos];
+      if (op != '*' && op != '/') break;
+      _pos++;
+      final right = _parseNumber();
+      if (right == null) return null;
+      if (op == '/') {
+        if (right == 0) return null;
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+    }
+    return left;
+  }
+
+  double? _parseNumber() {
+    final start = _pos;
+    var hasDot = false;
+    while (_pos < _s.length) {
+      final code = _s.codeUnitAt(_pos);
+      if (code >= 0x30 && code <= 0x39) {
+        _pos++;
+      } else if (code == 0x2E && !hasDot) {
+        hasDot = true;
+        _pos++;
+      } else {
+        break;
+      }
+    }
+    if (_pos == start) return null;
+    return double.tryParse(_s.substring(start, _pos));
+  }
+}
+
+/// Kharcha bottom sheet for quick manual entry or 1-tap Indian bank/UPI SMS parsing.
 class QuickAddSheet extends ConsumerStatefulWidget {
   final int initialTab;
 
@@ -35,7 +122,6 @@ class QuickAddSheet extends ConsumerStatefulWidget {
 class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
   late int _activeTab;
 
-  // Manual entry state
   final _amountController = TextEditingController();
   final _merchantController = TextEditingController();
   final _noteController = TextEditingController();
@@ -44,7 +130,6 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
   String? _manualError;
   bool _isSavingManual = false;
 
-  // Paste SMS state
   final _smsController = TextEditingController();
   final _senderController = TextEditingController();
   UnifiedParseResult? _previewResult;
@@ -75,29 +160,6 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     super.dispose();
   }
 
-  int? _parseAmountPaise(String raw) {
-    final cleaned = raw.replaceAll(',', '').trim();
-    if (cleaned.isEmpty) return null;
-    final value = double.tryParse(cleaned);
-    if (value == null || value <= 0) return null;
-    return (value * 100).round();
-  }
-
-  String _formatWholeRupees(int paise) {
-    final rupees = (paise.abs() / 100).round();
-    final str = rupees.toString();
-    if (str.length <= 3) return str;
-    final last3 = str.substring(str.length - 3);
-    var rest = str.substring(0, str.length - 3);
-    final parts = <String>[];
-    while (rest.length > 2) {
-      parts.insert(0, rest.substring(rest.length - 2));
-      rest = rest.substring(0, rest.length - 2);
-    }
-    if (rest.isNotEmpty) parts.insert(0, rest);
-    return '${parts.join(',')},$last3';
-  }
-
   Widget _buildSafeToSpendPill(KharchaColors colors) {
     if (_isIncome) return const SizedBox.shrink();
     final budget = ref.watch(effectiveMonthlyBudgetProvider);
@@ -105,134 +167,33 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       return const SizedBox.shrink();
     }
     final summary = ref.watch(monthlySummaryProvider);
-    final enteredPaise = _parseAmountPaise(_amountController.text) ?? 0;
+    final enteredPaise = evaluateAmountExpressionPaise(_amountController.text) ?? 0;
     final remainingPaise =
         budget.limitPaise - summary.totalSpendPaise - enteredPaise;
 
-    final Color bgColor;
-    final Color fgColor;
-    final String label;
+    final isOver = remainingPaise < 0;
+    final isLow = !isOver && remainingPaise <= (budget.limitPaise * 0.2).round();
+    final fgColor = isOver
+        ? colors.semanticDebitAlert
+        : (isLow ? colors.semanticWarning : colors.semanticCredit);
+    final bgColor = (isOver || isLow)
+        ? fgColor.withValues(alpha: 0.14)
+        : colors.brandTint;
+    final amountText = formatRupees(remainingPaise.abs());
+    final label = isOver
+        ? 'Over budget by $amountText'
+        : 'Safe to spend: $amountText left';
 
-    if (remainingPaise < 0) {
-      bgColor = colors.semanticDebitAlert.withValues(alpha: 0.14);
-      fgColor = colors.semanticDebitAlert;
-      label = 'Over budget by ₹${_formatWholeRupees(remainingPaise)}';
-    } else {
-      final isLow = remainingPaise <= (budget.limitPaise * 0.2).round();
-      bgColor =
-          isLow
-              ? colors.semanticWarning.withValues(alpha: 0.14)
-              : colors.brandTint;
-      fgColor = isLow ? colors.semanticWarning : colors.semanticCredit;
-      label = 'Safe to spend: ₹${_formatWholeRupees(remainingPaise)} left';
-    }
-
-    return AnimatedContainer(
-      duration:
-          MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.symmetric(
-        horizontal: KharchaSpacing.s12,
-        vertical: KharchaSpacing.s8,
-      ),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(KharchaRadius.pill),
-        border: Border.all(color: fgColor.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            remainingPaise < 0
-                ? Icons.warning_amber_rounded
-                : Icons.account_balance_wallet_outlined,
-            size: 14,
-            color: fgColor,
-          ),
-          const SizedBox(width: KharchaSpacing.s8),
-          Flexible(
-            child: Text(
-              label,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: fgColor,
-                letterSpacing: 0.2,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickAmountPresets(KharchaColors colors) {
-    const presets = <(String, String)>[
-      ('₹100', '100'),
-      ('₹250', '250'),
-      ('₹500', '500'),
-      ('₹1,000', '1000'),
-    ];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children:
-            presets.map((preset) {
-              final (label, value) = preset;
-              final isSelected = _amountController.text.trim() == value;
-              return Padding(
-                padding: const EdgeInsets.only(right: KharchaSpacing.s8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    _amountController.text = value;
-                    _amountController.selection = TextSelection.fromPosition(
-                      TextPosition(offset: value.length),
-                    );
-                  },
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KharchaSpacing.s12,
-                    ),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color:
-                          isSelected
-                              ? colors.brandTint
-                              : Colors.transparent,
-                      borderRadius: BorderRadius.circular(KharchaRadius.pill),
-                      border: Border.all(
-                        color:
-                            isSelected
-                                ? colors.brandPrimary
-                                : colors.borderHairline,
-                      ),
-                    ),
-                    child: Text(
-                      label,
-                      style: KharchaTypography.bodyDefault.copyWith(
-                        color:
-                            isSelected
-                                ? colors.brandPrimary
-                                : colors.textPrimary,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-      ),
+    return _SafeToSpendPillView(
+      isOver: isOver,
+      fgColor: fgColor,
+      bgColor: bgColor,
+      label: label,
     );
   }
 
   Future<void> _saveManual() async {
-    final paise = _parseAmountPaise(_amountController.text);
+    final paise = evaluateAmountExpressionPaise(_amountController.text);
     if (paise == null) {
       setState(() => _manualError = 'Enter a valid amount greater than ₹0.');
       return;
@@ -242,46 +203,33 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       setState(() => _manualError = 'Enter a merchant or description.');
       return;
     }
-
     setState(() {
       _manualError = null;
       _isSavingManual = true;
     });
-
     try {
       HapticFeedback.mediumImpact();
-      await ref
-          .read(ingestionServiceProvider)
-          .addManualTransaction(
+      final note = _noteController.text.trim();
+      await ref.read(ingestionServiceProvider).addManualTransaction(
             amountPaise: paise,
             merchant: merchant,
             category: _selectedCategory,
             isIncome: _isIncome,
-            note:
-                _noteController.text.trim().isEmpty
-                    ? null
-                    : _noteController.text.trim(),
+            note: note.isEmpty ? null : note,
           );
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
       if (mounted) {
-        Navigator.of(context).pop();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(
-          () => _manualError = 'Could not save entry. Please try again.',
-        );
+        setState(() => _manualError = 'Could not save entry. Please try again.');
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSavingManual = false);
-      }
+      if (mounted) setState(() => _isSavingManual = false);
     }
   }
 
   Future<void> _updateSmsPreview() async {
     final body = _smsController.text.trim();
     final seq = ++_previewSeq;
-
     if (body.isEmpty) {
       setState(() {
         _previewResult = null;
@@ -290,25 +238,18 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       });
       return;
     }
-
     setState(() {
       _isPreviewing = true;
       _smsError = null;
     });
-
-    final sender =
-        _senderController.text.trim().isEmpty
-            ? 'MANUAL-PASTE'
-            : _senderController.text.trim();
-
-    final result = await ref
-        .read(ingestionServiceProvider)
-        .previewMessage(
+    final sender = _senderController.text.trim().isEmpty
+        ? 'MANUAL-PASTE'
+        : _senderController.text.trim();
+    final result = await ref.read(ingestionServiceProvider).previewMessage(
           body: body,
           sender: sender,
           timestampMs: DateTime.now().millisecondsSinceEpoch,
         );
-
     if (!mounted || seq != _previewSeq) return;
     setState(() {
       _previewResult = result;
@@ -332,56 +273,42 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       setState(() => _smsError = 'Paste an SMS or UPI alert first.');
       return;
     }
-
     setState(() {
       _isSavingSms = true;
       _smsError = null;
     });
-
     try {
-      final sender =
-          _senderController.text.trim().isEmpty
-              ? 'MANUAL-PASTE'
-              : _senderController.text.trim();
-      final outcome = await ref
-          .read(ingestionServiceProvider)
-          .ingestMessage(
+      final sender = _senderController.text.trim().isEmpty
+          ? 'MANUAL-PASTE'
+          : _senderController.text.trim();
+      final outcome = await ref.read(ingestionServiceProvider).ingestMessage(
             body: body,
             sender: sender,
             timestampMs: DateTime.now().millisecondsSinceEpoch,
           );
-
       if (!mounted) return;
-
-      switch (outcome) {
-        case IngestionInserted():
-        case IngestionBackfilled():
-        case IngestionMandate():
-        case IngestionBalanceUpdated():
-          HapticFeedback.mediumImpact();
-          Navigator.of(context).pop();
-        case IngestionDuplicate():
-          setState(
-            () =>
-                _smsError = 'This transaction is already recorded (duplicate).',
-          );
-        case IngestionIgnored():
-          setState(
-            () =>
-                _smsError =
-                    'Could not detect a transaction or mandate in this text.',
-          );
-      }
-    } catch (e) {
+      _handleSmsOutcome(outcome);
+    } catch (_) {
       if (mounted) {
-        setState(
-          () => _smsError = 'Could not save parsed entry. Please try again.',
-        );
+        setState(() => _smsError = 'Could not save parsed entry. Please try again.');
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSavingSms = false);
-      }
+      if (mounted) setState(() => _isSavingSms = false);
+    }
+  }
+
+  void _handleSmsOutcome(IngestionOutcome outcome) {
+    switch (outcome) {
+      case IngestionInserted():
+      case IngestionBackfilled():
+      case IngestionMandate():
+      case IngestionBalanceUpdated():
+        HapticFeedback.mediumImpact();
+        Navigator.of(context).pop();
+      case IngestionDuplicate():
+        setState(() => _smsError = 'This transaction is already recorded (duplicate).');
+      case IngestionIgnored():
+        setState(() => _smsError = 'Could not detect a transaction or mandate in this text.');
     }
   }
 
@@ -393,9 +320,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceElevated,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(KharchaRadius.bottomSheet),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         border: Border.all(color: colors.borderHairline, width: 1),
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -410,50 +335,21 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.borderHairline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+            _SheetTopBar(
+              title: 'Quick entry',
+              onClose: () => Navigator.of(context).pop(),
             ),
-            const SizedBox(height: KharchaSpacing.s4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Quick entry',
-                    style: KharchaTypography.displaySerif.copyWith(
-                      color: colors.textPrimary,
-                      fontSize: 26,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 20,
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: KharchaSpacing.s8),
-
-            _SheetTabSwitcher(
+            const SizedBox(height: KharchaSpacing.s12),
+            _PillSegmentedSwitch(
+              leftLabel: 'ADD EXPENSE',
+              rightLabel: 'PASTE SMS',
               activeIndex: _activeTab,
               onChanged: (idx) {
                 HapticFeedback.selectionClick();
                 setState(() => _activeTab = idx);
               },
             ),
-            const SizedBox(height: KharchaSpacing.s20),
-
+            const SizedBox(height: KharchaSpacing.s16),
             if (_activeTab == 0)
               _buildManualTab(colors)
             else
@@ -465,156 +361,112 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
   }
 
   Widget _buildManualTab(KharchaColors colors) {
-    final categories =
-        CategoryPalette.all
-            .where((c) => _isIncome || c.name != CategoryPalette.income.name)
-            .toList();
+    final categories = CategoryPalette.all
+        .where((c) => _isIncome || c.name != CategoryPalette.income.name)
+        .toList();
+    final evaluatedPaise = evaluateAmountExpressionPaise(_amountController.text);
+    final showEval =
+        hasMathExpressionOperator(_amountController.text) && evaluatedPaise != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Expense / income: two mono underlines, not pills.
-        Row(
-          children: [
-            _UnderlineToggle(
-              label: 'EXPENSE',
-              selected: !_isIncome,
-              onTap:
-                  () => setState(() {
-                    _isIncome = false;
-                    if (_selectedCategory == CategoryPalette.income.name) {
-                      _selectedCategory = CategoryPalette.foodAndDining.name;
-                    }
-                  }),
-            ),
-            const SizedBox(width: KharchaSpacing.s16),
-            _UnderlineToggle(
-              label: 'INCOME',
-              selected: _isIncome,
-              onTap:
-                  () => setState(() {
-                    _isIncome = true;
-                    _selectedCategory = CategoryPalette.income.name;
-                  }),
-            ),
-          ],
+        _PillSegmentedSwitch(
+          leftLabel: 'Expense',
+          rightLabel: 'Income',
+          activeIndex: _isIncome ? 1 : 0,
+          compact: true,
+          onChanged: (idx) => _toggleIncome(idx == 1),
         ),
-        const SizedBox(height: KharchaSpacing.s16),
-
-        TextField(
+        const SizedBox(height: KharchaSpacing.s12),
+        _AmountExpressionField(
           controller: _amountController,
           autofocus: widget.initialTab == 0,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: KharchaTypography.moneyHero.copyWith(
-            color: colors.textPrimary,
-            fontSize: 32,
-          ),
-          decoration: InputDecoration(
-            prefixText: '₹ ',
-            prefixStyle: KharchaTypography.moneyHero.copyWith(
-              color: colors.textSecondary,
-              fontSize: 32,
-            ),
-            hintText: '0',
-            hintStyle: KharchaTypography.moneyHero.copyWith(
-              color: colors.textTertiary,
-              fontSize: 32,
-            ),
-            filled: false,
-            contentPadding: const EdgeInsets.symmetric(
-              vertical: KharchaSpacing.s12,
-            ),
-            border: UnderlineInputBorder(
-              borderSide: BorderSide(color: colors.borderHairline),
-            ),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: colors.borderHairline),
-            ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: colors.brandPrimary, width: 1.5),
-            ),
-          ),
+          evaluatedPreview: showEval ? '= ${formatRupees(evaluatedPaise)}' : null,
         ),
         const SizedBox(height: KharchaSpacing.s8),
         _buildSafeToSpendPill(colors),
         const SizedBox(height: KharchaSpacing.s8),
-        _buildQuickAmountPresets(colors),
-        const SizedBox(height: KharchaSpacing.s16),
+        _QuickPresetsRow(
+          currentText: _amountController.text.trim(),
+          onSelect: _applyAmountPreset,
+        ),
+        const SizedBox(height: KharchaSpacing.s12),
+        _buildMerchantAndCategory(colors, categories),
+      ],
+    );
+  }
 
+  Widget _buildMerchantAndCategory(
+    KharchaColors colors,
+    List<CategoryMeta> categories,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
         TextField(
           controller: _merchantController,
           textCapitalization: TextCapitalization.words,
-          style: KharchaTypography.bodyDefault.copyWith(
-            color: colors.textPrimary,
-          ),
-          decoration: _inputDecoration(
+          style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+          decoration: _roundedInputDecoration(
             colors,
-            label:
-                _isIncome
-                    ? 'Source (e.g. Salary, Refund)'
-                    : 'Merchant (e.g. Swiggy, Uber)',
+            hintText: _isIncome
+                ? 'Source (e.g. Salary, Refund)'
+                : 'Merchant (e.g. Swiggy, Uber)',
           ),
         ),
         const SizedBox(height: KharchaSpacing.s16),
-
         Text(
           'CATEGORY',
-          style: KharchaTypography.labelCaps.copyWith(
-            color: colors.textTertiary,
-          ),
+          style: KharchaTypography.labelCaps.copyWith(color: colors.textTertiary),
         ),
-        const SizedBox(height: KharchaSpacing.s4),
-        Wrap(
-          spacing: KharchaSpacing.s8,
-          runSpacing: KharchaSpacing.s8,
-          children:
-              categories.map((cat) {
-                final isSelected = cat.name == _selectedCategory;
-                final catColor = cat.color(context);
-                return _CategoryToken(
-                  label: cat.name,
-                  icon: cat.icon,
-                  color: catColor,
-                  selected: isSelected,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _selectedCategory = cat.name);
-                  },
-                );
-              }).toList(),
+        const SizedBox(height: KharchaSpacing.s8),
+        _CategoryPillStrip(
+          categories: categories,
+          selectedCategory: _selectedCategory,
+          onSelect: (name) {
+            HapticFeedback.selectionClick();
+            setState(() => _selectedCategory = name);
+          },
         ),
-        const SizedBox(height: KharchaSpacing.s16),
-
+        const SizedBox(height: KharchaSpacing.s12),
         TextField(
           controller: _noteController,
-          style: KharchaTypography.bodyDefault.copyWith(
-            color: colors.textPrimary,
-          ),
-          decoration: _inputDecoration(colors, label: 'Note (optional)'),
+          style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+          decoration: _roundedInputDecoration(colors, hintText: 'Note (optional)'),
         ),
-
-        if (_manualError != null) ...[
-          const SizedBox(height: KharchaSpacing.s8),
-          Text(
-            _manualError!,
-            style: KharchaTypography.labelCaps.copyWith(
-              color: colors.semanticDebitAlert,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ],
-
-        const SizedBox(height: KharchaSpacing.s24),
-        LedgerButton(
-          label:
-              _isSavingManual
-                  ? 'Saving…'
-                  : (_isIncome ? 'Save Income' : 'Save Expense'),
-          icon: _isSavingManual ? null : Icons.check_rounded,
+        if (_manualError != null) _ErrorBannerText(message: _manualError!),
+        const SizedBox(height: KharchaSpacing.s20),
+        _PrimaryPillCta(
+          label: _isSavingManual
+              ? 'Saving…'
+              : (_isIncome ? 'Save Income' : 'Save Expense'),
+          isLoading: _isSavingManual,
           onTap: _isSavingManual ? null : _saveManual,
         ),
       ],
+    );
+  }
+
+  void _toggleIncome(bool isIncome) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _isIncome = isIncome;
+      if (isIncome) {
+        _selectedCategory = CategoryPalette.income.name;
+      } else if (_selectedCategory == CategoryPalette.income.name) {
+        _selectedCategory = CategoryPalette.foodAndDining.name;
+      }
+    });
+  }
+
+  void _applyAmountPreset(String value) {
+    HapticFeedback.selectionClick();
+    _amountController.text = value;
+    _amountController.selection = TextSelection.fromPosition(
+      TextPosition(offset: value.length),
     );
   }
 
@@ -623,60 +475,16 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                'SMS OR UPI ALERT',
-                style: KharchaTypography.labelCaps.copyWith(
-                  color: colors.textTertiary,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: _pasteFromClipboard,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: 48,
-                    minWidth: 48,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.content_paste_rounded,
-                        size: 15,
-                        color: colors.brandPrimary,
-                      ),
-                      const SizedBox(width: KharchaSpacing.s4),
-                      Text(
-                        'PASTE CLIPBOARD',
-                        style: KharchaTypography.labelCaps.copyWith(
-                          color: colors.brandPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        _SmsPasteHeader(onPaste: _pasteFromClipboard),
         const SizedBox(height: KharchaSpacing.s4),
         TextField(
           controller: _smsController,
           maxLines: 4,
           onChanged: (_) => _updateSmsPreview(),
-          style: KharchaTypography.bodyDefault.copyWith(
-            color: colors.textPrimary,
-          ),
-          decoration: _inputDecoration(
+          style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+          decoration: _roundedInputDecoration(
             colors,
-            label:
+            hintText:
                 'e.g. Sent Rs.340.00 From HDFC Bank A/C *1234 To ZOMATO Ref 623829102812',
           ),
         ),
@@ -684,123 +492,155 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
         TextField(
           controller: _senderController,
           onChanged: (_) => _updateSmsPreview(),
-          style: KharchaTypography.bodyDefault.copyWith(
-            color: colors.textPrimary,
-          ),
-          decoration: _inputDecoration(
+          style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
+          decoration: _roundedInputDecoration(
             colors,
-            label: 'Sender ID (optional, e.g. AD-HDFCBK-S)',
+            hintText: 'Sender ID (optional, e.g. AD-HDFCBK-S)',
           ),
         ),
         const SizedBox(height: KharchaSpacing.s16),
-
-        if (_isPreviewing)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colors.brandPrimary,
-                  ),
-                ),
-                const SizedBox(width: KharchaSpacing.s8),
-                Text(
-                  'PARSING ON-DEVICE…',
-                  style: KharchaTypography.labelCaps.copyWith(
-                    color: colors.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else if (_previewResult != null)
-          _SmsReceipt(result: _previewResult!, masked: false)
-        else if (_smsController.text.trim().isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
-            child: Text(
-              'NO TRANSACTION OR MANDATE DETECTED YET.',
-              style: KharchaTypography.labelCaps.copyWith(
-                color: colors.textTertiary,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ),
-
-        if (_smsError != null) ...[
-          const SizedBox(height: KharchaSpacing.s8),
-          Text(
-            _smsError!,
-            style: KharchaTypography.labelCaps.copyWith(
-              color: colors.semanticDebitAlert,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ],
-
-        const SizedBox(height: KharchaSpacing.s24),
-        LedgerButton(
+        _SmsPreviewSection(
+          isPreviewing: _isPreviewing,
+          previewResult: _previewResult,
+          hasInput: _smsController.text.trim().isNotEmpty,
+        ),
+        if (_smsError != null) _ErrorBannerText(message: _smsError!),
+        const SizedBox(height: KharchaSpacing.s20),
+        _PrimaryPillCta(
           label: _isSavingSms ? 'Saving…' : 'Save Parsed Entry',
-          icon: _isSavingSms ? null : Icons.check_rounded,
+          isLoading: _isSavingSms,
           onTap: (_isSavingSms || _previewResult == null) ? null : _saveSms,
         ),
       ],
     );
   }
-
-  InputDecoration _inputDecoration(
-    KharchaColors colors, {
-    required String label,
-  }) {
-    return InputDecoration(
-      hintText: label,
-      hintStyle: KharchaTypography.bodyDefault.copyWith(
-        color: colors.textTertiary,
-      ),
-      filled: false,
-      contentPadding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
-      border: UnderlineInputBorder(
-        borderSide: BorderSide(color: colors.borderHairline),
-      ),
-      enabledBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: colors.borderHairline),
-      ),
-      focusedBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: colors.brandPrimary, width: 1.5),
-      ),
-    );
-  }
 }
 
-class _SheetTabSwitcher extends StatelessWidget {
-  final int activeIndex;
-  final ValueChanged<int> onChanged;
+InputDecoration _roundedInputDecoration(
+  KharchaColors colors, {
+  required String hintText,
+}) {
+  final border = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: BorderSide(color: colors.borderHairline, width: 1),
+  );
+  return InputDecoration(
+    hintText: hintText,
+    hintStyle: KharchaTypography.bodyDefault.copyWith(color: colors.textTertiary),
+    filled: true,
+    fillColor: colors.surfacePrimary,
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: KharchaSpacing.s16,
+      vertical: KharchaSpacing.s12,
+    ),
+    border: border,
+    enabledBorder: border,
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: colors.brandPrimary, width: 1.5),
+    ),
+  );
+}
 
-  const _SheetTabSwitcher({required this.activeIndex, required this.onChanged});
+class _SheetTopBar extends StatelessWidget {
+  final String title;
+  final VoidCallback onClose;
+
+  const _SheetTopBar({required this.title, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: colors.borderHairline, width: 0.75),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: colors.borderHairline,
+              borderRadius: BorderRadius.circular(KharchaRadius.pill),
+            ),
+          ),
         ),
+        const SizedBox(height: KharchaSpacing.s8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: KharchaTypography.displaySerif.copyWith(
+                  color: colors.textPrimary,
+                  fontSize: 24,
+                ),
+              ),
+            ),
+            Tooltip(
+              message: 'Close',
+              child: PressableScale(
+                onTap: onClose,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceSubtle,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.borderHairline, width: 1),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PillSegmentedSwitch extends StatelessWidget {
+  final String leftLabel;
+  final String rightLabel;
+  final int activeIndex;
+  final ValueChanged<int> onChanged;
+  final bool compact;
+
+  const _PillSegmentedSwitch({
+    required this.leftLabel,
+    required this.rightLabel,
+    required this.activeIndex,
+    required this.onChanged,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+        border: Border.all(color: colors.borderHairline, width: 1),
       ),
       child: Row(
         children: [
-          _SheetTab(
-            label: 'ADD EXPENSE',
+          _SegmentPill(
+            label: leftLabel,
             selected: activeIndex == 0,
+            compact: compact,
             onTap: () => onChanged(0),
           ),
-          _SheetTab(
-            label: 'PASTE SMS',
+          _SegmentPill(
+            label: rightLabel,
             selected: activeIndex == 1,
+            compact: compact,
             onTap: () => onChanged(1),
           ),
         ],
@@ -809,14 +649,16 @@ class _SheetTabSwitcher extends StatelessWidget {
   }
 }
 
-class _SheetTab extends StatelessWidget {
+class _SegmentPill extends StatelessWidget {
   final String label;
   final bool selected;
+  final bool compact;
   final VoidCallback onTap;
 
-  const _SheetTab({
+  const _SegmentPill({
     required this.label,
     required this.selected,
+    required this.compact,
     required this.onTap,
   });
 
@@ -827,74 +669,21 @@ class _SheetTab extends StatelessWidget {
       child: Semantics(
         selected: selected,
         button: true,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: selected ? colors.accentMargin : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-              ),
-              child: Text(
-                label,
-                style: KharchaTypography.labelCaps.copyWith(
-                  color: selected ? colors.textPrimary : colors.textTertiary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UnderlineToggle extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _UnderlineToggle({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+        child: PressableScale(
           onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            padding: const EdgeInsets.symmetric(horizontal: KharchaSpacing.s4),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            constraints: BoxConstraints(minHeight: compact ? 40 : 44),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? colors.accentMargin : Colors.transparent,
-                  width: 2,
-                ),
-              ),
+              color: selected ? colors.brandPrimary : Colors.transparent,
+              borderRadius: BorderRadius.circular(KharchaRadius.pill),
             ),
             child: Text(
               label,
-              style: KharchaTypography.labelCaps.copyWith(
-                color: selected ? colors.textPrimary : colors.textTertiary,
-                letterSpacing: 0.5,
+              style: KharchaTypography.labelMeta.copyWith(
+                color: selected ? colors.brandOnPrimary : colors.textSecondary,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -904,17 +693,253 @@ class _UnderlineToggle extends StatelessWidget {
   }
 }
 
-class _CategoryToken extends StatelessWidget {
+class _AmountExpressionField extends StatelessWidget {
+  final TextEditingController controller;
+  final bool autofocus;
+  final String? evaluatedPreview;
+
+  const _AmountExpressionField({
+    required this.controller,
+    required this.autofocus,
+    this.evaluatedPreview,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: colors.borderHairline, width: 1),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: TextField(
+        controller: controller,
+        autofocus: autofocus,
+        keyboardType: TextInputType.visiblePassword,
+        style: KharchaTypography.moneyLarge.copyWith(
+          color: colors.textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+        decoration: InputDecoration(
+          prefixText: '₹ ',
+          prefixStyle: KharchaTypography.moneyLarge.copyWith(
+            color: colors.textSecondary,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          hintText: '0 or 120+35',
+          hintStyle: KharchaTypography.moneyLarge.copyWith(
+            color: colors.textTertiary,
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+          ),
+          suffixIcon: evaluatedPreview == null
+              ? null
+              : _EvaluatedAmountSuffix(text: evaluatedPreview!),
+          filled: true,
+          fillColor: colors.surfacePrimary,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: KharchaSpacing.s16,
+            vertical: KharchaSpacing.s12,
+          ),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: colors.brandPrimary, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EvaluatedAmountSuffix extends StatelessWidget {
+  final String text;
+
+  const _EvaluatedAmountSuffix({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: KharchaSpacing.s12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KharchaSpacing.s8,
+              vertical: KharchaSpacing.s4,
+            ),
+            decoration: BoxDecoration(
+              color: colors.brandTint,
+              borderRadius: BorderRadius.circular(KharchaRadius.pill),
+            ),
+            child: Text(
+              text,
+              style: KharchaTypography.amountRow.copyWith(
+                color: colors.brandPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SafeToSpendPillView extends StatelessWidget {
+  final bool isOver;
+  final Color fgColor;
+  final Color bgColor;
   final String label;
-  final IconData icon;
-  final Color color;
+
+  const _SafeToSpendPillView({
+    required this.isOver,
+    required this.fgColor,
+    required this.bgColor,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KharchaSpacing.s12,
+        vertical: KharchaSpacing.s8,
+      ),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(KharchaRadius.pill),
+        border: Border.all(color: fgColor.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isOver
+                ? Icons.warning_amber_rounded
+                : Icons.account_balance_wallet_outlined,
+            size: 14,
+            color: fgColor,
+          ),
+          const SizedBox(width: KharchaSpacing.s8),
+          Flexible(
+            child: Text(
+              label,
+              style: KharchaTypography.labelCaps.copyWith(
+                color: fgColor,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickPresetsRow extends StatelessWidget {
+  final String currentText;
+  final ValueChanged<String> onSelect;
+
+  const _QuickPresetsRow({required this.currentText, required this.onSelect});
+
+  static const _presets = <(String, String)>[
+    ('₹100', '100'),
+    ('₹250', '250'),
+    ('₹500', '500'),
+    ('₹1,000', '1000'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: _presets.map((preset) {
+          final (label, value) = preset;
+          final isSelected = currentText == value;
+          return Padding(
+            padding: const EdgeInsets.only(right: KharchaSpacing.s8),
+            child: PressableScale(
+              onTap: () => onSelect(value),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KharchaSpacing.s12,
+                ),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected ? colors.brandPrimary : colors.surfacePrimary,
+                  borderRadius: BorderRadius.circular(KharchaRadius.pill),
+                  border: Border.all(
+                    color: isSelected ? colors.brandPrimary : colors.borderHairline,
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: KharchaTypography.bodyDefault.copyWith(
+                    color: isSelected ? colors.brandOnPrimary : colors.textPrimary,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _CategoryPillStrip extends StatelessWidget {
+  final List<CategoryMeta> categories;
+  final String selectedCategory;
+  final ValueChanged<String> onSelect;
+
+  const _CategoryPillStrip({
+    required this.categories,
+    required this.selectedCategory,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: categories
+            .map(
+              (cat) => _CategoryPill(
+                category: cat,
+                selected: cat.name == selectedCategory,
+                onTap: () => onSelect(cat.name),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+}
+
+class _CategoryPill extends StatelessWidget {
+  final CategoryMeta category;
   final bool selected;
   final VoidCallback onTap;
 
-  const _CategoryToken({
-    required this.label,
-    required this.icon,
-    required this.color,
+  const _CategoryPill({
+    required this.category,
     required this.selected,
     required this.onTap,
   });
@@ -922,23 +947,22 @@ class _CategoryToken extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(right: KharchaSpacing.s8),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: PressableScale(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(KharchaRadius.squircle),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
+            constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(
               horizontal: KharchaSpacing.s12,
               vertical: KharchaSpacing.s8,
             ),
             decoration: BoxDecoration(
-              color: selected ? colors.brandTint : Colors.transparent,
-              borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+              color: selected ? colors.brandPrimary : colors.surfacePrimary,
+              borderRadius: BorderRadius.circular(KharchaRadius.pill),
               border: Border.all(
                 color: selected ? colors.brandPrimary : colors.borderHairline,
                 width: 1,
@@ -947,15 +971,21 @@ class _CategoryToken extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 14, color: color),
+                Icon(
+                  category.icon,
+                  size: 15,
+                  color: selected
+                      ? colors.brandOnPrimary
+                      : category.color(context),
+                ),
                 const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: KharchaTypography.labelMeta.copyWith(
-                      color: selected ? colors.textPrimary : colors.textSecondary,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    ),
+                Text(
+                  category.name,
+                  style: KharchaTypography.labelMeta.copyWith(
+                    color: selected
+                        ? colors.brandOnPrimary
+                        : colors.textSecondary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ],
@@ -967,43 +997,221 @@ class _CategoryToken extends StatelessWidget {
   }
 }
 
-/// A mono "receipt": paper block, one dashed rule, figures aligned.
-class _SmsReceipt extends StatelessWidget {
-  final UnifiedParseResult result;
-  final bool masked;
+class _PrimaryPillCta extends StatelessWidget {
+  final String label;
+  final bool isLoading;
+  final VoidCallback? onTap;
 
-  const _SmsReceipt({required this.result, required this.masked});
+  const _PrimaryPillCta({
+    required this.label,
+    required this.isLoading,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
+    final enabled = onTap != null && !isLoading;
+    return SizedBox(
+      width: double.infinity,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        child: PressableScale(
+          onTap: enabled ? onTap : null,
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: enabled
+                  ? colors.brandPrimary
+                  : colors.brandPrimary.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(KharchaRadius.pill),
+            ),
+            alignment: Alignment.center,
+            child: isLoading
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.brandOnPrimary,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: colors.brandOnPrimary,
+                      ),
+                      const SizedBox(width: KharchaSpacing.s8),
+                      Text(
+                        label,
+                        style: KharchaTypography.titleCard.copyWith(
+                          color: colors.brandOnPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
+class _ErrorBannerText extends StatelessWidget {
+  final String message;
+
+  const _ErrorBannerText({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: KharchaSpacing.s8),
+      child: Text(
+        message,
+        style: KharchaTypography.labelMeta.copyWith(
+          color: colors.semanticDebitAlert,
+        ),
+      ),
+    );
+  }
+}
+
+class _SmsPasteHeader extends StatelessWidget {
+  final VoidCallback onPaste;
+
+  const _SmsPasteHeader({required this.onPaste});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            'SMS OR UPI ALERT',
+            style: KharchaTypography.labelCaps.copyWith(
+              color: colors.textTertiary,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        PressableScale(
+          onTap: onPaste,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.content_paste_rounded,
+                  size: 15,
+                  color: colors.brandPrimary,
+                ),
+                const SizedBox(width: KharchaSpacing.s4),
+                Text(
+                  'PASTE CLIPBOARD',
+                  style: KharchaTypography.labelCaps.copyWith(
+                    color: colors.brandPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SmsPreviewSection extends StatelessWidget {
+  final bool isPreviewing;
+  final UnifiedParseResult? previewResult;
+  final bool hasInput;
+
+  const _SmsPreviewSection({
+    required this.isPreviewing,
+    required this.previewResult,
+    required this.hasInput,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
+    if (isPreviewing) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.brandPrimary,
+              ),
+            ),
+            const SizedBox(width: KharchaSpacing.s8),
+            Text(
+              'PARSING ON-DEVICE…',
+              style: KharchaTypography.labelCaps.copyWith(
+                color: colors.textTertiary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (previewResult != null) {
+      return _SmsPreviewCard(result: previewResult!);
+    }
+    if (hasInput) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
+        child: Text(
+          'NO TRANSACTION OR MANDATE DETECTED YET.',
+          style: KharchaTypography.labelCaps.copyWith(
+            color: colors.textTertiary,
+            letterSpacing: 0.3,
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}
+
+class _SmsPreviewCard extends StatelessWidget {
+  final UnifiedParseResult result;
+
+  const _SmsPreviewCard({required this.result});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = KharchaColors.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
-        KharchaSpacing.s16,
-        KharchaSpacing.s12,
-        KharchaSpacing.s16,
-        KharchaSpacing.s12,
-      ),
+      padding: const EdgeInsets.all(KharchaSpacing.s16),
       decoration: BoxDecoration(
         color: colors.surfacePrimary,
-        borderRadius: BorderRadius.circular(KharchaRadius.squircle),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colors.borderHairline, width: 1),
       ),
       child: switch (result) {
-        CandidateResult(:final candidate) => _candidate(
-          context,
-          colors,
-          candidate,
-        ),
-        MandateResult(:final mandate) => _mandate(colors, mandate),
-        BalanceSnapshotResult(:final snapshot) => _balance(colors, snapshot),
+        CandidateResult(:final candidate) => _buildCandidate(context, colors, candidate),
+        MandateResult(:final mandate) => _buildMandate(colors, mandate),
+        BalanceSnapshotResult(:final snapshot) => _buildBalance(colors, snapshot),
       },
     );
   }
 
-  Widget _candidate(
+  Widget _buildCandidate(
     BuildContext context,
     KharchaColors colors,
     UnifiedCandidate c,
@@ -1011,10 +1219,8 @@ class _SmsReceipt extends StatelessWidget {
     final catMeta = CategoryPalette.of(c.category);
     final bankParts = [
       if (c.bankName != null && c.bankName!.isNotEmpty) c.bankName!,
-      if (c.accountLast4 != null && c.accountLast4!.isNotEmpty)
-        '••${c.accountLast4}',
+      if (c.accountLast4 != null && c.accountLast4!.isNotEmpty) '••${c.accountLast4}',
     ].join(' ');
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1031,7 +1237,6 @@ class _SmsReceipt extends StatelessWidget {
             RupeeAmountText(
               paise: c.amountPaise,
               isIncome: c.isIncome,
-              masked: masked,
               style: KharchaTypography.moneyLarge.copyWith(fontSize: 18),
             ),
           ],
@@ -1044,17 +1249,18 @@ class _SmsReceipt extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: KharchaSpacing.s8),
-        const _DashedRule(),
-        const SizedBox(height: KharchaSpacing.s8),
-        _ReceiptLine(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
+          child: Divider(height: 1, color: colors.borderHairline),
+        ),
+        _PreviewLine(
           label: 'CATEGORY',
           value: c.category,
           icon: catMeta.icon,
           color: catMeta.color(context),
         ),
         if (bankParts.isNotEmpty)
-          _ReceiptLine(
+          _PreviewLine(
             label: 'BANK',
             value: bankParts,
             icon: Icons.account_balance_rounded,
@@ -1064,7 +1270,7 @@ class _SmsReceipt extends StatelessWidget {
     );
   }
 
-  Widget _mandate(KharchaColors colors, UpcomingMandate m) {
+  Widget _buildMandate(KharchaColors colors, UpcomingMandate m) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1080,7 +1286,6 @@ class _SmsReceipt extends StatelessWidget {
             ),
             RupeeAmountText(
               paise: m.amountPaise,
-              masked: masked,
               style: KharchaTypography.moneyLarge.copyWith(fontSize: 18),
             ),
           ],
@@ -1093,18 +1298,19 @@ class _SmsReceipt extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: KharchaSpacing.s8),
-        const _DashedRule(),
-        const SizedBox(height: KharchaSpacing.s8),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
+          child: Divider(height: 1, color: colors.borderHairline),
+        ),
         if (m.bankName.isNotEmpty)
-          _ReceiptLine(
+          _PreviewLine(
             label: 'BANK',
             value: m.bankName,
             icon: Icons.account_balance_rounded,
             color: colors.textTertiary,
           ),
         if (m.nextDeductionDate != null)
-          _ReceiptLine(
+          _PreviewLine(
             label: 'DUE',
             value: '${m.nextDeductionDate}',
             icon: Icons.event_outlined,
@@ -1114,7 +1320,7 @@ class _SmsReceipt extends StatelessWidget {
     );
   }
 
-  Widget _balance(KharchaColors colors, BalanceSnapshot s) {
+  Widget _buildBalance(KharchaColors colors, BalanceSnapshot s) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1130,18 +1336,17 @@ class _SmsReceipt extends StatelessWidget {
             ),
             RupeeAmountText(
               paise: s.balancePaise,
-              masked: masked,
               style: KharchaTypography.moneyLarge.copyWith(fontSize: 18),
             ),
           ],
         ),
-        const SizedBox(height: KharchaSpacing.s8),
-        const _DashedRule(),
-        const SizedBox(height: KharchaSpacing.s8),
-        _ReceiptLine(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: KharchaSpacing.s8),
+          child: Divider(height: 1, color: colors.borderHairline),
+        ),
+        _PreviewLine(
           label: 'ACCOUNT',
-          value:
-              '${s.bankName}${s.accountLast4 != null ? ' ••${s.accountLast4}' : ''}',
+          value: '${s.bankName}${s.accountLast4 != null ? ' ••${s.accountLast4}' : ''}',
           icon: Icons.account_balance_rounded,
           color: colors.textTertiary,
         ),
@@ -1150,13 +1355,13 @@ class _SmsReceipt extends StatelessWidget {
   }
 }
 
-class _ReceiptLine extends StatelessWidget {
+class _PreviewLine extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
   final Color color;
 
-  const _ReceiptLine({
+  const _PreviewLine({
     required this.label,
     required this.value,
     required this.icon,
@@ -1197,46 +1402,4 @@ class _ReceiptLine extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedRule extends StatelessWidget {
-  const _DashedRule();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = KharchaColors.of(context);
-    return SizedBox(
-      height: 1,
-      width: double.infinity,
-      child: CustomPaint(
-        painter: _DashedRulePainter(color: colors.borderHairline),
-      ),
-    );
-  }
-}
-
-class _DashedRulePainter extends CustomPainter {
-  final Color color;
-
-  const _DashedRulePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint =
-        Paint()
-          ..color = color
-          ..strokeWidth = 1;
-    const dash = 3.0;
-    const gap = 3.0;
-    var x = 0.0;
-    final y = size.height / 2;
-    while (x < size.width) {
-      canvas.drawLine(Offset(x, y), Offset(x + dash, y), paint);
-      x += dash + gap;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedRulePainter oldDelegate) =>
-      oldDelegate.color != color;
 }

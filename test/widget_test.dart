@@ -93,8 +93,14 @@ void main() {
 
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(find.text('SAFE TO SPEND'), findsOneWidget);
-        expect(find.text('Recent Transactions'), findsOneWidget);
         expect(find.textContaining('review').first, findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Recent Transactions'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Recent Transactions'), findsOneWidget);
       },
     );
 
@@ -168,6 +174,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(QuickAddSheet), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('Blue Tokai'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
         expect(find.text('Blue Tokai'), findsWidgets);
 
         // 3b. Paste SMS flow with live preview

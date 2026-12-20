@@ -201,6 +201,33 @@ class KharchaLensDatabase {
     }
   }
 
+  /// Deletes every row in every table, then re-seeds the built-in defaults.
+  ///
+  /// Used by account deletion from Settings: local data must go with the
+  /// account, not outlive it.
+  void resetAllData() {
+    _db.execute('BEGIN IMMEDIATE;');
+    try {
+      for (final table in const [
+        'transactions',
+        'accounts',
+        'smart_rules',
+        'category_rules',
+        'upcoming_mandates',
+        'split_groups',
+        'budgets',
+        'app_settings',
+      ]) {
+        _db.execute('DELETE FROM $table;');
+      }
+      _db.execute('COMMIT;');
+    } catch (_) {
+      _db.execute('ROLLBACK;');
+      rethrow;
+    }
+    _seedDefaults();
+  }
+
   void _seedDefaults() {
     final ruleCount = _db
         .select('SELECT COUNT(*) AS cnt FROM category_rules;')

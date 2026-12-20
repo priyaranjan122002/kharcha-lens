@@ -238,6 +238,26 @@ class FirebaseSyncService {
   }
 
   /// Stops any active real-time Firestore listeners.
+  /// Permanently deletes every document stored under `users/{uid}`.
+  ///
+  /// Called by account deletion so removing an account also removes its
+  /// cloud copy (transactions, budgets and splits).
+  Future<void> deleteRemoteData(String uid) async {
+    if (!isFirebaseReady || uid.trim().isEmpty) return;
+    final db = FirebaseFirestore.instance;
+    final userDoc = db.collection('users').doc(uid);
+    for (final name in const ['transactions', 'budgets', 'splits']) {
+      final snap = await userDoc.collection(name).get();
+      if (snap.docs.isEmpty) continue;
+      final batch = db.batch();
+      for (final doc in snap.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
+    await userDoc.delete();
+  }
+
   Future<void> stopRealtimeSync() async {
     _activeUid = null;
     await _txSubscription?.cancel();

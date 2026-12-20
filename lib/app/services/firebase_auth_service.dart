@@ -8,10 +8,12 @@ import 'firebase_sync_service.dart';
 /// [AuthService] backed by [fb.FirebaseAuth] when Firebase is initialized,
 /// with automatic fallback to [LocalAuthService] in offline/unit-test environments.
 class FirebaseAuthService implements AuthService {
+  final TransactionRepository _repository;
   final LocalAuthService _local;
 
   FirebaseAuthService(TransactionRepository repository)
-      : _local = LocalAuthService(repository);
+      : _repository = repository,
+        _local = LocalAuthService(repository);
 
   bool get _useFirebase => FirebaseSyncService.isFirebaseReady;
 
@@ -188,6 +190,36 @@ class FirebaseAuthService implements AuthService {
       await fb.FirebaseAuth.instance.signOut();
     }
     await _local.signOut();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    if (_useFirebase) {
+      final fbUser = fb.FirebaseAuth.instance.currentUser;
+      if (fbUser != null) {
+        final sync = FirebaseSyncService(_repository);
+        await sync.stopRealtimeSync();
+        try {
+          await sync.deleteRemoteData(fbUser.uid);
+        } catch (_) {
+          // A failed remote wipe must not block removing the local account;
+          // the user can retry after signing back in.
+        }
+        try {
+          await fbUser.delete();
+        } on fb.FirebaseAuthException catch (e) {
+          if (e.code == 'requires-recent-login') {
+            throw const AuthException(
+              'Please sign in again, then delete your account.',
+            );
+          }
+          throw AuthException(
+            e.message ?? 'Account deletion failed (${e.code}).',
+          );
+        }
+      }
+    }
+    _repository.deleteAllUserData();
   }
 
   AuthUser _fromFirebaseUser(
