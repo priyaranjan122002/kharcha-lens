@@ -238,13 +238,17 @@ final firebaseSyncServiceProvider = Provider<FirebaseSyncService>((ref) {
   final service = FirebaseSyncService(repo);
   final authUser = ref.watch(authUserProvider);
 
-  if (authUser != null && authUser.providerType != AuthProviderType.guest) {
+  if (authUser != null &&
+      authUser.providerType != AuthProviderType.guest &&
+      authUser.emailVerified) {
     service.startRealtimeSync(
       uid: authUser.uid,
       onDataChanged: () {},
     );
     final sub = repo.onChanged.listen((_) {
-      service.syncAll(uid: authUser.uid);
+      if (!service.isApplyingRemote) {
+        service.syncAll(uid: authUser.uid);
+      }
     });
     ref.onDispose(() {
       sub.cancel();
@@ -366,6 +370,25 @@ class AuthUserNotifier extends Notifier<AuthUser?> {
           email: email,
           newPassword: newPassword,
         );
+  }
+
+  Future<AuthUser> linkEmailPassword({required String password}) async {
+    final updated = await ref
+        .read(authServiceProvider)
+        .linkEmailPassword(password: password);
+    state = updated;
+    return updated;
+  }
+
+  Future<void> sendEmailVerification() async {
+    await ref.read(authServiceProvider).sendEmailVerification();
+  }
+
+  Future<AuthUser?> reloadVerificationStatus() async {
+    final updated =
+        await ref.read(authServiceProvider).reloadVerificationStatus();
+    state = _nonGuestOrNull(updated);
+    return state;
   }
 
   Future<void> signOut() async {

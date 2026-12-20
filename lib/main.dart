@@ -7,6 +7,7 @@ import 'firebase_options.dart';
 import 'app/app_shell.dart';
 import 'app/data/db/db_bootstrap.dart';
 import 'app/providers/app_providers.dart';
+import 'app/screens/email_verification_screen.dart';
 import 'app/screens/login_screen.dart';
 import 'app/theme/kharchalens_theme.dart';
 import 'app/widgets/app_lock_gate.dart';
@@ -56,9 +57,11 @@ class KharchaLensApp extends ConsumerWidget {
       darkTheme: KharchaTheme.dark(),
       home: authUser == null
           ? const LoginScreen()
-          : AppLockGate(
-              child: homeBuilder?.call(context) ?? const AppShell(),
-            ),
+          : !authUser.emailVerified
+              ? const EmailVerificationScreen()
+              : AppLockGate(
+                  child: homeBuilder?.call(context) ?? const AppShell(),
+                ),
     );
   }
 }

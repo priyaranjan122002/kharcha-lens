@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/services/auth_service.dart';
+import 'package:kharcha_lens/app/services/firebase_sync_service.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/widgets/pressable_scale.dart';
 
@@ -12,8 +13,13 @@ import 'package:kharcha_lens/app/widgets/pressable_scale.dart';
 /// persisted "Remember me", local/cloud password reset, and 1-tap Google sign-in.
 class LoginScreen extends ConsumerStatefulWidget {
   final VoidCallback? onAuthenticated;
+  final bool? isFirebaseModeOverride;
 
-  const LoginScreen({super.key, this.onAuthenticated});
+  const LoginScreen({
+    super.key,
+    this.onAuthenticated,
+    this.isFirebaseModeOverride,
+  });
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -153,12 +159,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _openForgotPasswordSheet() async {
     if (_isLoading) return;
     HapticFeedback.selectionClick();
+    final isFirebase =
+        widget.isFirebaseModeOverride ?? FirebaseSyncService.isFirebaseReady;
     final updated = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _ResetPasswordSheet(
         initialEmail: _emailController.text.trim(),
+        isFirebaseMode: isFirebase,
         onReset: (email, newPassword) => ref
             .read(authUserProvider.notifier)
             .resetLocalPassword(email: email, newPassword: newPassword),
@@ -166,8 +175,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
     if (updated == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password reset completed. You can now sign in.'),
+        SnackBar(
+          content: Text(
+            isFirebase
+                ? 'Password reset link sent. Check your email.'
+                : 'Password reset completed. You can now sign in.',
+          ),
         ),
       );
     }
@@ -765,10 +778,12 @@ InputDecoration _roundedField(
 
 class _ResetPasswordSheet extends StatefulWidget {
   final String initialEmail;
+  final bool isFirebaseMode;
   final Future<void> Function(String email, String newPassword) onReset;
 
   const _ResetPasswordSheet({
     required this.initialEmail,
+    required this.isFirebaseMode,
     required this.onReset,
   });
 
@@ -805,7 +820,7 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
       setState(() => _error = 'Please enter a valid account email.');
       return;
     }
-    if (password.length < 6) {
+    if (!widget.isFirebaseMode && password.length < 6) {
       setState(() => _error = 'New password must be at least 6 characters.');
       return;
     }
@@ -814,7 +829,7 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
       _error = null;
     });
     try {
-      await widget.onReset(email, password);
+      await widget.onReset(email, widget.isFirebaseMode ? '' : password);
       if (mounted) Navigator.of(context).pop(true);
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -829,6 +844,12 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
   Widget build(BuildContext context) {
     final colors = KharchaColors.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final subtitle = widget.isFirebaseMode
+        ? "We'll send a password reset link to your email (also lets Google-signed-in accounts set an email password)."
+        : 'Enter your registered email and a new password to reset it locally.';
+    final buttonLabel = widget.isFirebaseMode
+        ? (_submitting ? 'Sending…' : 'Send Reset Link')
+        : (_submitting ? 'Updating…' : 'Update Password');
     return Container(
       padding: EdgeInsets.fromLTRB(
         KharchaSpacing.s20,
@@ -846,10 +867,15 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ResetSheetHeader(onClose: () => Navigator.of(context).pop()),
+            _ResetSheetHeader(
+              title: widget.isFirebaseMode
+                  ? 'Reset Password'
+                  : 'Reset Local Password',
+              onClose: () => Navigator.of(context).pop(),
+            ),
             const SizedBox(height: KharchaSpacing.s8),
             Text(
-              'Enter your registered email and a new password to reset it locally.',
+              subtitle,
               style: KharchaTypography.bodyDefault.copyWith(
                 color: colors.textSecondary,
               ),
@@ -862,7 +888,7 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
             _buildResetFields(colors),
             const SizedBox(height: KharchaSpacing.s20),
             _PillFilledButton(
-              label: _submitting ? 'Updating…' : 'Update Password',
+              label: buttonLabel,
               onPressed: _submitting ? null : _submit,
             ),
           ],
@@ -880,7 +906,10 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
           enabled: !_submitting,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
-          textInputAction: TextInputAction.next,
+          textInputAction: widget.isFirebaseMode
+              ? TextInputAction.done
+              : TextInputAction.next,
+          onSubmitted: widget.isFirebaseMode ? (_) => _submit() : null,
           style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
           decoration: _roundedField(
             colors,
@@ -889,41 +918,46 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
             prefixIcon: Icons.mail_outline_rounded,
           ),
         ),
-        const SizedBox(height: KharchaSpacing.s12),
-        TextField(
-          controller: _newPasswordController,
-          enabled: !_submitting,
-          obscureText: _obscure,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _submit(),
-          style: KharchaTypography.bodyDefault.copyWith(color: colors.textPrimary),
-          decoration: _roundedField(
-            colors,
-            label: 'New Password',
-            hint: 'At least 6 characters',
-            prefixIcon: Icons.lock_outline_rounded,
-            suffixIcon: IconButton(
-              tooltip: _obscure ? 'Show password' : 'Hide password',
-              onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(
-                _obscure
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 18,
-                color: colors.textSecondary,
+        if (!widget.isFirebaseMode) ...[
+          const SizedBox(height: KharchaSpacing.s12),
+          TextField(
+            controller: _newPasswordController,
+            enabled: !_submitting,
+            obscureText: _obscure,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            style: KharchaTypography.bodyDefault.copyWith(
+              color: colors.textPrimary,
+            ),
+            decoration: _roundedField(
+              colors,
+              label: 'New Password',
+              hint: 'At least 6 characters',
+              prefixIcon: Icons.lock_outline_rounded,
+              suffixIcon: IconButton(
+                tooltip: _obscure ? 'Show password' : 'Hide password',
+                onPressed: () => setState(() => _obscure = !_obscure),
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 18,
+                  color: colors.textSecondary,
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
 }
 
 class _ResetSheetHeader extends StatelessWidget {
+  final String title;
   final VoidCallback onClose;
 
-  const _ResetSheetHeader({required this.onClose});
+  const _ResetSheetHeader({required this.title, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -946,7 +980,7 @@ class _ResetSheetHeader extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Reset Local Password',
+                title,
                 style: KharchaTypography.titleSection.copyWith(
                   color: colors.textPrimary,
                   fontWeight: FontWeight.w700,
