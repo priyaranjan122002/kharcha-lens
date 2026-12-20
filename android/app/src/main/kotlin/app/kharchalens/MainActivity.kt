@@ -93,7 +93,7 @@ class MainActivity : FlutterActivity() {
 
             "openExternalUrl" -> {
                 val url = call.argument<String>("url")?.trim().orEmpty()
-                val valid = url.startsWith("https://") || url.startsWith("http://")
+                val valid = url.startsWith("https://")
                 if (!valid) {
                     result.success(false)
                     return

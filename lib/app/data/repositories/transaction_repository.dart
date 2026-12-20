@@ -808,6 +808,18 @@ abstract class TransactionRepository {
   /// Lists discovered bank accounts/cards ordered by most recently updated.
   List<AccountRecord> listAccounts();
 
+  static String _sanitizeCsvCell(String value) {
+    if (value.isEmpty) return value;
+    final trimmedLeft = value.trimLeft();
+    final first = value[0];
+    final firstTrimmed = trimmedLeft.isEmpty ? '' : trimmedLeft[0];
+    const triggers = {'=', '+', '-', '@', '\t', '\r'};
+    if (triggers.contains(first) || triggers.contains(firstTrimmed)) {
+      return "'$value";
+    }
+    return value;
+  }
+
   /// Exports live transactions as a CSV string.
   String exportCsv({int? startMs, int? endMs}) {
     final txns = listTransactions(startMs: startMs, endMs: endMs);
@@ -833,18 +845,18 @@ abstract class TransactionRepository {
         (t) => [
           t.id,
           t.timestampMs,
-          t.merchant,
-          t.category,
+          _sanitizeCsvCell(t.merchant),
+          _sanitizeCsvCell(t.category),
           t.ledgerType,
           t.isIncome,
           t.amountPaise,
           (t.amountPaise / 100).toStringAsFixed(2),
-          t.paymentMethod,
-          t.bankName ?? '',
+          _sanitizeCsvCell(t.paymentMethod),
+          _sanitizeCsvCell(t.bankName ?? ''),
           t.accountLast4 ?? '',
-          t.upiRef ?? '',
-          t.note ?? '',
-          t.parseSource,
+          _sanitizeCsvCell(t.upiRef ?? ''),
+          _sanitizeCsvCell(t.note ?? ''),
+          _sanitizeCsvCell(t.parseSource),
           t.needsReview,
         ],
       ),

@@ -17,7 +17,7 @@ int? evaluateAmountExpressionPaise(String raw) {
   if (cleaned.isEmpty) return null;
   final parser = _ExprParser(cleaned.replaceAll(' ', ''));
   final value = parser.parse();
-  if (value == null || value.isNaN || value.isInfinite || value <= 0) {
+  if (value == null || value.isNaN || value.isInfinite || value <= 0 || value > 1e11) {
     return null;
   }
   return (value * 100).round();
@@ -42,6 +42,7 @@ class _ExprParser {
   double? parse() {
     final result = _parseAddSub();
     if (result == null || _pos != _s.length) return null;
+    if (result.isNaN || result.isInfinite || result > 1e11) return null;
     return result;
   }
 
