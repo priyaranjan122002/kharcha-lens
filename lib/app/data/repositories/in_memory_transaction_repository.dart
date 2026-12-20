@@ -26,27 +26,27 @@ class InMemoryTransactionRepository extends TransactionRepository {
   }
 
   void _seedDefaults() {
-    for (final seed in _defaultBuiltinRules) {
-      _categoryRules[seed.id] = seed;
+    if (_categoryRules.isEmpty) {
+      for (final seed in _defaultBuiltinRules) {
+        _categoryRules[seed.id] = seed;
+      }
     }
 
-    final now = DateTime.now();
-    final periodMonth =
-        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
-    final budgetId = 'budget_total_$periodMonth';
-    _budgets[budgetId] = BudgetRecord(
-      id: budgetId,
-      category: 'ALL',
-      limitPaise: 3000000,
-      periodMonth: periodMonth,
-    );
+    if (_budgets.isEmpty) {
+      final now = DateTime.now();
+      final periodMonth =
+          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
+      final budgetId = 'budget_total_$periodMonth';
+      _budgets[budgetId] = BudgetRecord(
+        id: budgetId,
+        category: 'ALL',
+        limitPaise: 3000000,
+        periodMonth: periodMonth,
+      );
+    }
   }
 
-  @override
-  Stream<void> get onChanged => _changesController.stream;
-
-  @override
-  void deleteAllUserData() {
+  void _clearWorkspaceState() {
     _transactions.clear();
     _accounts.clear();
     _smartRules.clear();
@@ -54,9 +54,87 @@ class InMemoryTransactionRepository extends TransactionRepository {
     _mandates.clear();
     _budgets.clear();
     _splitGroups.clear();
+    _settings.removeWhere((k, _) => TransactionRepository.isUserAppSettingKey(k));
+  }
+
+  void _resetWorkspaceOnly() {
+    _clearWorkspaceState();
+    _seedDefaults();
+  }
+
+  @override
+  Stream<void> get onChanged => _changesController.stream;
+
+  @override
+  void deleteAllUserData() {
+    _clearWorkspaceState();
     _settings.clear();
     _seedDefaults();
     _notifyChanged();
+  }
+
+  @override
+  void resetWorkspaceToDefaults() {
+    _resetWorkspaceOnly();
+    _notifyChanged();
+  }
+
+  @override
+  Future<void> switchUserWorkspace(
+    String? newUid, {
+    bool isNewUser = false,
+    bool isCloudActive = false,
+  }) {
+    return performWorkspaceSwitch(
+      newUid: newUid,
+      isNewUser: isNewUser,
+      isCloudActive: isCloudActive,
+      readUserSettings: _listUserSettings,
+      writeSettingSilent: (key, value) => _settings[key] = value,
+      deleteSetting: _settings.remove,
+      applySnapshot: _applySnapshot,
+      resetWorkspaceOnly: _resetWorkspaceOnly,
+      notifyChanged: _notifyChanged,
+    );
+  }
+
+  Map<String, String> _listUserSettings() {
+    return {
+      for (final entry in _settings.entries)
+        if (TransactionRepository.isUserAppSettingKey(entry.key))
+          entry.key: entry.value,
+    };
+  }
+
+  void _applySnapshot(WorkspaceSnapshot snapshot) {
+    _clearWorkspaceState();
+    for (final t in snapshot.transactions) {
+      _transactions[t.id] = t;
+    }
+    for (final a in snapshot.accounts) {
+      _accounts[a.id] = a;
+    }
+    for (final r in snapshot.smartRules) {
+      _smartRules[r.id] = r;
+    }
+    for (final r in snapshot.categoryRules) {
+      _categoryRules[r.id] = r;
+    }
+    for (final m in snapshot.upcomingMandates) {
+      _mandates[m.id] = m;
+    }
+    for (final b in snapshot.budgets) {
+      _budgets[b.id] = b;
+    }
+    for (final g in snapshot.splitGroups) {
+      _splitGroups[g.id] = g;
+    }
+    for (final entry in snapshot.settings.entries) {
+      if (TransactionRepository.isUserAppSettingKey(entry.key)) {
+        _settings[entry.key] = entry.value;
+      }
+    }
+    _seedDefaults();
   }
 
   @override
