@@ -87,7 +87,8 @@ void main() {
         expect(find.byType(LoginScreen), findsOneWidget);
         expect(find.text('KharchaLens'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
-        expect(find.text('Continue without an account'), findsOneWidget);
+        expect(find.text('Create Account'), findsOneWidget);
+        expect(find.text('Continue without an account'), findsNothing);
 
         await signInWithGoogleAndSeed(tester, db);
 
@@ -370,13 +371,15 @@ void main() {
     );
 
     testWidgets(
-      '7. Unified Sign-In -> Profile -> Edit Profile Female avatar -> Sign Out -> Sign back in',
+      '7. Create Account -> Profile -> Edit Profile Female avatar -> Sign Out -> Sign back in',
       (WidgetTester tester) async {
         await pumpApp(tester);
 
         expect(find.byType(LoginScreen), findsOneWidget);
 
-        // Unified Sign-In: auto-creates account on first sign-in.
+        // Switch to Create Account tab and register.
+        await tester.tap(find.text('Create Account'));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.widgetWithText(TextField, 'Email'),
           'ananya.sharma@kharchalens.in',
@@ -386,7 +389,7 @@ void main() {
           'secret123',
         );
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
         await tester.pumpAndSettle();
 
         // Lands on AppShell; open Profile via top-bar Profile button.
