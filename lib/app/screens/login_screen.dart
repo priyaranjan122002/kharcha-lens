@@ -343,7 +343,9 @@ class _OfflineTrustPill extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              '100% offline-first · on-device UPI ledger',
+              FirebaseSyncService.isFirebaseReady
+                  ? 'Cloud backend connected · Firebase Auth & Sync'
+                  : '100% offline-first · on-device UPI ledger',
               style: KharchaTypography.labelMeta.copyWith(
                 color: colors.brandPrimary,
                 fontWeight: FontWeight.w600,
