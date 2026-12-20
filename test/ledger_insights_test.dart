@@ -245,7 +245,7 @@ Future<void> _verifyLedgerChipsAndToolbar(WidgetTester tester) async {
   expect(find.text('Spent ₹769 · Income +₹5,000'), findsOneWidget);
   expect(find.text('Newest'), findsOneWidget);
 
-  await tester.tap(find.text('Review'));
+  await tester.tap(find.text('Review').first);
   await tester.pumpAndSettle();
   expect(find.text('1 transaction'), findsOneWidget);
   expect(find.text('Unknown Merchant'), findsOneWidget);
@@ -430,7 +430,7 @@ Future<void> _verifyInsightsSections(WidgetTester tester) async {
   await _scrollFeedTo(tester, find.text('Worth Noting'), 250);
   expect(find.text('Worth Noting'), findsOneWidget);
 
-  await _scrollFeedTo(tester, find.text('30-Day Rhythm'), 250);
+  await _scrollFeedTo(tester, find.text('30-Day Rhythm').first, 250);
   expect(find.byType(SpendingHeatmap), findsOneWidget);
 
   await _scrollFeedTo(tester, find.text('Consistency'), 250);
