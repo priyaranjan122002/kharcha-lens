@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -14,16 +16,25 @@ class AppLockService {
   static const String channelName = 'com.kharchalens/biometrics';
   static const String enabledSettingKey = 'app_lock_enabled';
   static const String pinSettingKey = 'app_lock_pin';
+  static const String failedAttemptsSettingKey = 'app_lock_failed_attempts';
+  static const String lockoutUntilMsSettingKey = 'app_lock_lockout_until_ms';
+  static const int maxFailedAttemptsBeforeLockout = 5;
+  static const int maxLockoutSeconds = 900;
 
   static final RegExp _pinRegex = RegExp(r'^\d{4}$');
 
   final TransactionRepository _repository;
   final MethodChannel _channel;
+  final int Function() _nowMs;
 
   AppLockService(
     this._repository, {
     MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel(channelName);
+    int Function()? nowMs,
+  })  : _channel = channel ?? const MethodChannel(channelName),
+        _nowMs = nowMs ?? _defaultNowMs;
+
+  static int _defaultNowMs() => DateTime.now().millisecondsSinceEpoch;
 
   /// Returns `true` if [pin] is a valid 4-digit numeric PIN.
   static bool isValidPin(String pin) => _pinRegex.hasMatch(pin);
@@ -44,9 +55,32 @@ class AppLockService {
 
   static bool _isSaltedHash(String value) {
     final parts = value.split(':');
-    return parts.length == 2 &&
-        parts[0].isNotEmpty &&
-        parts[1].length == 64;
+    if (parts.length != 2 || parts[0].isEmpty) return false;
+    return parts[1].length == 64 || parts[1].startsWith('pbkdf2\$');
+  }
+
+  /// Number of consecutive failed PIN attempts since the last success or clear.
+  int get failedAttempts {
+    try {
+      final raw = _repository.getSetting(failedAttemptsSettingKey);
+      return int.tryParse(raw ?? '') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Remaining PIN lockout cooldown in seconds (`0` when not locked out).
+  int get remainingLockoutSeconds {
+    try {
+      final raw = _repository.getSetting(lockoutUntilMsSettingKey);
+      final untilMs = int.tryParse(raw ?? '');
+      if (untilMs == null) return 0;
+      final remainingMs = untilMs - _nowMs();
+      if (remainingMs <= 0) return 0;
+      return (remainingMs / 1000).ceil();
+    } catch (_) {
+      return 0;
+    }
   }
 
   /// Returns a masked indicator (`'••••'`) when a PIN is configured, or `null`
@@ -66,35 +100,63 @@ class AppLockService {
     }
   }
 
-  /// Validates and persists a salted SHA-256 hash of the 4-digit [pin] in
-  /// `app_settings`.
+  /// Validates and persists a salted PBKDF2-HMAC-SHA256 hash of the 4-digit
+  /// [pin] in `app_settings`.
   void setPin(String pin) {
     if (!isValidPin(pin)) {
       throw ArgumentError.value(pin, 'pin', 'PIN must be exactly 4 digits.');
     }
-    _repository.setSetting(pinSettingKey, hashSecretWithSalt(pin));
+    final salt = generateSaltHex();
+    final hash = hashSecretWithSalt(pin, salt);
+    _repository.setSetting(pinSettingKey, '$salt:$hash');
   }
 
-  /// Clears any stored PIN from `app_settings`.
+  /// Clears any stored PIN and resets failed-attempt lockout state.
   void clearPin() {
     _repository.setSetting(pinSettingKey, '');
+    _resetFailedAttempts();
+  }
+
+  void _resetFailedAttempts() {
+    _repository.setSetting(failedAttemptsSettingKey, '0');
+    _repository.setSetting(lockoutUntilMsSettingKey, '');
+  }
+
+  void _recordFailedAttempt() {
+    final nextAttempts = failedAttempts + 1;
+    _repository.setSetting(failedAttemptsSettingKey, nextAttempts.toString());
+    if (nextAttempts >= maxFailedAttemptsBeforeLockout) {
+      final shift = math.min(nextAttempts - maxFailedAttemptsBeforeLockout, 5);
+      final lockoutSeconds = math.min(30 * (1 << shift), maxLockoutSeconds);
+      final untilMs = _nowMs() + (lockoutSeconds * 1000);
+      _repository.setSetting(lockoutUntilMsSettingKey, untilMs.toString());
+    }
   }
 
   /// Verifies [input] against the stored salted PIN hash (or migrates a legacy
-  /// plaintext PIN on successful match).
+  /// plaintext PIN on successful match), enforcing exponential lockout after 5
+  /// failed attempts.
   bool verifyPin(String input) {
-    if (!isValidPin(input)) return false;
+    if (remainingLockoutSeconds > 0 || !isValidPin(input)) return false;
     try {
       final stored = _repository.getSetting(pinSettingKey);
       if (stored == null || stored.isEmpty) return false;
       if (_isSaltedHash(stored)) {
-        return verifySaltedSecret(input, stored);
+        final parts = stored.split(':');
+        final matched = verifySecretWithSalt(input, parts[0], parts[1]);
+        if (matched) {
+          _resetFailedAttempts();
+        } else {
+          _recordFailedAttempt();
+        }
+        return matched;
       }
       if (isValidPin(stored) && constantTimeEquals(input, stored)) {
-        // Migrate legacy plaintext PIN to salted hash.
         setPin(input);
+        _resetFailedAttempts();
         return true;
       }
+      _recordFailedAttempt();
       return false;
     } catch (_) {
       return false;

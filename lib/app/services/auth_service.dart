@@ -340,7 +340,7 @@ class LocalAuthService implements AuthService {
     );
 
     registered[normalizedEmail] = {
-      'passwordHash': hashSecretWithSalt(password),
+      'passwordHash': _hashPassword(password),
       'user': user.toJson(),
     };
     await _repository.switchUserWorkspace(
@@ -363,14 +363,14 @@ class LocalAuthService implements AuthService {
     final legacyPassword = entry['password'] as String?;
     bool passwordValid = false;
     if (storedHash != null && storedHash.isNotEmpty) {
-      passwordValid = verifySaltedSecret(password, storedHash);
+      passwordValid = _verifyStoredHash(password, storedHash);
     } else if (legacyPassword != null) {
       passwordValid = legacyPassword.contains(':')
-          ? verifySaltedSecret(password, legacyPassword)
+          ? _verifyStoredHash(password, legacyPassword)
           : constantTimeEquals(legacyPassword, password);
       if (passwordValid) {
-        // Migrate legacy plaintext entry to salted SHA-256 hash.
-        entry['passwordHash'] = hashSecretWithSalt(password);
+        // Migrate legacy plaintext entry to salted PBKDF2 hash.
+        entry['passwordHash'] = _hashPassword(password);
         entry.remove('password');
         registered[normalizedEmail] = entry;
         _writeRegisteredUsers(registered);
@@ -490,7 +490,7 @@ class LocalAuthService implements AuthService {
     }
 
     final updatedEntry = Map<String, dynamic>.from(entry)
-      ..['passwordHash'] = hashSecretWithSalt(newPassword)
+      ..['passwordHash'] = _hashPassword(newPassword)
       ..remove('password');
     registered[normalizedEmail] = updatedEntry;
     _writeRegisteredUsers(registered);
@@ -520,7 +520,7 @@ class LocalAuthService implements AuthService {
     final updatedEntry = existing != null
         ? Map<String, dynamic>.from(existing)
         : <String, dynamic>{};
-    updatedEntry['passwordHash'] = hashSecretWithSalt(password);
+    updatedEntry['passwordHash'] = _hashPassword(password);
     updatedEntry.remove('password');
     updatedEntry['user'] = updated.toJson();
     registered[normalizedEmail] = updatedEntry;
@@ -551,8 +551,24 @@ class LocalAuthService implements AuthService {
         return userMap is Map && userMap['uid'] == current.uid;
       });
       _writeRegisteredUsers(registered);
+      _repository.deleteSetting(
+        TransactionRepository.workspaceSnapshotKey(current.uid),
+      );
     }
     _repository.setSetting(currentUserSettingKey, '');
+  }
+
+  String _hashPassword(String password) {
+    final salt = generateSaltHex();
+    return '$salt:${hashSecretWithSalt(password, salt)}';
+  }
+
+  bool _verifyStoredHash(String password, String stored) {
+    final parts = stored.split(':');
+    if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) {
+      return false;
+    }
+    return verifySecretWithSalt(password, parts[0], parts[1]);
   }
 
   String _validateAndNormalizeEmail(String email) {

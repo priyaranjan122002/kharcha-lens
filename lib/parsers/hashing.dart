@@ -132,90 +132,143 @@ const List<int> _sha256K = <int>[
   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-/// Computes lowercase hex SHA-256 digest of UTF-8 encoded [input].
-String sha256Hex(String input) {
-  final bytes = Uint8List.fromList(utf8.encode(input));
+String _bytesToHex(List<int> bytes) {
+  final buffer = StringBuffer();
+  for (final byte in bytes) {
+    buffer.write((byte & 0xFF).toRadixString(16).padLeft(2, '0'));
+  }
+  return buffer.toString();
+}
+
+Uint8List _padSha256(List<int> bytes) {
   final originalBitLength = bytes.length * 8;
   final paddedLength = ((bytes.length + 8) ~/ 64 + 1) * 64;
   final padded = Uint8List(paddedLength);
   padded.setRange(0, bytes.length, bytes);
   padded[bytes.length] = 0x80;
-
   for (var i = 0; i < 8; i++) {
     padded[paddedLength - 1 - i] = (originalBitLength >>> (8 * i)) & 0xFF;
   }
+  return padded;
+}
 
-  var h0 = 0x6a09e667;
-  var h1 = 0xbb67ae85;
-  var h2 = 0x3c6ef372;
-  var h3 = 0xa54ff53a;
-  var h4 = 0x510e527f;
-  var h5 = 0x9b05688c;
-  var h6 = 0x1f83d9ab;
-  var h7 = 0x5be0cd19;
-
+void _compressSha256Block(Uint8List padded, int offset, Uint32List state) {
   final w = Uint32List(64);
+  for (var i = 0; i < 16; i++) {
+    final idx = offset + (i * 4);
+    w[i] = ((padded[idx] & 0xFF) << 24) |
+        ((padded[idx + 1] & 0xFF) << 16) |
+        ((padded[idx + 2] & 0xFF) << 8) |
+        (padded[idx + 3] & 0xFF);
+  }
+  for (var i = 16; i < 64; i++) {
+    final s0 = _rightRotate(w[i - 15], 7) ^
+        _rightRotate(w[i - 15], 18) ^
+        (w[i - 15] >>> 3);
+    final s1 = _rightRotate(w[i - 2], 17) ^
+        _rightRotate(w[i - 2], 19) ^
+        (w[i - 2] >>> 10);
+    w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & 0xFFFFFFFF;
+  }
+  var a = state[0], b = state[1], c = state[2], d = state[3];
+  var e = state[4], f = state[5], g = state[6], h = state[7];
+  for (var i = 0; i < 64; i++) {
+    final s1 = _rightRotate(e, 6) ^ _rightRotate(e, 11) ^ _rightRotate(e, 25);
+    final ch = (e & f) ^ ((~e & 0xFFFFFFFF) & g);
+    final temp1 = (h + s1 + ch + _sha256K[i] + w[i]) & 0xFFFFFFFF;
+    final s0 = _rightRotate(a, 2) ^ _rightRotate(a, 13) ^ _rightRotate(a, 22);
+    final maj = (a & b) ^ (a & c) ^ (b & c);
+    final temp2 = (s0 + maj) & 0xFFFFFFFF;
+    h = g; g = f; f = e;
+    e = (d + temp1) & 0xFFFFFFFF;
+    d = c; c = b; b = a;
+    a = (temp1 + temp2) & 0xFFFFFFFF;
+  }
+  state[0] = (state[0] + a) & 0xFFFFFFFF;
+  state[1] = (state[1] + b) & 0xFFFFFFFF;
+  state[2] = (state[2] + c) & 0xFFFFFFFF;
+  state[3] = (state[3] + d) & 0xFFFFFFFF;
+  state[4] = (state[4] + e) & 0xFFFFFFFF;
+  state[5] = (state[5] + f) & 0xFFFFFFFF;
+  state[6] = (state[6] + g) & 0xFFFFFFFF;
+  state[7] = (state[7] + h) & 0xFFFFFFFF;
+}
+
+/// Computes raw 32-byte SHA-256 digest of [input] bytes.
+Uint8List sha256Bytes(List<int> input) {
+  final padded = _padSha256(input);
+  final state = Uint32List.fromList(const <int>[
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  ]);
   for (var offset = 0; offset < padded.length; offset += 64) {
-    for (var i = 0; i < 16; i++) {
-      final idx = offset + (i * 4);
-      w[i] = ((padded[idx] & 0xFF) << 24) |
-          ((padded[idx + 1] & 0xFF) << 16) |
-          ((padded[idx + 2] & 0xFF) << 8) |
-          (padded[idx + 3] & 0xFF);
-    }
-    for (var i = 16; i < 64; i++) {
-      final s0 = _rightRotate(w[i - 15], 7) ^
-          _rightRotate(w[i - 15], 18) ^
-          (w[i - 15] >>> 3);
-      final s1 = _rightRotate(w[i - 2], 17) ^
-          _rightRotate(w[i - 2], 19) ^
-          (w[i - 2] >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & 0xFFFFFFFF;
-    }
-
-    var a = h0;
-    var b = h1;
-    var c = h2;
-    var d = h3;
-    var e = h4;
-    var f = h5;
-    var g = h6;
-    var h = h7;
-
-    for (var i = 0; i < 64; i++) {
-      final s1 = _rightRotate(e, 6) ^ _rightRotate(e, 11) ^ _rightRotate(e, 25);
-      final ch = (e & f) ^ ((~e & 0xFFFFFFFF) & g);
-      final temp1 = (h + s1 + ch + _sha256K[i] + w[i]) & 0xFFFFFFFF;
-      final s0 = _rightRotate(a, 2) ^ _rightRotate(a, 13) ^ _rightRotate(a, 22);
-      final maj = (a & b) ^ (a & c) ^ (b & c);
-      final temp2 = (s0 + maj) & 0xFFFFFFFF;
-
-      h = g;
-      g = f;
-      f = e;
-      e = (d + temp1) & 0xFFFFFFFF;
-      d = c;
-      c = b;
-      b = a;
-      a = (temp1 + temp2) & 0xFFFFFFFF;
-    }
-
-    h0 = (h0 + a) & 0xFFFFFFFF;
-    h1 = (h1 + b) & 0xFFFFFFFF;
-    h2 = (h2 + c) & 0xFFFFFFFF;
-    h3 = (h3 + d) & 0xFFFFFFFF;
-    h4 = (h4 + e) & 0xFFFFFFFF;
-    h5 = (h5 + f) & 0xFFFFFFFF;
-    h6 = (h6 + g) & 0xFFFFFFFF;
-    h7 = (h7 + h) & 0xFFFFFFFF;
+    _compressSha256Block(padded, offset, state);
   }
-
-  final words = <int>[h0, h1, h2, h3, h4, h5, h6, h7];
-  final buffer = StringBuffer();
-  for (final word in words) {
-    buffer.write((word & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0'));
+  final out = Uint8List(32);
+  for (var i = 0; i < 8; i++) {
+    final word = state[i];
+    out[i * 4] = (word >> 24) & 0xFF;
+    out[i * 4 + 1] = (word >> 16) & 0xFF;
+    out[i * 4 + 2] = (word >> 8) & 0xFF;
+    out[i * 4 + 3] = word & 0xFF;
   }
-  return buffer.toString();
+  return out;
+}
+
+/// Computes lowercase hex SHA-256 digest of UTF-8 encoded [input].
+String sha256Hex(String input) => _bytesToHex(sha256Bytes(utf8.encode(input)));
+
+/// Computes HMAC-SHA256 digest of [message] using [key].
+Uint8List hmacSha256(List<int> key, List<int> message) {
+  const blockSize = 64;
+  final normalizedKey = key.length > blockSize ? sha256Bytes(key) : key;
+  final paddedKey = Uint8List(blockSize)..setRange(0, normalizedKey.length, normalizedKey);
+  final oKeyPad = Uint8List(blockSize);
+  final iKeyPad = Uint8List(blockSize);
+  for (var i = 0; i < blockSize; i++) {
+    oKeyPad[i] = paddedKey[i] ^ 0x5c;
+    iKeyPad[i] = paddedKey[i] ^ 0x36;
+  }
+  final inner = sha256Bytes(<int>[...iKeyPad, ...message]);
+  return sha256Bytes(<int>[...oKeyPad, ...inner]);
+}
+
+Uint8List _pbkdf2Block(
+  List<int> passwordBytes,
+  List<int> saltBytes,
+  int iterations,
+  int blockIndex,
+) {
+  final initialMsg = <int>[
+    ...saltBytes,
+    (blockIndex >> 24) & 0xFF,
+    (blockIndex >> 16) & 0xFF,
+    (blockIndex >> 8) & 0xFF,
+    blockIndex & 0xFF,
+  ];
+  var u = hmacSha256(passwordBytes, initialMsg);
+  final result = Uint8List.fromList(u);
+  for (var i = 1; i < iterations; i++) {
+    u = hmacSha256(passwordBytes, u);
+    for (var j = 0; j < result.length; j++) {
+      result[j] ^= u[j];
+    }
+  }
+  return result;
+}
+
+/// Derives a 256-bit hex key using PBKDF2-HMAC-SHA256.
+String pbkdf2HmacSha256(String secret, String salt, {int iterations = 10000}) {
+  if (iterations <= 0) {
+    throw ArgumentError.value(iterations, 'iterations', 'Must be > 0');
+  }
+  final block = _pbkdf2Block(
+    utf8.encode(secret),
+    utf8.encode(salt),
+    iterations,
+    1,
+  );
+  return _bytesToHex(block);
 }
 
 final math.Random _secureRandom = math.Random.secure();
@@ -243,19 +296,36 @@ bool constantTimeEquals(String a, String b) {
   return diff == 0;
 }
 
-/// Hashes [secret] with a random (or provided) salt and returns `salt:sha256`.
-String hashSecretWithSalt(String secret, {String? saltHex}) {
-  final salt = saltHex ?? generateSaltHex();
-  final digest = sha256Hex('$salt:$secret');
-  return '$salt:$digest';
+/// Hashes [secret] with [salt] using PBKDF2-HMAC-SHA256 (`pbkdf2$10000$<hex>`).
+String hashSecretWithSalt(String secret, String salt) {
+  final derived = pbkdf2HmacSha256(secret, salt, iterations: 10000);
+  return 'pbkdf2\$10000\$$derived';
 }
 
-/// Verifies [secret] against a stored `salt:sha256` value in constant time.
+/// Verifies [secret] and [salt] against [storedHash] in constant time.
+///
+/// Supports both `pbkdf2$<iter>$<hex>` and legacy single-round `sha256Hex`.
+bool verifySecretWithSalt(String secret, String salt, String storedHash) {
+  if (storedHash.startsWith('pbkdf2\$')) {
+    final parts = storedHash.split('\$');
+    if (parts.length != 3) return false;
+    final iterations = int.tryParse(parts[1]);
+    if (iterations == null || iterations <= 0 || parts[2].isEmpty) {
+      return false;
+    }
+    final derived = pbkdf2HmacSha256(secret, salt, iterations: iterations);
+    return constantTimeEquals(derived, parts[2]);
+  }
+  if (storedHash.length != 64) return false;
+  final expectedDigest = sha256Hex('$salt:$secret');
+  return constantTimeEquals(expectedDigest, storedHash);
+}
+
+/// Verifies [secret] against a stored `salt:hash` value in constant time.
 bool verifySaltedSecret(String secret, String storedValue) {
   final parts = storedValue.split(':');
   if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) {
     return false;
   }
-  final expectedDigest = sha256Hex('${parts[0]}:$secret');
-  return constantTimeEquals(expectedDigest, parts[1]);
+  return verifySecretWithSalt(secret, parts[0], parts[1]);
 }

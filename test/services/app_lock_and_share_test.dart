@@ -49,7 +49,8 @@ void main() {
       expect(rawStored, isNotNull);
       expect(rawStored, isNot(equals('4821')));
       expect(rawStored, contains(':'));
-      expect(rawStored!.split(':')[1].length, equals(64));
+      expect(rawStored!.split(':')[1], startsWith('pbkdf2\$10000\$'));
+      expect(rawStored.split(r'$').last.length, equals(64));
       expect(service.getPin(), equals('••••'));
       expect(service.verifyPin('4821'), isTrue);
       expect(service.verifyPin('0000'), isFalse);
