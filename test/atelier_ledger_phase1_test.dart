@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kharcha_lens/app/app_shell.dart';
+import 'package:kharcha_lens/app/data/db/kharchalens_database.dart';
+import 'package:kharcha_lens/app/data/repositories/in_memory_transaction_repository.dart';
+import 'package:kharcha_lens/app/data/repositories/transaction_repository.dart';
 import 'package:kharcha_lens/app/providers/app_providers.dart';
 import 'package:kharcha_lens/app/theme/kharchalens_theme.dart';
 import 'package:kharcha_lens/app/widgets/quick_add_sheet.dart';
-import 'package:kharcha_lens/app/data/db/kharchalens_database.dart';
 
 Widget _buildTestShell({
   ProviderContainer? container,
@@ -64,10 +66,15 @@ void main() {
     });
   });
 
-  group('Atelier Ledger Phase 1 — Unified Bottom Dock', () {
+  group('Atelier Ledger Phase 1 — 4-Tab Floating Capsule & Separate FAB', () {
     testWidgets(
-      'renders single unified dock with Pulse, Ledger, Quick Add (+), Insights, Split and no stacked FAB',
+      'renders 4-tab capsule (Pulse, Ledger, Insights, Split) and separate 52x52 circular + FAB',
       (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         await tester.pumpWidget(_buildTestShell());
         await tester.pumpAndSettle();
 
@@ -76,22 +83,117 @@ void main() {
         expect(find.text('Insights'), findsOneWidget);
         expect(find.text('Split'), findsOneWidget);
 
-        final quickAddButton = find.byKey(const Key('dock_quick_add_button'));
-        expect(quickAddButton, findsOneWidget);
+        final capsuleFinder = find.byKey(const Key('floating_nav_capsule'));
+        expect(capsuleFinder, findsOneWidget);
+        final capsuleRect = tester.getRect(capsuleFinder);
+        expect(capsuleRect.width, lessThanOrEqualTo(420.0));
+        expect(capsuleRect.height, greaterThanOrEqualTo(62.0));
 
-        // Ensure there is no separate stacked FloatingActionButton above the dock.
-        expect(find.byType(FloatingActionButton), findsNothing);
+        final fabFinder = find.byKey(const Key('shell_quick_add_fab'));
+        expect(fabFinder, findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsOneWidget);
+        final fabRect = tester.getRect(fabFinder);
+        expect(fabRect.width, 52.0);
+        expect(fabRect.height, 52.0);
+        expect(412.0 - fabRect.right, closeTo(18.0, 0.5));
+        expect(capsuleRect.top - fabRect.bottom, closeTo(16.0, 0.5));
       },
     );
 
-    testWidgets('tapping center + button opens QuickAddSheet', (tester) async {
+    testWidgets('tapping separate + FAB opens QuickAddSheet', (tester) async {
       await tester.pumpWidget(_buildTestShell());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('dock_quick_add_button')));
+      await tester.tap(find.byKey(const Key('shell_quick_add_fab')));
       await tester.pumpAndSettle();
 
       expect(find.byType(QuickAddSheet), findsOneWidget);
+    });
+
+    testWidgets('shows review badge on Ledger icon when needsReviewCount > 0',
+        (tester) async {
+      final repo = InMemoryTransactionRepository();
+      addTearDown(repo.dispose);
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      repo.insertTransaction(
+        TransactionRecord(
+          id: 'tx-rev-1',
+          amountPaise: 25000,
+          isIncome: false,
+          ledgerType: 'expense',
+          merchant: 'Swiggy',
+          category: 'Food & Dining',
+          paymentMethod: 'upi',
+          timestampMs: nowMs,
+          parseSource: 'manual',
+          needsReview: true,
+          createdAtMs: nowMs,
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [repositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(_buildTestShell(container: container));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('ledger_review_badge')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('ledger_review_badge')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('auto-hides capsule and FAB when keyboard viewInsets.bottom > 0',
+        (tester) async {
+      final db = KharchaLensDatabase.inMemory();
+      addTearDown(db.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: KharchaTheme.light(),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                viewInsets: EdgeInsets.only(bottom: 300),
+              ),
+              child: AppShell(
+                pulseBuilder: (_, {required onNeedsReviewTap}) =>
+                    const Center(child: Text('Pulse Body')),
+                ledgerBuilder: (_, {jumpFilter}) =>
+                    const Center(child: Text('Ledger Body')),
+                insightsBuilder: (_, {required onCategoryTap}) =>
+                    const Center(child: Text('Insights Body')),
+                splitBuilder: (_) => const Center(child: Text('Split Body')),
+                profileBuilder: (_) => const Center(child: Text('Profile Body')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final capsuleOpacity = tester.widget<AnimatedOpacity>(
+        find.ancestor(
+          of: find.byKey(const Key('floating_nav_capsule')),
+          matching: find.byType(AnimatedOpacity),
+        ).first,
+      );
+      expect(capsuleOpacity.opacity, 0.0);
+
+      final fabOpacity = tester.widget<AnimatedOpacity>(
+        find.ancestor(
+          of: find.byKey(const Key('shell_quick_add_fab')),
+          matching: find.byType(AnimatedOpacity),
+        ).first,
+      );
+      expect(fabOpacity.opacity, 0.0);
     });
 
     testWidgets('AppShell.jumpToLedger and appTabIndexProvider (0..4) work',
