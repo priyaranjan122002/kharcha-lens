@@ -302,7 +302,8 @@ void main() {
       expect(hash1, contains(':'));
       expect(hash2, contains(':'));
       expect(hash1, isNot(equals(hash2)));
-      expect(hash1.split(':')[1].length, equals(64));
+      expect(hash1.split(':')[1], startsWith('pbkdf2\$10000\$'));
+      expect(hash1.split(r'$').last.length, equals(64));
     });
 
     test('updateProfile migrates registered email key when email changes',
