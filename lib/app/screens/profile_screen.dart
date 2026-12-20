@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
+import '../services/firebase_sync_service.dart';
 import '../theme/kharchalens_theme.dart';
 import '../utils/currency_formatter.dart';
 import '../widgets/pressable_scale.dart';
@@ -408,9 +409,12 @@ class _ProfileIdentityCard extends StatelessWidget {
     required String? email,
     required bool isGuest,
   }) {
+    final cloudSyncActive = !isGuest && FirebaseSyncService.isFirebaseReady;
     final statusText = isGuest
         ? 'On-device local vault'
-        : 'Real-time cloud sync enabled';
+        : (cloudSyncActive
+            ? 'Real-time cloud sync enabled'
+            : 'Local offline ledger (Cloud sync unavailable on this platform)');
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -422,7 +426,7 @@ class _ProfileIdentityCard extends StatelessWidget {
             displayName: displayName,
             email: email,
             statusText: statusText,
-            isGuest: isGuest,
+            isCloudSyncActive: cloudSyncActive,
           ),
         ),
         const SizedBox(width: KharchaSpacing.s8),
@@ -437,14 +441,14 @@ class _IdentityInfoColumn extends StatelessWidget {
   final String displayName;
   final String? email;
   final String statusText;
-  final bool isGuest;
+  final bool isCloudSyncActive;
 
   const _IdentityInfoColumn({
     required this.colors,
     required this.displayName,
     required this.email,
     required this.statusText,
-    required this.isGuest,
+    required this.isCloudSyncActive,
   });
 
   @override
@@ -478,7 +482,9 @@ class _IdentityInfoColumn extends StatelessWidget {
         Text(
           statusText,
           style: KharchaTypography.labelMeta.copyWith(
-            color: isGuest ? colors.textTertiary : colors.semanticCredit,
+            color: isCloudSyncActive
+                ? colors.semanticCredit
+                : colors.textTertiary,
             fontWeight: FontWeight.w600,
           ),
         ),
