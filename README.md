@@ -8,11 +8,11 @@
 
 [![KharchaLens CI](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/priyaranjan122002/kharcha-lens/actions/workflows/ci.yml)
 [![Flutter 3.35.7](https://img.shields.io/badge/Flutter-3.35.7%20stable-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Tests 80+](https://img.shields.io/badge/Tests-80%2B%20passing-16A34A)](https://github.com/priyaranjan122002/kharcha-lens/actions)
+[![Tests 265+](https://img.shields.io/badge/Tests-265%2B%20passing-16A34A)](https://github.com/priyaranjan122002/kharcha-lens/actions)
 [![Firebase Sync & SDUI](https://img.shields.io/badge/Sync-Firebase%20Real--Time%20%26%20SDUI-111827)](docs/PRIVACY_POLICY.md)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-[Live Web Demo](https://priyaranjan122002.github.io/kharcha-lens/) · [Download Android APK (v1.0.4)](https://github.com/priyaranjan122002/kharcha-lens/releases/tag/v1.0.4) · [Privacy Policy](docs/PRIVACY_POLICY.md) · [Security Policy](SECURITY.md)
+[Live Web Demo](https://priyaranjan122002.github.io/kharcha-lens/) · [Download Android APK (v1.1.0)](https://github.com/priyaranjan122002/kharcha-lens/releases/latest) · [Privacy Policy](docs/PRIVACY_POLICY.md) · [Security Policy](SECURITY.md)
 
 </div>
 
@@ -81,7 +81,7 @@ kharcha-lens/
 │       ├── services/            # Export, seed & platform integration services
 │       ├── theme/               # Light & true OLED Dark design tokens
 │       └── widgets/             # Sparklines, transaction sheets & reusable components
-├── test/                        # 80+ unit, parser, engine & widget tests
+├── test/                        # 265+ unit, parser, engine, OWASP & widget tests
 ├── docs/                        # Product specs, architecture docs & privacy policy
 └── .github/workflows/           # CI, GitHub Pages deploy & APK release workflows
 ```
